@@ -26,6 +26,7 @@ label{display:flex;justify-content:space-between;align-items:center;gap:4px;marg
 #led{display:grid;grid-template-columns:repeat(5,16px);gap:3px;background:#213542;padding:6px;width:max-content;margin:6px 0}
 #led i{width:16px;height:16px;background:#ffd84d}
 #api button{display:block;width:100%;text-align:left;font:11px monospace}
+.husky-angles{margin:5px 0 3px;font-size:10.5px;display:grid;gap:3px}.husky-angles label{display:flex;align-items:center;gap:4px;margin:0;color:#e2e8f0}.husky-angles input[type=range]{flex:1;min-width:60px;accent-color:#38bdf8}.husky-angles span.hv{width:34px;text-align:right;font-variant-numeric:tabular-nums}
 #husky{position:absolute;right:8px;bottom:8px;z-index:2;background:#213542dd;color:#fff;padding:6px;text-align:right}
 #huskyView{position:static;width:min(320px,45vw);height:auto}
 #score{position:absolute;left:8px;top:8px;z-index:2;background:#f2b705;padding:6px 12px;font-size:18px;font-weight:700}
@@ -459,7 +460,7 @@ body{height:100vh;height:100dvh;padding-top:env(safe-area-inset-top);padding-bot
   </div>
 </div><div id="score" hidden></div><div id="husky"><button id="huskyToggle">HUSKYLENS を隠す</button><div id="huskyBody">
 <button id="attach" hidden>ポートFに HUSKYLENS を取り付ける</button>
-<div id="huskyMain" hidden><canvas id="huskyView" width="320" height="240"></canvas><div id="huskyInfo"></div><button id="learn">中央の色を学習</button> <button id="forget">学習を消去</button><div class="husky-note">※ HUSKYLENS は SPIKE App 2系 Python 専用</div></div></div></div></main>
+<div id="huskyMain" hidden><canvas id="huskyView" width="320" height="240"></canvas><div id="huskyInfo"></div><div class="husky-angles"><label>上下<input id="huskyPitch" type="range" min="-90" max="90" step="1" value="0"><span id="huskyPitchV" class="hv">0°</span></label><label>左右<input id="huskyYaw" type="range" min="-180" max="180" step="1" value="0"><span id="huskyYawV" class="hv">0°</span></label></div><button id="learn">中央の色を学習</button> <button id="forget">学習を消去</button> <button id="huskyAngReset">角度0°</button><div class="husky-note">※ HUSKYLENS は SPIKE App 2系 Python 専用</div></div></div></div></main>
 <footer id="status"></footer><div id="panelBackdrop"></div><div id="toastMsg"></div>
 <script type="text/python" id="spike">
 import sys, types, json, asyncio, time, js, ast, inspect, re, math
@@ -1630,7 +1631,7 @@ function telemetry(){
   if(arrow.visible){
     const c=d.ports[port];
     arrow.position.copy(item.mesh.localToWorld(new THREE.Vector3(...c.pos).divideScalar(100)));
-    arrow.setDirection(new THREE.Vector3(...AXES[c.dir]).applyQuaternion(item.mesh.quaternion));
+    arrow.setDirection((c.role==='vision'?huskyBasis(c).dir:new THREE.Vector3(...AXES[c.dir])).applyQuaternion(item.mesh.quaternion));
   }
   let M=d.mass; const s=[0,0,0];
   for(const p in item.rt.arms){
@@ -1661,6 +1662,22 @@ function wire(){
   sel('役割',ROLES,c.role,v=>{ const other=byRole(d,v); if(other) d.ports[other].role=c.role; c.role=v; });
   ['X','Y','Z'].forEach((a,k)=>field(`位置 ${a} (mm)`,c.pos,String(k)));
   sel('向き',Object.keys(AXES),c.dir,v=>c.dir=v);
+  if(c.role==='vision'){
+    const angRow=(label,key,min,max)=>{
+      const l=document.createElement('label');
+      const r=document.createElement('input'); r.type='range'; r.min=min; r.max=max; r.step=1; r.value=c[key]??0; r.style.flex='1';
+      const n=document.createElement('input'); n.type='number'; n.min=min; n.max=max; n.step=1; n.value=c[key]??0; n.style.width='56px';
+      const apply=v=>{ const val=Math.max(min,Math.min(max,+v||0)); c[key]=val; r.value=val; n.value=val; huskyAt=0; syncHuskyAngleUI(c); };
+      r.oninput=()=>apply(r.value); n.onchange=()=>apply(n.value);
+      l.append(label,r,n); box.append(l);
+    };
+    angRow('上下(チルト°)','pitch',-90,90);
+    angRow('左右(パン°)','yaw',-180,180);
+    angRow('傾き(ロール°)','roll',-180,180);
+    const rst=document.createElement('button'); rst.textContent='カメラ角度を 0° に戻す';
+    rst.onclick=()=>{ c.pitch=0; c.yaw=0; c.roll=0; huskyAt=0; syncHuskyAngleUI(c); redo(); };
+    box.append(rst);
+  }
   if(['left','right','aux'].includes(c.role)){
     sel('モーター',['L','M','S','カスタム'],c.motor,v=>c.motor=v);
     if(c.motor==='カスタム'){ field('停止トルク Nm',c,'stall'); field('無負荷 rpm',c,'rpm'); }
@@ -2075,12 +2092,32 @@ function matches(a,b){
   const dh=Math.abs(h-H);
   return Math.min(dh,360-dh)<12&&Math.abs(s-S)<.3&&v>.15&&V>.05;
 }
+function huskyBasis(c){
+  const dir=new THREE.Vector3(...(AXES[c?.dir]||AXES['+X']));
+  let up=Math.abs(dir.y)>0.99?new THREE.Vector3(1,0,0):new THREE.Vector3(0,1,0);
+  const right=new THREE.Vector3().crossVectors(dir,up).normalize();
+  up.crossVectors(right,dir).normalize();
+  const deg=Math.PI/180;
+  const yaw=(Number(c?.yaw)||0)*deg, pitch=(Number(c?.pitch)||0)*deg, roll=(Number(c?.roll)||0)*deg;
+  if(yaw){ const q=new THREE.Quaternion().setFromAxisAngle(up,yaw); dir.applyQuaternion(q); right.applyQuaternion(q); }
+  if(pitch){ const q=new THREE.Quaternion().setFromAxisAngle(right,pitch); dir.applyQuaternion(q); up.applyQuaternion(q); }
+  if(roll){ const q=new THREE.Quaternion().setFromAxisAngle(dir,roll); up.applyQuaternion(q); }
+  return {dir:dir.normalize(),up:up.normalize()};
+}
+function syncHuskyAngleUI(c){
+  const p=Math.round(Number(c?.pitch)||0), y=Math.round(Number(c?.yaw)||0);
+  const pe=$('huskyPitch'), ye=$('huskyYaw'), pv=$('huskyPitchV'), yv=$('huskyYawV');
+  if(pe && document.activeElement!==pe) pe.value=p;
+  if(ye && document.activeElement!==ye) ye.value=y;
+  if(pv) pv.textContent=`${p}°`;
+  if(yv) yv.textContent=`${y}°`;
+}
 function capture(item,c){
   const m=item.mesh; m.updateMatrixWorld();
   huskyCam.position.copy(m.localToWorld(new THREE.Vector3(...c.pos).divideScalar(100)));
-  const dir=new THREE.Vector3(...AXES[c.dir]).applyQuaternion(m.quaternion);
-  huskyCam.up.set(0,1,0).applyQuaternion(m.quaternion);
-  if(Math.abs(dir.dot(huskyCam.up))>.99) huskyCam.up.set(1,0,0).applyQuaternion(m.quaternion);
+  const {dir:ld,up:lu}=huskyBasis(c);
+  const dir=ld.applyQuaternion(m.quaternion);
+  huskyCam.up.copy(lu).applyQuaternion(m.quaternion);
   huskyCam.lookAt(dir.add(huskyCam.position)); huskyCam.updateMatrixWorld();
   // 自機・判定エリア・グリッド・補助表示は写さない
   const hidden=W.scene.children.filter(o=>o.visible&&(o===m||o.isLineSegments||o===arrow||o.userData.item?.data.type==='zone'));
@@ -2160,7 +2197,13 @@ function vision(now){
       }
       g.strokeStyle='#000'; g.lineWidth=4; const plus=()=>{ g.beginPath(); g.moveTo(150,120); g.lineTo(170,120); g.moveTo(160,110); g.lineTo(160,130); g.stroke(); };
       plus(); g.strokeStyle='#fff'; g.lineWidth=2; plus();
+      const hc=d.ports[p];
+      const hp=Math.round(Number(hc.pitch)||0), hy=Math.round(Number(hc.yaw)||0);
       $('huskyInfo').textContent=`機体 #${d.id} ポート${p}　学習 ${learned.length}色　検出 ${item.rt.vision.length}`;
+      syncHuskyAngleUI(hc);
+      $('huskyPitch').oninput=e=>{ hc.pitch=+e.target.value||0; huskyAt=0; syncHuskyAngleUI(hc); };
+      $('huskyYaw').oninput=e=>{ hc.yaw=+e.target.value||0; huskyAt=0; syncHuskyAngleUI(hc); };
+      $('huskyAngReset').onclick=()=>{ hc.pitch=0; hc.yaw=0; hc.roll=0; huskyAt=0; syncHuskyAngleUI(hc); if(tab==='wire') wire(); };
       $('learn').onclick=()=>{
         capture(item,d.ports[p]);
         const sum=[0,0,0];
@@ -2206,31 +2249,71 @@ while True:
 }
 // ===== 競技ルール・保存読込 (ステップ5前半) =====
 const KIND={touch:'接触',pass:'通過',carry:'エリアへ運搬'};
-const newRules=()=>({enabled:false,limit:0,list:[]});
+const newRules=()=>({enabled:false,limit:0,mode:'standard',wroOwnSide:'left',list:[]});
 let rules=newRules(), match;
+function classifyWroBall(hex){
+  const s=String(hex||'').replace('#','');
+  if(s.length!==6) return 'other';
+  const r=parseInt(s.slice(0,2),16), g=parseInt(s.slice(2,4),16), b=parseInt(s.slice(4,6),16);
+  if(r>=180 && g>=60 && g<=200 && b<=110) return 'orange';
+  if(r>=70 && g<=120 && b>=150) return 'purple';
+  return 'other';
+}
+function calcWroRs(){
+  const hw=(+$('w')?.value||2362)/2, hd=(+$('d')?.value||1154)/2;
+  const side={left:{o:0,p:0},right:{o:0,p:0}};
+  let out=0;
+  for(const it of W.items){
+    if(it.data.type!=='ball') continue;
+    const x=(it.body?it.body.position.x:it.mesh.position.x)*100;
+    const z=(it.body?it.body.position.z:it.mesh.position.z)*100;
+    if(Math.abs(x)>hw+40||Math.abs(z)>hd+40){ out++; continue; }
+    const k=classifyWroBall(it.data.color);
+    const s=x<0?side.left:side.right;
+    if(k==='orange') s.o++;
+    else if(k==='purple') s.p++;
+  }
+  const leftScore=side.left.o-2*side.left.p;
+  const rightScore=side.right.o-2*side.right.p;
+  const isLeft=(rules.wroOwnSide||'left')==='left';
+  const own=isLeft?side.left:side.right, opp=isLeft?side.right:side.left;
+  const ownScore=isLeft?leftScore:rightScore, oppScore=isLeft?rightScore:leftScore;
+  const verdict=ownScore<oppScore?'勝':ownScore>oppScore?'負':'引分';
+  return {left:side.left,right:side.right,leftScore,rightScore,own,opp,ownScore,oppScore,out,verdict,ownLabel:isLeft?'左':'右',oppLabel:isLeft?'右':'左'};
+}
 function resetMatch(){ match={time:0,score:0,done:new Set(),inside:new Set(),over:false}; showScore(); }
 function showScore(){
   const e=$('score'); e.hidden=!rules.enabled;
   if(!rules.enabled) return;
   const t=rules.limit?`残り ${Math.max(0,rules.limit-match.time).toFixed(1)} 秒`:`経過 ${match.time.toFixed(1)} 秒`;
+  if(rules.mode==='wro_rs'){
+    const w=calcWroRs();
+    match.score=w.ownScore;
+    e.textContent=`自陣(${w.ownLabel}) ${w.ownScore}点[橙${w.own.o} 紫${w.own.p}] ／ 相手(${w.oppLabel}) ${w.oppScore}点[橙${w.opp.o} 紫${w.opp.p}] ／ ${w.verdict}　${t}${match.over?'　終了':''}`;
+    return;
+  }
   e.textContent=`得点 ${match.score}　${t}${match.over?'　終了':''}`;
 }
 function judge(dt){
   if(!rules.enabled||match.over) return;
   match.time+=dt;
-  rules.list.forEach((r,i)=>{
-    if(match.done.has(i)) return;
-    const a=W.items.find(x=>x.data.id===r.a), b=W.items.find(x=>x.data.id===r.b);
-    if(!a||!b||a===b) return;
-    const overlap=()=>new THREE.Box3().setFromObject(a.mesh).intersectsBox(new THREE.Box3().setFromObject(b.mesh));
-    let ok=false;
-    if(r.kind==='touch') ok=b.body?W.physics.contacts.some(c=>(c.bi===a.body&&c.bj===b.body)||(c.bi===b.body&&c.bj===a.body)):overlap();
-    else if(b.data.type==='zone'){
-      if(r.kind==='pass'){ const now=overlap(); ok=!now&&match.inside.has(i); if(now) match.inside.add(i); }
-      else { const p=b.mesh.worldToLocal(a.mesh.position.clone()); ok=Math.abs(p.x)<=b.data.size[0]/200&&Math.abs(p.z)<=b.data.size[2]/200; }
-    }
-    if(ok){ match.done.add(i); match.score+=r.points; }
-  });
+  if(rules.mode==='wro_rs'){
+    match.score=calcWroRs().ownScore;
+  } else {
+    rules.list.forEach((r,i)=>{
+      if(match.done.has(i)) return;
+      const a=W.items.find(x=>x.data.id===r.a), b=W.items.find(x=>x.data.id===r.b);
+      if(!a||!b||a===b) return;
+      const overlap=()=>new THREE.Box3().setFromObject(a.mesh).intersectsBox(new THREE.Box3().setFromObject(b.mesh));
+      let ok=false;
+      if(r.kind==='touch') ok=b.body?W.physics.contacts.some(c=>(c.bi===a.body&&c.bj===b.body)||(c.bi===b.body&&c.bj===a.body)):overlap();
+      else if(b.data.type==='zone'){
+        if(r.kind==='pass'){ const now=overlap(); ok=!now&&match.inside.has(i); if(now) match.inside.add(i); }
+        else { const p=b.mesh.worldToLocal(a.mesh.position.clone()); ok=Math.abs(p.x)<=b.data.size[0]/200&&Math.abs(p.z)<=b.data.size[2]/200; }
+      }
+      if(ok){ match.done.add(i); match.score+=r.points; }
+    });
+  }
   if(rules.limit&&match.time>=rules.limit){ match.over=true; playing=false; stopPy(); }
 }
 function rulePanel(){
@@ -2238,21 +2321,30 @@ function rulePanel(){
   const row=(label,el)=>{ const l=document.createElement('label'); l.append(label,el); box.append(l); };
   const input=(label,type,val,set)=>{ const i=document.createElement('input'); i.type=type; if(type==='checkbox') i.checked=val; else i.value=val;
     i.onchange=()=>{ set(type==='checkbox'?i.checked:+i.value||0); resetMatch(); }; row(label,i); };
-  const select=(label,opts,val,set)=>{ const s=document.createElement('select'); opts.forEach(([v,n])=>s.append(new Option(n,v))); s.value=val; s.onchange=()=>{ set(s.value); resetMatch(); }; row(label,s); };
+  const select=(label,opts,val,set,re=false)=>{ const s=document.createElement('select'); opts.forEach(([v,n])=>s.append(new Option(n,v))); s.value=val; s.onchange=()=>{ set(s.value); resetMatch(); if(re) rulePanel(); }; row(label,s); };
   input('競技を有効にする','checkbox',rules.enabled,v=>rules.enabled=v);
+  select('ルール方式',[['standard','通常（接触・通過・運搬）'],['wro_rs','WRO RoboSports（ダブルステニス）']],rules.mode||'standard',v=>rules.mode=v,true);
   input('制限時間 秒（0は無制限）','number',rules.limit,v=>rules.limit=Math.max(0,v));
-  const things=list.map(d=>[d.id,`${NAMES[d.type]} #${d.id}`]);
-  rules.list.forEach((r,i)=>{
-    box.append(document.createElement('hr'));
-    select('条件',Object.entries(KIND),r.kind,v=>r.kind=v);
-    select('対象',things,r.a,v=>r.a=+v);
-    select('相手・エリア',things,r.b,v=>r.b=+v);
-    input('点数','number',r.points,v=>r.points=v);
-    const del=document.createElement('button'); del.textContent='この条件を削除'; del.onclick=()=>{ rules.list.splice(i,1); resetMatch(); rulePanel(); }; box.append(del);
-  });
-  const add=document.createElement('button'); add.textContent='得点条件を追加';
-  add.onclick=()=>{ rules.list.push({kind:'touch',a:list[0]?.id,b:list[1]?.id,points:10}); resetMatch(); rulePanel(); };
-  box.append(document.createElement('hr'),add,' 通過と運搬の相手には判定エリアを選びます。');
+  if(rules.mode==='wro_rs'){
+    select('自陣コート',[['left','左コート (x < 0)'],['right','右コート (x ≥ 0)']],rules.wroOwnSide||'left',v=>rules.wroOwnSide=v);
+    const note=document.createElement('div');
+    note.style.cssText='font-size:11px;line-height:1.45;background:#f0f9ff;border:1px solid #bae6fd;border-radius:6px;padding:6px;margin:6px 0;color:#0f172a';
+    note.textContent='WRO RoboSports 判定: 各コート内の橙ボール +1点・紫ボール -2点。試合終了時点で得点が「低い方」が勝ちです（同点は引分）。';
+    box.append(note);
+  } else {
+    const things=list.map(d=>[d.id,`${NAMES[d.type]} #${d.id}`]);
+    rules.list.forEach((r,i)=>{
+      box.append(document.createElement('hr'));
+      select('条件',Object.entries(KIND),r.kind,v=>r.kind=v);
+      select('対象',things,r.a,v=>r.a=+v);
+      select('相手・エリア',things,r.b,v=>r.b=+v);
+      input('点数','number',r.points,v=>r.points=v);
+      const del=document.createElement('button'); del.textContent='この条件を削除'; del.onclick=()=>{ rules.list.splice(i,1); resetMatch(); rulePanel(); }; box.append(del);
+    });
+    const add=document.createElement('button'); add.textContent='得点条件を追加';
+    add.onclick=()=>{ rules.list.push({kind:'touch',a:list[0]?.id,b:list[1]?.id,points:10}); resetMatch(); rulePanel(); };
+    box.append(document.createElement('hr'),add,' 通過と運搬の相手には判定エリアを選びます。');
+  }
   renderExpSection(box);
 }
 // ===== 自動実験（バッチ実行）モード＋カスタムスコア判定 =====
@@ -2284,7 +2376,40 @@ return {
   score: s,
   pass: drift <= 10 && ctx.distFromStart >= 200,
   note: \`ブレ \${drift.toFixed(1)}°\`
-};`
+};`,
+  'WRO勝敗': `// WRO RoboSports 勝敗判定（左=自陣, 橙+1 / 紫-2, 低得点が勝ち）
+const isO = c => c === '#fa8500' || c.startsWith('#f');
+const isP = c => c === '#8900fa' || c.startsWith('#8');
+let lo = 0, lp = 0, ro = 0, rp = 0;
+for (const it of ctx.items) {
+  if (it.type !== 'ball') continue;
+  const o = isO(it.color), p = isP(it.color);
+  if (it.x < 0) { if (o) lo++; if (p) lp++; }
+  else { if (o) ro++; if (p) rp++; }
+}
+const own = lo - 2 * lp, opp = ro - 2 * rp;
+const v = own < opp ? '勝' : own > opp ? '負' : '引分';
+return { score: opp - own, pass: own < opp, note: \`\${v} 自\${own} vs 相\${opp}\` };`,
+  'WRO自陣点': `// 自陣（左コート x < 0）の WRO 点数（橙+1 / 紫-2、低いほど有利）
+const isO = c => c === '#fa8500' || c.startsWith('#f');
+const isP = c => c === '#8900fa' || c.startsWith('#8');
+let o = 0, p = 0;
+for (const it of ctx.items) {
+  if (it.type !== 'ball' || it.x >= 0) continue;
+  if (isO(it.color)) o++;
+  if (isP(it.color)) p++;
+}
+return { score: o - 2 * p, note: \`橙\${o}/紫\${p}\` };`,
+  'WRO相手陣点': `// 相手陣（右コート x >= 0）の WRO 点数（橙+1 / 紫-2、高いほど有利）
+const isO = c => c === '#fa8500' || c.startsWith('#f');
+const isP = c => c === '#8900fa' || c.startsWith('#8');
+let o = 0, p = 0;
+for (const it of ctx.items) {
+  if (it.type !== 'ball' || it.x < 0) continue;
+  if (isO(it.color)) o++;
+  if (isP(it.color)) p++;
+}
+return { score: o - 2 * p, note: \`橙\${o}/紫\${p}\` };`
 };
 
 const expState = {
@@ -2339,6 +2464,7 @@ function expBuildCtx(){
     y: (it.body ? it.body.position.y : it.mesh.position.y) * 100,
     z: (it.body ? it.body.position.z : it.mesh.position.z) * 100,
     size: it.data.size,
+    color: (it.data.color || '').toLowerCase(),
   }));
   const distance = (a, b2) => Math.hypot((a.x - b2.x) || 0, (a.z - b2.z) || 0);
   const inZone = (item, zone) => {
