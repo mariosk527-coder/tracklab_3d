@@ -3142,7 +3142,7 @@ async function readLDraw(text){
           for(let i=start;i<out.p.length;i+=3) box.expandByPoint(new THREE.Vector3(...out.p.slice(i,i+3)));
           if(box.isEmpty()) box.expandByPoint(new THREE.Vector3().applyMatrix4(child));
           out.marks.push({kind,center:box.getCenter(new THREE.Vector3()),size:box.getSize(new THREE.Vector3()),mat:child.clone(),ref,shaft:kind.startsWith('motor')?findShaft(out.circ.slice(cs),box.getCenter(new THREE.Vector3())):null});
-        } else if(depth===0 && !marked && out.p.length>start){
+        } else if(!marked && ref.endsWith('.dat') && !name.endsWith('.dat') && out.p.length>start){
           const box=new THREE.Box3();
           for(let i=start;i<out.p.length;i+=3) box.expandByPoint(new THREE.Vector3(...out.p.slice(i,i+3)));
           if(!box.isEmpty()) out.parts.push({center:box.getCenter(new THREE.Vector3()),size:box.getSize(new THREE.Vector3()),min:box.min.clone(),max:box.max.clone(),ref});
@@ -3276,19 +3276,23 @@ async function importModel(file){
       }
       // Estimate simple arm (length/direction/width/mass) from LDraw parts near an aux motor shaft
       const estimateArm=(pivot,axisName)=>{
-        const parts=m.parts||[];
-        if(!parts.length) return null;
+        const all=m.parts||[];
+        const touch=(a,b,t=.6)=>['x','y','z'].every(k=>a.min[k]<=b.max[k]+t&&b.min[k]<=a.max[k]+t);
+        const out=new THREE.Vector3(...AXES[axisName]).normalize();
+        // 出力面より奥の部品(固定側)はたどらない
+        const free=all.filter(p=>p.center.clone().sub(pivot).dot(out)>-8);
+        const parts=free.filter(p=>new THREE.Box3(p.min,p.max).distanceToPoint(pivot)<=4);
+        const seen=new Set(parts);
+        for(let i=0;i<parts.length;i++) for(const p of free) if(!seen.has(p)&&touch(parts[i],p)){ seen.add(p); parts.push(p); }
+        const tyreHit=tyres.some(t=>parts.some(p=>new THREE.Box3(p.min,p.max).distanceToPoint(t.center)<=4));
+        if(!parts.length||tyreHit) return null; // 接触なし、または車体側まで達した
         const axis=new THREE.Vector3(...AXES[axisName]).normalize();
         const cands=[];
         for(const pt of parts){
           const maxDim=Math.max(pt.size.x,pt.size.y,pt.size.z);
-          if(maxDim<16||maxDim>320) continue; // skip tiny pins and huge frames
           const relP=pt.center.clone().sub(pivot);
-          const axial=relP.dot(axis);
-          if(Math.abs(axial)>120) continue;
-          const radial=relP.clone().sub(axis.clone().multiplyScalar(axial));
+          const radial=relP.clone().addScaledVector(axis,-relP.dot(axis));
           const radLen=radial.length();
-          if(radLen<10||radLen>260) continue;
           cands.push({pt,relP,radial,radLen,w:Math.max(1,maxDim)});
         }
         if(!cands.length) return null;
@@ -3397,6 +3401,7 @@ async function importModel(file){
           d.ports[p].armBoxes=armEst.armBoxes;
           detectedNotes.push(`${p}=補助モーター(${d.ports[p].motor}/${d.ports[p].dir})→複合アーム(${armEst.armBoxes.length}箱/長${armEst.len}/方向${armEst.adir})`);
         } else {
+          d.ports[p].arm=false; delete d.ports[p].armBoxes;
           detectedNotes.push(`${p}=補助モーター(${d.ports[p].motor}/${d.ports[p].dir})`);
         }
       }
