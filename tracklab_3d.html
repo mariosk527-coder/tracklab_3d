@@ -296,7 +296,7 @@ body{height:100vh;height:100dvh;padding-top:env(safe-area-inset-top);padding-bot
 <div style="font-size:10px;color:#475569;line-height:1.35;margin:2px 0">※ 同じURLの更新なら保存済みパーツは自動で残ります。別PC・別ファイルへの移行は「バックアップ書出」→「.dat / .zip 選択」で復元できます。</div>
 <button id="mreset">機体を標準の見た目に戻す</button><div id="mstat" style="white-space:pre-wrap"></div></fieldset>
 <fieldset><legend>シーン一覧</legend><div id="list"></div></fieldset>
-<fieldset><legend>選択中の物体</legend><div id="props"></div><button id="focus">選択に寄る</button> <button id="floorAlign">底面を床に合わせる</button> <button id="del">削除</button></fieldset>
+<fieldset><legend>選択中の物体</legend><div id="props"></div><button id="focus">選択に寄る</button> <button id="floorAlign">底面を床に合わせる</button> <button id="dup" title="選択中の物体を複製 (Ctrl+D)">複製</button> <button id="del">削除</button></fieldset>
 <fieldset id="field"><legend>フィールド</legend>
 <label>横幅 mm<input type="number" id="w" value="2400" min="300"></label>
 <label>奥行 mm<input type="number" id="d" value="1200" min="300"></label>
@@ -1384,6 +1384,34 @@ $('new').onclick = () => { init(); showToast('新規作成しました'); };
 $('play').onclick = () => { playing = true; W.items.forEach(i => i.body?.wakeUp()); };
 $('stop').onclick = () => playing = false;
 $('reset').onclick = rebuild;
+function duplicateSelected() {
+  if (!selected) { showToast('複製する物体を選択してください'); return; }
+  if (selected.type === 'robot') {
+    const robots = list.filter(x => x.type === 'robot');
+    if (robots.length >= MAX_ROBOTS) { showToast(`機体は最大 ${MAX_ROBOTS} 機までです`); return; }
+  }
+  const copy = JSON.parse(JSON.stringify(selected));
+  copy.id = nextId++;
+  copy.pos[0] = (copy.pos[0] || 0) + 60;
+  copy.pos[2] = (copy.pos[2] || 0) + 60;
+  if (copy.type === 'robot') {
+    const idx = list.filter(x => x.type === 'robot').length;
+    copy.rcolor = ROBOT_COLORS[idx % ROBOT_COLORS.length];
+    copy.rindex = idx + 1;
+  }
+  list.push(copy);
+  rebuild();
+  select(copy);
+  if (copy.type === 'robot') pyPanel();
+  showToast(`${NAMES[copy.type]} #${copy.id} に複製しました`);
+}
+$('dup').onclick = duplicateSelected;
+addEventListener('keydown', e => {
+  if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'd' && $('blocks').hidden && !e.target.matches('input,select,textarea')) {
+    e.preventDefault();
+    duplicateSelected();
+  }
+});
 $('del').onclick = () => { list = list.filter(d => d !== selected); rebuild(); select(null); };
 $('floorAlign').onclick = () => {
   if (!selected) return;
