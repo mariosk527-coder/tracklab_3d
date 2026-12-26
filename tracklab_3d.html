@@ -208,7 +208,13 @@ body{height:100vh;height:100dvh;padding-top:env(safe-area-inset-top);padding-bot
 /* ===== Auto Experiment Mode ===== */
 #expBox{margin-top:10px;border:2px solid #006CB7;border-radius:8px;padding:8px;background:#f8fafc}
 #expBox legend{font-weight:800;color:#006CB7;padding:0 4px}
-#expScorer{width:100%;height:125px;font:11.5px/1.4 ui-monospace,Consolas,monospace;white-space:pre;tab-size:2;margin:4px 0;background:#0f172a;color:#e2e8f0;border-radius:6px;padding:6px;border:1px solid #334155;user-select:text}
+#expScorer,.exp-scorer-code{width:100%;height:110px;font:11.5px/1.4 ui-monospace,Consolas,monospace;white-space:pre;tab-size:2;margin:4px 0;background:#0f172a;color:#e2e8f0;border-radius:6px;padding:6px;border:1px solid #334155;user-select:text;box-sizing:border-box}
+.exp-scorer-card{border:1px solid #cbd5e1;border-radius:6px;background:#fff;padding:6px;margin:5px 0}
+.exp-scorer-card.disabled{opacity:.65;background:#f1f5f9}
+.exp-scorer-head{display:flex;align-items:center;gap:5px;margin-bottom:3px}
+.exp-scorer-head input[type="checkbox"]{width:auto;margin:0}
+.exp-scorer-name{flex:1;min-width:0;font-size:11.5px;font-weight:700;padding:3px 6px;border:1px solid #cbd5e1;border-radius:4px}
+.exp-scorer-del{font-size:10.5px;padding:2px 6px;background:#fee2e2;color:#b91c1c;border:1px solid #fca5a5;border-radius:4px;cursor:pointer}
 .exp-btns{display:flex;gap:4px;flex-wrap:wrap;margin:4px 0}
 .exp-btns button{font-size:11px;padding:3px 7px}
 .exp-run{background:#16a34a!important;color:#fff!important;border:none!important;border-radius:5px;font-weight:700;padding:5px 10px!important}
@@ -2292,12 +2298,16 @@ const expState = {
   endVal: 8.0,
   randAmp: 10,
   runPython: true,
-  scorer: EXP_PRESETS['競技スコア'],
+  scorers: [
+    { id: 1, name: '競技スコア', enabled: true, code: EXP_PRESETS['競技スコア'] },
+  ],
+  nextScorerId: 2,
   // runtime
   trialIdx: 0,
   time: 0,
   results: [],
-  fn: null,
+  fns: [],
+  resultScorerNames: ['競技スコア'],
   backup: null,
   startSnap: null,
   curParamVal: 0,
@@ -2305,7 +2315,6 @@ const expState = {
 
 function expBuildCtx(){
   const rItem = W.items.find(i => i.rt) || null;
-  const d = rItem?.data || null;
   const b = rItem?.body || null;
   let robot = { x: 0, y: 0, z: 0, yaw: 0, pitch: 0, roll: 0, speed: 0, contactL: 0, contactR: 0, loadL: 0, loadR: 0 };
   if (rItem && b) {
@@ -2399,28 +2408,35 @@ function expBeginTrial(idx){
 
 function expFinishTrial(){
   const ctx = expBuildCtx();
-  let score = 0, pass = null, note = '';
-  try {
-    const out = expState.fn(ctx);
-    if (typeof out === 'number' && Number.isFinite(out)) {
-      score = out;
-    } else if (out && typeof out === 'object') {
-      score = Number(out.score) || 0;
-      pass = typeof out.pass === 'boolean' ? out.pass : null;
-      note = String(out.note ?? '');
+  const scores = expState.fns.map(s => {
+    let score = 0, pass = null, note = '';
+    try {
+      const out = s.fn(ctx);
+      if (typeof out === 'number' && Number.isFinite(out)) {
+        score = out;
+      } else if (out && typeof out === 'object') {
+        score = Number(out.score) || 0;
+        pass = typeof out.pass === 'boolean' ? out.pass : null;
+        note = String(out.note ?? '');
+      }
+    } catch (err) {
+      note = `エラー: ${err?.message || err}`;
     }
-  } catch (err) {
-    note = `判定エラー: ${err?.message || err}`;
-  }
+    return { name: s.name, score, pass, note };
+  });
+  const passVals = scores.filter(s => s.pass !== null).map(s => s.pass);
+  const overallPass = passVals.length ? passVals.every(Boolean) : null;
+  const noteParts = scores.filter(s => s.note).map(s => scores.length > 1 ? `${s.name}:${s.note}` : s.note);
   expState.results.push({
     trial: expState.trialIdx + 1,
     paramName: expState.param,
     paramVal: expState.curParamVal,
     time: expState.time,
-    score,
+    scores,
+    score: scores[0]?.score ?? 0,
     dist: Math.round(ctx.distFromStart),
-    pass,
-    note,
+    pass: overallPass,
+    note: noteParts.join(' / '),
   });
   stopPy();
   playing = false;
@@ -2442,23 +2458,34 @@ function expTick(dt){
 }
 
 function expStart(){
-  let fn;
-  try {
-    fn = new Function('ctx', expState.scorer);
-    // Dry check with sample ctx
-    fn(expBuildCtx());
-  } catch (err) {
-    showToast(`スコア判定コードにエラー: ${err?.message || err}`, 4000);
-    const st = $('expStatus'); if (st) st.textContent = `スコア判定エラー: ${err?.message || err}`;
+  const active = expState.scorers.filter(s => s.enabled);
+  if (!active.length) {
+    showToast('有効なスコア判定を1つ以上設定してください', 3500);
+    const st = $('expStatus'); if (st) st.textContent = '有効なスコア判定がありません';
     return;
   }
-  expState.fn = fn;
+  const fns = [];
+  const sampleCtx = expBuildCtx();
+  for (const s of active) {
+    const label = (s.name || '').trim() || `スコア${s.id}`;
+    try {
+      const fn = new Function('ctx', s.code);
+      fn(sampleCtx); // Dry check with sample ctx
+      fns.push({ id: s.id, name: label, fn });
+    } catch (err) {
+      showToast(`スコア「${label}」にエラー: ${err?.message || err}`, 4000);
+      const st = $('expStatus'); if (st) st.textContent = `スコア「${label}」エラー: ${err?.message || err}`;
+      return;
+    }
+  }
+  expState.fns = fns;
+  expState.resultScorerNames = fns.map(f => f.name);
   expState.results = [];
   expState.backup = list.map(d => ({ id: d.id, pos: [...d.pos], rot: [...d.rot], volt: d.volt, mu: d.mu }));
   expState.running = true;
   expRenderResults();
   expBeginTrial(0);
-  showToast(`自動実験を開始します（全 ${expState.trials} 回）`);
+  showToast(`自動実験を開始します（全 ${expState.trials} 回・スコア ${fns.length} 種）`);
 }
 
 function expStop(completed = false){
@@ -2485,34 +2512,94 @@ function expUpdateStatus(label){
   el.textContent = `実行中: ${expState.trialIdx + 1} / ${expState.trials} 回（${pText}）\n経過: ${expState.time.toFixed(1)} / ${expState.duration} 秒`;
 }
 
+function expGetScoreCols(){
+  if (expState.results.length && expState.results[0].scores?.length) {
+    return expState.results[0].scores.map(s => s.name);
+  }
+  return expState.resultScorerNames?.length ? expState.resultScorerNames : ['スコア'];
+}
+
 function expRenderResults(){
-  const sum = $('expSummary'), tb = $('expTbody');
+  const sum = $('expSummary'), tb = $('expTbody'), th = $('expThead');
   if (!tb || !sum) return;
+  const cols = expGetScoreCols();
+  if (th) {
+    th.replaceChildren();
+    const hr = document.createElement('tr');
+    for (const label of ['回', '条件', '秒', ...cols, '距離', '判定', 'メモ']) {
+      const cell = document.createElement('th');
+      cell.textContent = label;
+      hr.append(cell);
+    }
+    th.append(hr);
+  }
   tb.replaceChildren();
   const rs = expState.results;
   if (!rs.length) { sum.textContent = '結果はまだありません。'; return; }
-  const scores = rs.map(r => r.score);
-  const avg = scores.reduce((a, b) => a + b, 0) / scores.length;
-  const max = Math.max(...scores), min = Math.min(...scores);
-  const std = Math.sqrt(scores.reduce((a, b) => a + (b - avg) ** 2, 0) / scores.length);
-  const passCount = rs.filter(r => r.pass === true).length;
-  const hasPass = rs.some(r => r.pass !== null);
-  sum.textContent = `平均 ${avg.toFixed(1)} ／ 最高 ${max.toFixed(1)} ／ 最低 ${min.toFixed(1)} ／ 標準偏差 ${std.toFixed(1)}` + (hasPass ? ` ／ 合格 ${passCount}/${rs.length}` : '');
+  const sumLines = cols.map((name, ci) => {
+    const vals = rs.map(r => r.scores?.[ci]?.score ?? r.score ?? 0);
+    const avg = vals.reduce((a, b) => a + b, 0) / vals.length;
+    const max = Math.max(...vals), min = Math.min(...vals);
+    const std = Math.sqrt(vals.reduce((a, b) => a + (b - avg) ** 2, 0) / vals.length);
+    const passList = rs.map(r => r.scores?.[ci]?.pass ?? null);
+    const hasPass = passList.some(p => p !== null);
+    const passCount = passList.filter(p => p === true).length;
+    const prefix = cols.length > 1 ? `[${name}] ` : '';
+    return `${prefix}平均 ${avg.toFixed(1)} ／ 最高 ${max.toFixed(1)} ／ 最低 ${min.toFixed(1)} ／ 標準偏差 ${std.toFixed(1)}` + (hasPass ? ` ／ 合格 ${passCount}/${rs.length}` : '');
+  });
+  const overallHasPass = rs.some(r => r.pass !== null);
+  if (cols.length > 1 && overallHasPass) {
+    const okCount = rs.filter(r => r.pass === true).length;
+    sumLines.push(`[総合判定] 合格 ${okCount}/${rs.length}`);
+  }
+  sum.textContent = sumLines.join('\n');
+
   for (const r of rs) {
     const tr = document.createElement('tr');
     const pTxt = r.paramName === 'none' ? '—' : r.paramVal.toFixed(2);
-    const passTxt = r.pass === true ? '○' : r.pass === false ? '×' : '—';
-    const passCls = r.pass === true ? 'pass' : r.pass === false ? 'fail' : '';
-    tr.innerHTML = `<td>${r.trial}</td><td>${pTxt}</td><td>${r.time.toFixed(1)}</td><td><b>${r.score.toFixed(1)}</b></td><td>${r.dist}</td><td class="${passCls}">${passTxt}</td><td style="text-align:left">${r.note}</td>`;
+    const tdTrial = document.createElement('td'); tdTrial.textContent = String(r.trial);
+    const tdParam = document.createElement('td'); tdParam.textContent = pTxt;
+    const tdTime = document.createElement('td'); tdTime.textContent = r.time.toFixed(1);
+    tr.append(tdTrial, tdParam, tdTime);
+    cols.forEach((_, ci) => {
+      const sc = r.scores?.[ci];
+      const td = document.createElement('td');
+      const b = document.createElement('b');
+      b.textContent = (sc ? sc.score : (r.score ?? 0)).toFixed(1);
+      td.append(b);
+      if (sc?.pass === true) td.className = 'pass';
+      else if (sc?.pass === false) td.className = 'fail';
+      tr.append(td);
+    });
+    const tdDist = document.createElement('td'); tdDist.textContent = String(r.dist);
+    const tdPass = document.createElement('td');
+    tdPass.textContent = r.pass === true ? '○' : r.pass === false ? '×' : '—';
+    if (r.pass === true) tdPass.className = 'pass';
+    else if (r.pass === false) tdPass.className = 'fail';
+    const tdNote = document.createElement('td');
+    tdNote.style.textAlign = 'left';
+    tdNote.textContent = r.note;
+    tr.append(tdDist, tdPass, tdNote);
     tb.append(tr);
   }
 }
 
 function expExportCsv(){
   if (!expState.results.length) { showToast('結果がありません'); return; }
-  const head = ['回','条件項目','条件値','秒','スコア','移動距離mm','判定','メモ'];
-  const rows = expState.results.map(r => [r.trial, r.paramName, r.paramVal.toFixed(3), r.time.toFixed(2), r.score.toFixed(2), r.dist, r.pass===true?'PASS':r.pass===false?'FAIL':'', `"${String(r.note).replace(/"/g,'""')}"`]);
-  const csv = [head.join(','), ...rows.map(x => x.join(','))].join('\n');
+  const cols = expGetScoreCols();
+  const scoreHeads = [];
+  cols.forEach(c => { scoreHeads.push(c, `${c}_判定`); });
+  const head = ['回','条件項目','条件値','秒',...scoreHeads,'移動距離mm','総合判定','メモ'];
+  const csvEsc = v => `"${String(v ?? '').replace(/"/g,'""')}"`;
+  const rows = expState.results.map(r => {
+    const scoreVals = [];
+    cols.forEach((_, ci) => {
+      const sc = r.scores?.[ci];
+      scoreVals.push((sc ? sc.score : 0).toFixed(2), sc?.pass===true?'PASS':sc?.pass===false?'FAIL':'');
+    });
+    return [r.trial, r.paramName, r.paramVal.toFixed(3), r.time.toFixed(2), ...scoreVals, r.dist, r.pass===true?'PASS':r.pass===false?'FAIL':'', csvEsc(r.note)];
+  });
+  const csv = [head.map(csvEsc).join(','), ...rows.map(x => x.join(','))].join('\n');
   const a = document.createElement('a');
   a.href = URL.createObjectURL(new Blob(['\uFEFF' + csv], { type: 'text/csv;charset=utf-8' }));
   a.download = 'tracklab_experiment.csv';
@@ -2523,14 +2610,62 @@ function expExportCsv(){
 
 function expCopyMarkdown(){
   if (!expState.results.length) { showToast('結果がありません'); return; }
-  const lines = [
-    '| 回 | 条件 | 秒 | スコア | 移動距離(mm) | 判定 | メモ |',
-    '|---:|---:|---:|---:|---:|:---:|:---|',
-    ...expState.results.map(r => `| ${r.trial} | ${r.paramName==='none'?'—':`${r.paramName}=${r.paramVal.toFixed(2)}`} | ${r.time.toFixed(1)} | ${r.score.toFixed(1)} | ${r.dist} | ${r.pass===true?'○':r.pass===false?'×':'—'} | ${r.note} |`)
-  ];
-  const text = lines.join('\n');
+  const cols = expGetScoreCols();
+  const head = ['回', '条件', '秒', ...cols, '移動距離(mm)', '判定', 'メモ'];
+  const align = ['---:', '---:', '---:', ...cols.map(() => '---:'), '---:', ':---:', ':---'];
+  const rows = expState.results.map(r => {
+    const pTxt = r.paramName==='none'?'—':`${r.paramName}=${r.paramVal.toFixed(2)}`;
+    const scTxts = cols.map((_, ci) => {
+      const sc = r.scores?.[ci];
+      const mark = sc?.pass===true?' ○':sc?.pass===false?' ×':'';
+      return `${(sc ? sc.score : 0).toFixed(1)}${mark}`;
+    });
+    return `| ${[r.trial, pTxt, r.time.toFixed(1), ...scTxts, r.dist, r.pass===true?'○':r.pass===false?'×':'—', String(r.note||'').replace(/\|/g,'\|')].join(' | ')} |`;
+  });
+  const text = [`| ${head.join(' | ')} |`, `|${align.join('|')}|`, ...rows].join('\n');
   if (navigator.clipboard?.writeText) navigator.clipboard.writeText(text).then(() => showToast('Markdown 表をコピーしました'));
   else { const x = document.createElement('textarea'); x.value = text; document.body.append(x); x.select(); document.execCommand('copy'); x.remove(); showToast('Markdown 表をコピーしました'); }
+}
+
+function expRenderScorers(){
+  const wrap = $('expScorers');
+  if (!wrap) return;
+  wrap.replaceChildren();
+  expState.scorers.forEach((s, idx) => {
+    const card = document.createElement('div');
+    card.className = 'exp-scorer-card' + (s.enabled ? '' : ' disabled');
+    const head = document.createElement('div');
+    head.className = 'exp-scorer-head';
+    const chk = document.createElement('input');
+    chk.type = 'checkbox';
+    chk.checked = !!s.enabled;
+    chk.title = 'このスコア判定を有効化';
+    chk.onchange = () => { s.enabled = chk.checked; card.classList.toggle('disabled', !s.enabled); };
+    const nameIn = document.createElement('input');
+    nameIn.type = 'text';
+    nameIn.className = 'exp-scorer-name';
+    nameIn.value = s.name;
+    nameIn.placeholder = `スコア${idx + 1}`;
+    nameIn.oninput = () => { s.name = nameIn.value; };
+    const delBtn = document.createElement('button');
+    delBtn.className = 'exp-scorer-del';
+    delBtn.textContent = '削除';
+    delBtn.disabled = expState.scorers.length <= 1;
+    delBtn.onclick = () => {
+      if (expState.scorers.length <= 1) return;
+      expState.scorers.splice(idx, 1);
+      expRenderScorers();
+    };
+    head.append(chk, nameIn, delBtn);
+    const ta = document.createElement('textarea');
+    ta.className = 'exp-scorer-code';
+    ta.spellcheck = false;
+    ta.setAttribute('aria-label', `${s.name || 'スコア'} の判定コード`);
+    ta.value = s.code;
+    ta.oninput = () => { s.code = ta.value; };
+    card.append(head, ta);
+    wrap.append(card);
+  });
 }
 
 function renderExpSection(container){
@@ -2558,9 +2693,13 @@ function renderExpSection(container){
       <label>変動幅 (±)<input id="expAmp" type="number" step="any" min="0" value="${expState.randAmp}"></label>
     </div>
     <label>各回でPython再実行<input id="expRunPy" type="checkbox" ${expState.runPython?'checked':''}></label>
-    <div style="font-weight:700;font-size:11.5px;margin-top:6px">スコア判定プログラム (JavaScript)</div>
+    <div style="display:flex;align-items:center;justify-content:space-between;margin-top:6px;gap:6px">
+      <span style="font-weight:700;font-size:11.5px">スコア判定プログラム (複数設定可 / JS)</span>
+      <button id="expAddScorer" style="font-size:11px;padding:2px 7px">＋ スコアを追加</button>
+    </div>
+    <div style="font-size:10px;color:#475569;margin-top:2px">プリセットを追加:</div>
     <div class="exp-btns" id="expPresets"></div>
-    <textarea id="expScorer" spellcheck="false" aria-label="スコア判定コード"></textarea>
+    <div id="expScorers"></div>
     <div class="exp-btns">
       <button id="expGoBtn" class="exp-run">▶ 自動実験を開始</button>
       <button id="expStopBtn" class="exp-stop">■ 中断</button>
@@ -2571,13 +2710,12 @@ function renderExpSection(container){
       <button id="expCsvBtn">CSV 書出</button>
       <button id="expCopyBtn">結果を表でコピー</button>
     </div>
-    <div id="expTableWrap"><table id="expTable"><thead><tr><th>回</th><th>条件</th><th>秒</th><th>スコア</th><th>距離</th><th>判定</th><th>メモ</th></tr></thead><tbody id="expTbody"></tbody></table></div>
+    <div id="expTableWrap"><table id="expTable"><thead id="expThead"></thead><tbody id="expTbody"></tbody></table></div>
   `;
   container.append(fs);
   $('expSpeed').value = String(expState.speed);
   $('expParam').value = expState.param;
   $('expMode').value = expState.mode;
-  $('expScorer').value = expState.scorer;
   const syncModeRows = () => {
     const isNone = $('expParam').value === 'none';
     const isRand = $('expMode').value === 'random';
@@ -2594,12 +2732,22 @@ function renderExpSection(container){
   $('expEnd').onchange = e => expState.endVal = +e.target.value || 0;
   $('expAmp').onchange = e => expState.randAmp = Math.max(0, +e.target.value || 0);
   $('expRunPy').onchange = e => expState.runPython = e.target.checked;
-  $('expScorer').oninput = e => expState.scorer = e.target.value;
+  $('expAddScorer').onclick = () => {
+    const id = expState.nextScorerId++;
+    expState.scorers.push({ id, name: `スコア${id}`, enabled: true, code: `return {\n  score: ctx.ruleScore,\n  pass: ctx.ruleScore > 0,\n  note: ''\n};` });
+    expRenderScorers();
+  };
   for (const [name, code] of Object.entries(EXP_PRESETS)) {
-    const b = document.createElement('button'); b.textContent = name;
-    b.onclick = () => { expState.scorer = $('expScorer').value = code; showToast(`判定プリセット「${name}」を読み込みました`); };
+    const b = document.createElement('button'); b.textContent = `＋ ${name}`;
+    b.onclick = () => {
+      const id = expState.nextScorerId++;
+      expState.scorers.push({ id, name, enabled: true, code });
+      expRenderScorers();
+      showToast(`スコア判定「${name}」を追加しました`);
+    };
     $('expPresets').append(b);
   }
+  expRenderScorers();
   $('expGoBtn').onclick = expStart;
   $('expStopBtn').onclick = () => expStop(false);
   $('expCsvBtn').onclick = expExportCsv;
