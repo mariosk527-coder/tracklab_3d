@@ -1539,17 +1539,31 @@ function setup(){
       const c=d.ports[p];
       if(c.role!=='aux'||!c.arm) continue;
       const len=c.len/100, w=c.width/100;
-      const armMat=new THREE.MeshStandardMaterial({color:0x444f59,transparent:true,opacity:0.82});
+      const hasArmModel=!!(c.armModel?.p?.length&&c.armModel?.c?.length);
+      const showCol=c.showArmCol!==undefined?!!c.showArmCol:!hasArmModel;
+      const armMat=new THREE.MeshStandardMaterial({color:0x444f59,transparent:true,opacity:hasArmModel?0.35:0.82,wireframe:hasArmModel});
       const isCompound=Array.isArray(c.armBoxes)&&c.armBoxes.length>0;
       let m, body;
       if(isCompound){
         m=new THREE.Group();
+        if(hasArmModel){
+          const ag=new THREE.BufferGeometry(), acol=[], ac=new THREE.Color();
+          ag.setAttribute('position',new THREE.Float32BufferAttribute(c.armModel.p.map(v=>v/1000),3));
+          for(const hex of c.armModel.c){ ac.setHex(hex); for(let i=0;i<3;i++) acol.push(ac.r,ac.g,ac.b); }
+          ag.setAttribute('color',new THREE.Float32BufferAttribute(acol,3));
+          ag.computeVertexNormals();
+          const am=new THREE.Mesh(ag,new THREE.MeshStandardMaterial({vertexColors:true,side:THREE.DoubleSide,roughness:.7}));
+          am.castShadow=am.receiveShadow=true;
+          m.add(am);
+        }
         body=new CANNON.Body({type:CANNON.Body.KINEMATIC,material:zero,collisionFilterMask:~2});
         for(const bx of c.armBoxes){
           const sx=Math.max(4,bx.s[0])/100, sy=Math.max(4,bx.s[1])/100, sz=Math.max(4,bx.s[2])/100;
           const ox=bx.p[0]/100, oy=bx.p[1]/100, oz=bx.p[2]/100;
-          const bm=new THREE.Mesh(new THREE.BoxGeometry(sx,sy,sz),armMat);
-          bm.position.set(ox,oy,oz); bm.castShadow=true; m.add(bm);
+          if(showCol){
+            const bm=new THREE.Mesh(new THREE.BoxGeometry(sx,sy,sz),armMat);
+            bm.position.set(ox,oy,oz); bm.castShadow=!hasArmModel; m.add(bm);
+          }
           body.addShape(new CANNON.Box(vec([sx/2,sy/2,sz/2])),vec([ox,oy,oz]));
         }
       } else {
@@ -1722,10 +1736,16 @@ function wire(){
       if(Array.isArray(c.armBoxes)&&c.armBoxes.length){
         const info=document.createElement('div');
         info.style.cssText='font-size:10.5px;color:#0369a1;background:#e0f2fe;border-radius:4px;padding:3px 6px;margin:3px 0';
-        info.textContent=`複合形状: ${c.armBoxes.length} ボックス（L字/H字等の近似形状で判定中）`;
+        info.textContent=`複合形状: ${c.armBoxes.length} ボックス`+(c.armModel?.c?.length?'（実LDrawアーム連動中）':'（L字/H字等の近似形状）');
+        if(c.armModel?.c?.length){
+          const cl=document.createElement('label');
+          const cc=document.createElement('input'); cc.type='checkbox'; cc.checked=!!c.showArmCol;
+          cc.onchange=()=>{ c.showArmCol=cc.checked; redo(); };
+          cl.append('当たり判定の枠を表示',cc); box.append(info,cl);
+        } else box.append(info);
         const clr=document.createElement('button'); clr.textContent='単一直方体に戻す';
         clr.onclick=()=>{ delete c.armBoxes; redo(); };
-        box.append(info,clr);
+        box.append(clr);
       } }
   }
   field('電圧 V',d,'volt'); field('タイヤ摩擦 μ',d,'mu');
@@ -3136,7 +3156,7 @@ async function readLDraw(text){
           const e=child.elements, len=Math.hypot(e[4],e[5],e[6]);
           if(len) (out.circ??=[]).push({c:new THREE.Vector3(e[12],e[13],e[14]),a:new THREE.Vector3(e[4],e[5],e[6]).divideScalar(len),r:Math.hypot(e[0],e[1],e[2])});
         }
-        const start=out.p.length, cs=(out.circ??=[]).length;
+        const start=out.p.length, cStart=out.c.length, cs=(out.circ??=[]).length;
         await walk(ref,child,col,depth+1,marked||!!kind);
         if(kind){
           const box=new THREE.Box3();
@@ -3150,12 +3170,12 @@ async function readLDraw(text){
             const n=[0,1,2].reduce((m,i)=>Math.abs(z[(i+1)%3]-z[(i+2)%3])<Math.abs(z[(m+1)%3]-z[(m+2)%3])?i:m,0);
             const g=out.marks[out.marks.length-1];
             g.teeth=GEARS[base]; g.axis=new THREE.Vector3().setFromMatrixColumn(child,n).normalize();
-            out.parts.push({center:g.center.clone(),size:g.size.clone(),min:box.min.clone(),max:box.max.clone(),ref,teeth:g.teeth});
+            out.parts.push({center:g.center.clone(),size:g.size.clone(),min:box.min.clone(),max:box.max.clone(),ref,teeth:g.teeth,pStart:start,pEnd:out.p.length,cStart,cEnd:out.c.length});
           }
         } else if(!marked && ref.endsWith('.dat') && !name.endsWith('.dat') && out.p.length>start){
           const box=new THREE.Box3();
           for(let i=start;i<out.p.length;i+=3) box.expandByPoint(new THREE.Vector3(...out.p.slice(i,i+3)));
-          if(!box.isEmpty()) out.parts.push({center:box.getCenter(new THREE.Vector3()),size:box.getSize(new THREE.Vector3()),min:box.min.clone(),max:box.max.clone(),ref});
+          if(!box.isEmpty()) out.parts.push({center:box.getCenter(new THREE.Vector3()),size:box.getSize(new THREE.Vector3()),min:box.min.clone(),max:box.max.clone(),ref,pStart:start,pEnd:out.p.length,cStart,cEnd:out.c.length});
         }
       } else for(const tri of type==='3'?[[0,1,2]]:[[0,1,2],[0,2,3]]){
         for(const k of tri) out.p.push(...new THREE.Vector3(...a.slice(2+k*3,5+k*3).map(Number)).applyMatrix4(mat).toArray());
@@ -3323,18 +3343,18 @@ async function importModel(file){
       };
       const estimateArm=(pivot,axisName,shafts)=>{
         const all=m.parts||[];
-        const touch=(a,b,t=.6)=>['x','y','z'].every(k=>a.min[k]<=b.max[k]+t&&b.min[k]<=a.max[k]+t);
+        const touch=(a,b,t=2.0)=>['x','y','z'].every(k=>a.min[k]<=b.max[k]+t&&b.min[k]<=a.max[k]+t);
         const out=new THREE.Vector3(...AXES[axisName]).normalize();
-        // 出力面より奥の部品(固定側)はたどらない
+        // 出力面より奥の部品(固定側)はたどらない（やや緩めの許容で接続部品を拾う）
         // ギア出力では、他の軸のギアと、2本以上の軸を支える部品(フレーム)を固定側にする
-        const bears=(p,g)=>{ const o=g.center.clone().addScaledVector(g.axis,-30*scale), hit=new THREE.Ray(o,g.axis).intersectBox(new THREE.Box3(p.min,p.max),new THREE.Vector3()); return !!hit&&hit.distanceTo(o)<=60*scale; };
-        const lines=(shafts||[]).filter((g,i,l)=>l.findIndex(h=>lineDist(g.center,h.center,h.axis)<1.5*scale&&Math.abs(g.axis.dot(h.axis))>.98)===i);
-        const free=shafts?all.filter(p=>p.teeth?lineDist(p.center,pivot,out)<1.5*scale:lines.filter(g=>bears(p,g)).length<2)
-          :all.filter(p=>p.center.clone().sub(pivot).dot(out)>-8);
-        const parts=free.filter(p=>new THREE.Box3(p.min,p.max).distanceToPoint(pivot)<=4);
+        const bears=(p,g)=>{ const o=g.center.clone().addScaledVector(g.axis,-32*scale), hit=new THREE.Ray(o,g.axis).intersectBox(new THREE.Box3(p.min,p.max),new THREE.Vector3()); return !!hit&&hit.distanceTo(o)<=64*scale; };
+        const lines=(shafts||[]).filter((g,i,l)=>l.findIndex(h=>lineDist(g.center,h.center,h.axis)<2.5*scale&&Math.abs(g.axis.dot(h.axis))>.96)===i);
+        const free=shafts?all.filter(p=>p.teeth?lineDist(p.center,pivot,out)<3.0*scale:lines.filter(g=>bears(p,g)).length<2)
+          :all.filter(p=>p.center.clone().sub(pivot).dot(out)>-18);
+        const parts=free.filter(p=>new THREE.Box3(p.min,p.max).distanceToPoint(pivot)<=12);
         const seen=new Set(parts);
         for(let i=0;i<parts.length;i++) for(const p of free) if(!seen.has(p)&&touch(parts[i],p)){ seen.add(p); parts.push(p); }
-        const tyreHit=tyres.some(t=>parts.some(p=>new THREE.Box3(p.min,p.max).distanceToPoint(t.center)<=4));
+        const tyreHit=tyres.some(t=>parts.some(p=>new THREE.Box3(p.min,p.max).distanceToPoint(t.center)<=2));
         if(!parts.length||tyreHit) return null; // 接触なし、または車体側まで達した
         const axis=new THREE.Vector3(...AXES[axisName]).normalize();
         const cands=[];
@@ -3367,7 +3387,7 @@ async function importModel(file){
         let maxProj=0, minSide=Infinity, maxSide=-Infinity, count=0;
         for(const c of cands){
           const along=c.relP.dot(dirV);
-          if(along<8) continue;
+          if(along<2) continue;
           maxProj=Math.max(maxProj,along+Math.max(Math.abs(c.pt.size.x*dirV.x),Math.abs(c.pt.size.y*dirV.y),Math.abs(c.pt.size.z*dirV.z))/2);
           const sProj=c.relP.dot(sideV);
           const sHalf=Math.max(Math.abs(c.pt.size.x*sideV.x),Math.abs(c.pt.size.y*sideV.y),Math.abs(c.pt.size.z*sideV.z))/2;
@@ -3375,7 +3395,7 @@ async function importModel(file){
           maxSide=Math.max(maxSide,sProj+sHalf);
           count++;
         }
-        if(!count||maxProj<30) return null;
+        if(!count||maxProj<20) return null;
         // Build multi-box compound shape preserving L/H/U/T/fork silhouettes
         const boxVol=b=>Math.max(1,b.max[0]-b.min[0])*Math.max(1,b.max[1]-b.min[1])*Math.max(1,b.max[2]-b.min[2]);
         const unionBox=(a,b)=>({
@@ -3389,7 +3409,7 @@ async function importModel(file){
           return Math.hypot(dx,dy,dz);
         };
         let boxes=cands
-          .filter(c=>c.relP.dot(dirV)>=-15)
+          .filter(c=>c.relP.dot(dirV)>=-25)
           .map(c=>({
             min:[c.pt.min.x-pivot.x,c.pt.min.y-pivot.y,c.pt.min.z-pivot.z],
             max:[c.pt.max.x-pivot.x,c.pt.max.y-pivot.y,c.pt.max.z-pivot.z]
@@ -3398,10 +3418,10 @@ async function importModel(file){
         let merged=true;
         while(merged && boxes.length>1){
           merged=false;
-          let bestI=-1, bestJ=-1, bestRatio=0.72, bestU=null;
+          let bestI=-1, bestJ=-1, bestRatio=0.68, bestU=null;
           for(let i=0;i<boxes.length;i++){
             for(let j=i+1;j<boxes.length;j++){
-              if(gapDist(boxes[i],boxes[j])>6) continue;
+              if(gapDist(boxes[i],boxes[j])>8) continue;
               const u=unionBox(boxes[i],boxes[j]);
               const ratio=(boxVol(boxes[i])+boxVol(boxes[j]))/boxVol(u);
               if(ratio>=bestRatio){ bestRatio=ratio; bestI=i; bestJ=j; bestU=u; }
@@ -3428,9 +3448,10 @@ async function importModel(file){
         const len=Math.max(30,Math.min(350,Math.round(maxProj/5)*5));
         const width=Math.max(10,Math.min(120,Math.round((maxSide-minSide)/5)*5));
         const mass=Math.max(15,Math.min(200,Math.round(count*8)));
-        return {adir,len,width,mass,armBoxes};
+        return {adir,len,width,mass,armBoxes,parts,pivot:pivot.clone()};
       };
       // Assign remaining motors to aux port(s)
+      let armTriClaimed=null;
       const restMotors=motors.filter(k=>!k._assigned);
       for(const mk of restMotors){
         let p=byRole(d,'aux');
@@ -3465,11 +3486,37 @@ async function importModel(file){
           d.ports[p].width=armEst.width;
           d.ports[p].mass=armEst.mass;
           d.ports[p].armBoxes=armEst.armBoxes;
-          detectedNotes.push(`${p}=補助モーター(${d.ports[p].motor}/${d.ports[p].dir})→複合アーム(${armEst.armBoxes.length}箱/長${armEst.len}/方向${armEst.adir})`);
+          // Extract actual LDraw triangles for this arm so the object mesh itself rotates!
+          const ap=[], ac=[], pv=armEst.pivot;
+          armTriClaimed??=new Set();
+          for(const pt of armEst.parts){
+            if(pt.cStart===undefined||pt.cEnd===undefined) continue;
+            for(let ci=pt.cStart;ci<pt.cEnd;ci++){
+              if(armTriClaimed.has(ci)) continue;
+              armTriClaimed.add(ci);
+              ac.push(m.c[ci]);
+              const pi=ci*9;
+              for(let k=0;k<9;k++) ap.push(Math.round((m.p[pi+k]-pv.getComponent(k%3))*10));
+            }
+          }
+          if(ac.length) d.ports[p].armModel={p:ap,c:ac};
+          else delete d.ports[p].armModel;
+          detectedNotes.push(`${p}=補助モーター(${d.ports[p].motor}/${d.ports[p].dir})→複合アーム(${armEst.armBoxes.length}箱/実モデル${ac.length?'連動':'なし'}/長${armEst.len}/方向${armEst.adir})`);
         } else {
-          d.ports[p].arm=false; delete d.ports[p].armBoxes;
+          d.ports[p].arm=false; delete d.ports[p].armBoxes; delete d.ports[p].armModel;
           detectedNotes.push(`${p}=補助モーター(${d.ports[p].motor}/${d.ports[p].dir})`);
         }
+      }
+      // Rebuild static body model excluding triangles moved into rotating armModel(s)
+      if(armTriClaimed&&armTriClaimed.size){
+        const bp=[], bc=[];
+        for(let ci=0;ci<m.c.length;ci++){
+          if(armTriClaimed.has(ci)) continue;
+          bc.push(m.c[ci]);
+          const pi=ci*9;
+          for(let k=0;k<9;k++) bp.push(Math.round((m.p[pi+k]-origin.getComponent(k%3))*10));
+        }
+        if(bc.length) d.model={p:bp,c:bc,box:model.box};
       }
       // Assign sensors (color, distance, force) with auto position & orientation
       const roleLabel={color:'カラー',distance:'距離',force:'力'};
