@@ -1,0 +1,3418 @@
+<!doctype html>
+<html lang="ja"><head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover,user-scalable=yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<title>TrackLab 3D</title>
+<style>
+*{box-sizing:border-box}
+body{margin:0;height:100vh;display:grid;grid:"top top" auto "side view" 1fr "bar bar" auto/300px 1fr;font:13px system-ui,sans-serif;background:#e7ebee;color:#1d2b36}
+header{grid-area:top;display:flex;flex-wrap:wrap;gap:4px;padding:6px;background:#213542}
+aside{min-height:0;grid-area:side;overflow:auto;padding:8px;border-right:2px solid #f2b705}
+main{grid-area:view;position:relative;min-height:0;min-width:0}
+canvas{display:block;position:absolute;inset:0;touch-action:none}
+footer{grid-area:bar;padding:4px 8px;background:#213542;color:#fff}
+button,select,input{font:inherit;padding:3px 6px}
+input[type=number]{width:72px}
+nav{display:flex;gap:2px}
+fieldset{border:1px solid #b9c4cc;margin:8px 0}
+label{display:flex;justify-content:space-between;align-items:center;gap:4px;margin:3px 0}
+#list button{display:block;width:100%;text-align:left}
+#list .on{background:#f2b705}
+#tele{position:absolute;left:8px;bottom:0;z-index:1;background:#213542dd;color:#fff;padding:6px 8px;pointer-events:none}
+[hidden]{display:none}
+#code{width:100%;height:280px;font:12px monospace;white-space:pre;tab-size:4}
+#log{height:110px;overflow:auto;background:#fff;padding:4px;white-space:pre-wrap}
+#led{display:grid;grid-template-columns:repeat(5,16px);gap:3px;background:#213542;padding:6px;width:max-content;margin:6px 0}
+#led i{width:16px;height:16px;background:#ffd84d}
+#api button{display:block;width:100%;text-align:left;font:11px monospace}
+#husky{position:absolute;right:8px;bottom:8px;z-index:2;background:#213542dd;color:#fff;padding:6px;text-align:right}
+#huskyView{position:static;width:min(320px,45vw);height:auto}
+#score{position:absolute;left:8px;top:8px;z-index:2;background:#f2b705;padding:6px 12px;font-size:18px;font-weight:700}
+#blocks{position:absolute;inset:0;z-index:5;display:flex;flex-direction:column;background:#fff}
+#blocks[hidden]{display:none}
+#bwork{flex:1;min-height:0}
+.py-head{display:flex;align-items:center;justify-content:space-between;gap:4px;margin:4px 0}
+.py-badge{font-size:11px;font-weight:700;padding:2px 7px;border-radius:999px;background:#0f766e;color:#fff}
+.py-badge.v2{background:#b45309}
+#tpl{display:flex;flex-wrap:wrap;gap:3px;margin:4px 0}
+#tpl button{font-size:11px;padding:2px 6px}
+.hub-row{display:flex;align-items:center;gap:8px;margin:4px 0}
+#statusLight{width:18px;height:18px;border-radius:50%;background:#ffffff;border:2px solid #213542;box-shadow:0 0 6px #ffffff88;flex:0 0 auto}
+#graphBox{margin:6px 0;background:#fff;border:1px solid #b9c4cc;padding:4px}
+#graphBox[hidden]{display:none}
+#graphCanvas{position:static;width:100%;height:110px;display:block}
+#api .api-cat{font-weight:700;margin:6px 0 2px;padding:2px 4px;background:#d8e0e6;border-radius:3px;font-size:11px}
+#api .api-cat.v2only{background:#fef3c7;color:#92400e}
+#blocks .bbar{display:flex;flex-wrap:wrap;align-items:center;gap:6px;padding:6px 8px;background:#213542;color:#fff}
+#blocks .bbar button{font-size:12px;padding:4px 10px}
+#blocks .bbar .ext-btn{background:#0ea5e9;color:#fff;border:none;border-radius:4px;font-weight:700;cursor:pointer}
+#blocks .bbar .run-btn{background:#22c55e;color:#fff;border:none;border-radius:4px;font-weight:700;cursor:pointer}
+#extModal{position:absolute;inset:0;z-index:10;background:#0f172a99;display:flex;align-items:center;justify-content:center;padding:16px}
+#extModal[hidden]{display:none}
+#extModal .ext-card{background:#fff;color:#1d2b36;width:min(680px,95%);max-height:85%;overflow:auto;border-radius:10px;padding:14px;box-shadow:0 16px 40px #00000055}
+#extModal .ext-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(190px,1fr));gap:10px;margin:10px 0}
+.ext-item{border:2px solid #cbd5e1;border-radius:8px;padding:10px;cursor:pointer;background:#f8fafc;display:flex;flex-direction:column;gap:4px}
+.ext-item.on{border-color:#0ea5e9;background:#e0f2fe}
+.ext-item b{font-size:13px}
+.ext-item small{color:#475569;line-height:1.35}
+.husky-note{font-size:10px;color:#fde68a;margin-top:2px;text-align:center}
+#toastMsg{position:fixed;left:50%;bottom:36px;transform:translateX(-50%);background:#213542ee;color:#fff;padding:7px 14px;border-radius:6px;border:1px solid #f2b705;z-index:99;font-size:12px;pointer-events:none;opacity:0;transition:opacity .18s}#toastMsg.show{opacity:1}
+.lib-drop{border:2px dashed #94a3b8;border-radius:6px;padding:8px;text-align:center;font-size:11px;color:#334155;background:#f8fafc;margin:4px 0;transition:background .12s,border-color .12s}
+.lib-drop.over{border-color:#0ea5e9;background:#e0f2fe;color:#0369a1}
+.lib-btns{display:flex;gap:4px;flex-wrap:wrap;margin:4px 0}
+.lib-btns button{font-size:11px;padding:4px 7px}
+#panelToggle{display:none;background:#f2b705;color:#1d2b36;font-weight:700;border:none;border-radius:5px}
+#panelBackdrop{display:none;position:fixed;inset:0;background:#0f172a88;z-index:20}
+#panelBackdrop.show{display:block}
+body{height:100vh;height:100dvh;padding-top:env(safe-area-inset-top);padding-bottom:env(safe-area-inset-bottom);padding-left:env(safe-area-inset-left);padding-right:env(safe-area-inset-right)}
+@media (max-width: 900px), (hover: none) and (pointer: coarse) {
+  button, select, input[type=number], input[type=text] { min-height: 36px; font-size: 16px; }
+  button { padding: 6px 10px; }
+  header button, header select { font-size: 13px; min-height: 34px; padding: 4px 8px; }
+  header { flex-wrap: nowrap; overflow-x: auto; -webkit-overflow-scrolling: touch; gap: 5px; }
+  header > * { flex: 0 0 auto; }
+  #code { font-size: 14px; }
+  #blocks .bbar { gap: 4px; padding: 6px; }
+  #blocks .bbar button { font-size: 13px; min-height: 34px; padding: 4px 8px; }
+  #led { grid-template-columns: repeat(5, 22px); }
+  #led i { width: 22px; height: 22px; }
+}
+@media (max-width: 860px) {
+  body { grid: "top" auto "view" 1fr "bar" auto / 1fr; }
+  #panelToggle { display: inline-flex; align-items: center; }
+  aside {
+    position: fixed; left: 0; top: 0; bottom: 0; width: min(330px, 88vw);
+    z-index: 30; background: #e7ebee; box-shadow: 4px 0 24px #00000066;
+    transform: translateX(-105%); transition: transform .2s ease;
+    padding-top: calc(10px + env(safe-area-inset-top));
+    padding-bottom: calc(12px + env(safe-area-inset-bottom));
+    -webkit-overflow-scrolling: touch;
+  }
+  aside.open { transform: translateX(0); }
+  #tele { font-size: 10px; padding: 4px 6px; max-width: 56vw; line-height: 1.3; }
+  #husky { right: 4px; bottom: 4px; padding: 4px; }
+  #huskyView { width: min(190px, 42vw); }
+  #husky button { font-size: 11px; min-height: 28px; padding: 2px 6px; }
+  #score { font-size: 14px; padding: 4px 8px; }
+  footer { font-size: 11px; }
+}
+
+/* ===== SPIKE Prime IDE (95%+ Reproduction UI) ===== */
+#blocks{position:fixed;inset:0;z-index:40;display:flex;flex-direction:column;background:#F4F6F8;color:#1d2b36;font-family:"Hiragino Kaku Gothic ProN","Yu Gothic UI","Noto Sans JP",system-ui,sans-serif}
+#blocks[hidden]{display:none}
+.sp-topbar{display:flex;align-items:center;gap:8px;padding:6px 12px;background:#fff;border-bottom:2px solid #e2e8f0;box-shadow:0 1px 4px rgba(15,23,42,.06);flex-wrap:wrap}
+.sp-brand{display:flex;align-items:center;gap:7px;font-weight:800;font-size:15px;color:#0f172a;letter-spacing:.01em}
+.sp-brand-badge{background:#FFD500;color:#0f172a;font-size:10px;font-weight:800;padding:2px 7px;border-radius:999px;border:1px solid #e5be00}
+.sp-mode-tabs{display:flex;background:#e8edf2;border-radius:8px;padding:3px;gap:2px}
+.sp-mode-tab{border:none;background:transparent;color:#475569;font-weight:700;font-size:12px;padding:5px 12px;border-radius:6px;cursor:pointer;transition:all .14s}
+.sp-mode-tab:hover{color:#0f172a;background:rgba(255,255,255,.5)}
+.sp-mode-tab.active{background:#006CB7;color:#fff;box-shadow:0 1px 3px rgba(0,108,183,.3)}
+.sp-mode-tab.v2.active{background:#d97706}
+.sp-mode-tab.blk.active{background:#FFD500;color:#0f172a}
+.sp-port-strip{display:flex;gap:4px;align-items:center;flex-wrap:wrap}
+.sp-port-pill{display:inline-flex;align-items:center;gap:3px;background:#f1f5f9;border:1px solid #cbd5e1;border-radius:999px;padding:2px 7px;font-size:11px;font-weight:600;color:#334155}
+.sp-port-pill b{color:#006CB7}
+.sp-spacer{flex:1 1 auto}
+.sp-top-btn{background:#f1f5f9;border:1px solid #cbd5e1;color:#1e293b;border-radius:6px;padding:5px 10px;font-size:12px;font-weight:600;cursor:pointer}
+.sp-top-btn:hover{background:#e2e8f0}
+.sp-top-btn.ext{background:#0090F5;border-color:#007bd1;color:#fff}
+.sp-top-btn.ext:hover{background:#007bd1}
+.sp-main{flex:1 1 auto;min-height:0;display:flex;position:relative;overflow:hidden}
+.sp-stage{flex:1 1 auto;min-width:0;min-height:0;display:flex;flex-direction:column;position:relative}
+.sp-subbar{display:flex;align-items:center;gap:5px;padding:5px 10px;background:#f8fafc;border-bottom:1px solid #e2e8f0;flex-wrap:wrap;font-size:12px}
+.sp-subbar button{background:#fff;border:1px solid #cbd5e1;border-radius:5px;padding:3px 8px;font-size:11.5px;color:#334155;cursor:pointer}
+.sp-subbar button:hover{background:#f1f5f9;border-color:#94a3b8}
+#bwork{flex:1 1 auto;min-height:0;width:100%;background:#F4F6F8 radial-gradient(#cbd5e1 1px,transparent 1px);background-size:20px 20px}
+/* Blockly SPIKE-like Toolbox styling */
+.blocklyToolboxDiv{background:#fff!important;border-right:1px solid #e2e8f0!important;padding:6px 4px!important}
+.blocklyTreeRow{height:34px!important;line-height:34px!important;border-radius:8px!important;margin:2px 4px!important;padding-right:10px!important}
+.blocklyTreeLabel{font-family:"Hiragino Kaku Gothic ProN","Yu Gothic UI",sans-serif!important;font-weight:700!important;font-size:12.5px!important}
+.blocklyFlyoutBackground{fill:#fff!important;fill-opacity:.96!important}
+/* Python IDE Code Editor */
+#spPyPane{flex:1 1 auto;min-height:0;display:flex;flex-direction:column;background:#1e293b;color:#e2e8f0}
+#spPyPane[hidden]{display:none}
+#spPyPane.light{background:#fff;color:#0f172a}
+.sp-editor-wrap{flex:1 1 auto;min-height:0;display:flex;position:relative;overflow:hidden}
+#spGutter{width:46px;padding:12px 6px;background:#0f172a;color:#64748b;text-align:right;font:13px/1.55 ui-monospace,"Cascadia Code",Consolas,monospace;user-select:none;overflow:hidden;border-right:1px solid #334155;white-space:pre}
+#spPyPane.light #spGutter{background:#f1f5f9;color:#94a3b8;border-right-color:#e2e8f0}
+#spCode{flex:1 1 auto;width:100%;height:100%;border:none;outline:none;resize:none;padding:12px;background:transparent;color:inherit;font:13px/1.55 ui-monospace,"Cascadia Code",Consolas,monospace;tab-size:4;white-space:pre;overflow:auto;user-select:text}
+.sp-py-notice{padding:5px 12px;font-size:11.5px;background:#0f172a;color:#93c5fd;border-top:1px solid #334155;display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap}
+.sp-py-notice.v2{color:#fde68a;background:#451a03}
+#spPyPane.light .sp-py-notice{background:#f8fafc;color:#0369a1;border-top-color:#e2e8f0}
+#spPyPane.light .sp-py-notice.v2{background:#fffbeb;color:#b45309}
+/* Right Panel (Hub Monitor + Console + API KB) */
+.sp-side{width:310px;flex:0 0 auto;background:#fff;border-left:1px solid #e2e8f0;display:flex;flex-direction:column;overflow:hidden}
+.sp-side[hidden]{display:none}
+.sp-side-tabs{display:grid;grid-template-columns:repeat(3,1fr);border-bottom:1px solid #e2e8f0;background:#f8fafc}
+.sp-side-tab{border:none;background:transparent;padding:8px 4px;font-size:11.5px;font-weight:700;color:#64748b;cursor:pointer;border-bottom:2px solid transparent}
+.sp-side-tab.active{color:#006CB7;border-bottom-color:#006CB7;background:#fff}
+.sp-side-body{flex:1 1 auto;overflow-y:auto;padding:10px;display:flex;flex-direction:column;gap:8px}
+.sp-side-body[hidden]{display:none}
+.sp-hub-card{background:#FFD500;border-radius:16px;padding:12px;box-shadow:inset 0 -3px 0 rgba(0,0,0,.12),0 2px 8px rgba(0,0,0,.1);display:flex;flex-direction:column;align-items:center;gap:8px}
+.sp-hub-matrix{display:grid;grid-template-columns:repeat(5,22px);gap:4px;background:#1e293b;padding:8px;border-radius:10px}
+.sp-hub-matrix i{width:22px;height:22px;border-radius:4px;background:#facc15;opacity:.14;transition:opacity .08s}
+.sp-hub-btns{display:flex;align-items:center;gap:14px}
+.sp-hub-arrow{width:30px;height:30px;border-radius:50%;border:2px solid #cbd5e1;background:#fff;color:#0f172a;font-weight:800;cursor:pointer;display:flex;align-items:center;justify-content:center;padding:0}
+.sp-hub-center{width:34px;height:34px;border-radius:50%;border:3px solid #cbd5e1;background:#fff;box-shadow:0 0 10px rgba(255,255,255,.8)}
+.sp-monitor-grid{display:grid;grid-template-columns:1fr 1fr;gap:5px}
+.sp-mon-cell{background:#f8fafc;border:1px solid #e2e8f0;border-radius:8px;padding:6px;font-size:11px}
+.sp-mon-cell b{color:#006CB7;display:block;font-size:10.5px}
+#spConsole{flex:1 1 auto;min-height:180px;background:#0f172a;color:#e2e8f0;border-radius:8px;padding:8px;font:11.5px/1.45 ui-monospace,Consolas,monospace;white-space:pre-wrap;overflow:auto;margin:0}
+.sp-kb-search{width:100%;padding:6px 8px;border:1px solid #cbd5e1;border-radius:6px;font-size:12px}
+#spKbList button{display:block;width:100%;text-align:left;background:#f8fafc;border:1px solid #e2e8f0;border-radius:5px;padding:5px 7px;margin-bottom:4px;font:11px ui-monospace,Consolas,monospace;color:#0f172a;cursor:pointer}
+#spKbList button:hover{background:#e0f2fe;border-color:#38bdf8}
+.sp-kb-cat{font-size:11px;font-weight:800;color:#475569;margin:6px 0 3px;padding:2px 6px;background:#e2e8f0;border-radius:4px}
+.sp-kb-cat.v2{background:#fef3c7;color:#92400e}
+/* Floating Run/Stop buttons like real SPIKE App */
+.sp-fab{position:absolute;right:16px;bottom:16px;display:flex;gap:8px;z-index:8}
+.sp-fab-run{background:#16a34a;color:#fff;border:none;border-radius:999px;padding:11px 22px;font-size:14px;font-weight:800;box-shadow:0 6px 18px rgba(22,163,74,.4);cursor:pointer;display:flex;align-items:center;gap:6px}
+.sp-fab-run:hover{background:#15803d}
+.sp-fab-stop{background:#dc2626;color:#fff;border:none;border-radius:999px;padding:11px 18px;font-size:14px;font-weight:800;box-shadow:0 6px 18px rgba(220,38,38,.35);cursor:pointer}
+.sp-fab-stop:hover{background:#b91c1c}
+/* Sidebar quick launch button */
+.open-ide-btn{width:100%;background:linear-gradient(135deg,#FFD500,#f59e0b);color:#0f172a;border:none;border-radius:8px;padding:8px 10px;font-weight:800;font-size:13px;cursor:pointer;box-shadow:0 2px 6px rgba(245,158,11,.35);margin:4px 0}
+.open-ide-btn:hover{filter:brightness(1.04)}
+@media (max-width:860px){
+  .sp-side{position:fixed;right:0;top:52px;bottom:0;z-index:45;width:min(310px,90vw);box-shadow:-4px 0 24px rgba(0,0,0,.25)}
+  .sp-port-strip{display:none}
+  .sp-fab{right:10px;bottom:10px}
+  .sp-fab-run,.sp-fab-stop{padding:9px 14px;font-size:13px}
+}
+
+/* ===== SPIKE Prime My Blocks Modal ===== */
+#mbModal{position:fixed;inset:0;z-index:60;background:rgba(15,23,42,.55);display:flex;align-items:center;justify-content:center;padding:16px}
+#mbModal[hidden]{display:none}
+.mb-card{background:#fff;color:#0f172a;width:min(560px,96vw);border-radius:14px;overflow:hidden;box-shadow:0 20px 50px rgba(0,0,0,.35);display:flex;flex-direction:column}
+.mb-header{background:#FF6680;color:#fff;padding:12px 16px;font-size:15px;font-weight:800;display:flex;justify-content:space-between;align-items:center}
+.mb-preview-area{background:#f1f5f9;padding:24px 16px;display:flex;align-items:center;justify-content:center;min-height:92px;border-bottom:1px solid #e2e8f0;overflow-x:auto}
+.mb-pill-block{background:#FF6680;border:2px solid #e04d68;border-radius:10px;padding:8px 12px;display:inline-flex;align-items:center;gap:6px;flex-wrap:wrap;box-shadow:0 3px 0 #d63c58}
+.mb-chip{display:inline-flex;align-items:center;gap:4px;background:#fff;color:#0f172a;border-radius:999px;padding:4px 8px;font-size:12px;font-weight:700}
+.mb-chip.bool{border-radius:4px;clip-path:polygon(8px 0%,calc(100% - 8px) 0%,100% 50%,calc(100% - 8px) 100%,8px 100%,0% 50%);padding:4px 14px;background:#ff8ca0;color:#fff}
+.mb-chip.lbl{background:transparent;color:#fff;padding:2px 4px}
+.mb-chip input{border:none;outline:none;background:transparent;color:inherit;font:inherit;width:72px;min-width:44px;text-align:center}
+.mb-chip.lbl input{border-bottom:1px dashed rgba(255,255,255,.7);color:#fff}
+.mb-chip button{border:none;background:rgba(0,0,0,.18);color:#fff;border-radius:50%;width:16px;height:16px;font-size:10px;line-height:1;padding:0;cursor:pointer;min-height:16px}
+.mb-add-row{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;padding:14px 16px}
+.mb-add-btn{border:1px solid #e2e8f0;background:#f8fafc;border-radius:10px;padding:10px 6px;cursor:pointer;display:flex;flex-direction:column;align-items:center;gap:6px;font-size:11.5px;font-weight:700;color:#334155}
+.mb-add-btn:hover{background:#fff0f3;border-color:#FF6680}
+.mb-icon{display:inline-block;background:#FF6680;color:#fff;font-size:10px;padding:4px 12px}
+.mb-icon.num{border-radius:999px}
+.mb-icon.bool{clip-path:polygon(7px 0%,calc(100% - 7px) 0%,100% 50%,calc(100% - 7px) 100%,7px 100%,0% 50%);padding:4px 14px}
+.mb-icon.lbl{border-radius:4px;background:#e2e8f0;color:#0f172a}
+.mb-footer{padding:10px 16px;border-top:1px solid #e2e8f0;display:flex;justify-content:flex-end;gap:8px;background:#f8fafc}
+.mb-ok{background:#FF6680;color:#fff;border:none;border-radius:8px;padding:8px 20px;font-weight:800;cursor:pointer}
+.mb-ok:hover{background:#f04e6b}
+.mb-cancel{background:#e2e8f0;color:#334155;border:none;border-radius:8px;padding:8px 16px;font-weight:700;cursor:pointer}
+</style>
+<script src="https://cdn.jsdelivr.net/npm/blockly@11.2.2/blockly_compressed.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/blockly@11.2.2/blocks_compressed.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/blockly@11.2.2/python_compressed.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/blockly@11.2.2/msg/ja.js"></script>
+<script type="importmap">{"imports":{
+"three":"https://cdn.jsdelivr.net/npm/three@0.180.0/build/three.module.js",
+"three/addons/":"https://cdn.jsdelivr.net/npm/three@0.180.0/examples/jsm/",
+"fflate":"https://cdn.jsdelivr.net/npm/fflate@0.8.2/esm/browser.js",
+"cannon-es":"https://cdn.jsdelivr.net/npm/cannon-es@0.20.0/dist/cannon-es.js"}}</script>
+</head><body>
+<header>
+<button id="panelToggle">☰ パネル</button><button id="new">新規</button><button id="open">開く</button><button id="save">保存</button><button id="pack">競技パック保存</button><input type="file" id="file" accept=".lab3d,.arena3d" hidden>
+<button id="play">物理再生</button><button id="stop">停止</button><button id="reset">初期位置</button><button id="run">Python実行</button>
+<select id="fps" aria-label="FPS上限"><option>30</option><option>45</option><option selected>60</option></select>
+</header>
+<aside>
+<nav><button id="tabEdit">編集</button><button id="tabWire">配線</button><button id="tabPy">Python</button><button id="tabRule">競技</button></nav>
+<div id="wire" hidden></div>
+<div id="py" hidden>
+<label>編集する機体<span style="display:flex;gap:4px;align-items:center"><select id="who"></select><button id="addRobotQuick" title="機体を追加（最大4機）">＋機体</button><span id="robotCount" style="font-size:11px;white-space:nowrap">1/4</span></span></label>
+<div class="py-head">
+  <span id="pyModeBadge" class="py-badge">自動判定: 3系</span>
+  <button id="openExtSide">拡張機能</button>
+</div>
+<div id="tpl"></div>
+<div style="display:flex;gap:4px;margin:4px 0">
+  <button id="openBlocks" class="open-ide-btn">⚡ SPIKE エディタを開く（ブロック / Python）</button>
+  <button id="clearGraphBtn">グラフ消去</button>
+</div>
+<textarea id="code" spellcheck="false" aria-label="Pythonコード"></textarea>
+<div class="hub-row">
+  <div id="led"></div>
+  <div>
+    <div style="display:flex;align-items:center;gap:6px;margin-bottom:4px">
+      <span id="statusLight" title="Hub ステータスライト"></span>
+      <span style="font-size:11px">Hub LED</span>
+    </div>
+    <button id="hubL">Hub 左</button> <button id="hubR">Hub 右</button>
+    <label style="margin-top:4px">音を鳴らす<input type="checkbox" id="sound"></label>
+  </div>
+</div>
+<div id="graphBox" hidden><canvas id="graphCanvas" width="272" height="110"></canvas></div>
+<pre id="log"></pre>
+<details><summary>APIリファレンス（押すと挿入）</summary><div id="api"></div></details>
+</div>
+<div id="rule" hidden></div>
+<div id="edit">
+<fieldset><legend>物体を追加</legend><div id="add"></div></fieldset>
+<fieldset><legend>外部モデル</legend>
+<label>読込先<select id="mtarget"><option value="object">物体</option><option value="robot">機体の見た目</option></select></label>
+<label>倍率<input type="number" id="mscale" value="1" step="any" min="0.01"></label>
+<label>モデル<input type="file" id="mfile" accept=".obj,.ldr,.mpd,.dat,.io"></label>
+<label>パーツ参照元<select id="libSource"><option value="browser">ブラウザ保存（IndexedDB）</option><option value="local">ローカルフォルダのみ</option></select></label>
+<div class="lib-btns">
+  <button id="libPickDir" title="フォルダを選択（記憶対応）">フォルダ参照</button>
+  <button id="libPickDirCompat" title="システムファイル制限を回避しやすい通常選択">フォルダ選択(互換)</button>
+  <button id="libReconnect" hidden>前回フォルダ再接続</button>
+  <button id="libPickFiles" title="複数の .dat または .zip を選択">.dat / .zip 選択</button>
+</div>
+<div style="font-size:10px;color:#475569;line-height:1.35;margin:2px 0">※「システムファイルが含まれる」と出る場合は「フォルダ選択(互換)」か、中の <b>parts</b> フォルダ、または <b>.zip</b> を選んでください。</div>
+<input type="file" id="mparts" webkitdirectory hidden>
+<input type="file" id="mfiles" accept=".dat,.zip" multiple hidden>
+<div id="libDrop" class="lib-drop">ここに .dat / .zip / .ldr / .io / .obj をドロップ</div>
+<label>保存済みパーツ数<span id="libCount" style="font-weight:700">確認中…</span></label>
+<label>ローカル参照数<span id="localCount" style="font-weight:700">0 個</span></label>
+<div class="lib-btns">
+  <button id="libSave">ブラウザに保存</button>
+  <button id="libExport" title="保存済みパーツをZIPで書き出し（移行・バックアップ用）">バックアップ書出</button>
+  <button id="libClear">保存済みを消去</button>
+  <button id="libUnlink" hidden>フォルダ記憶を解除</button>
+</div>
+<div style="font-size:10px;color:#475569;line-height:1.35;margin:2px 0">※ 同じURLの更新なら保存済みパーツは自動で残ります。別PC・別ファイルへの移行は「バックアップ書出」→「.dat / .zip 選択」で復元できます。</div>
+<button id="mreset">機体を標準の見た目に戻す</button><div id="mstat" style="white-space:pre-wrap"></div></fieldset>
+<fieldset><legend>シーン一覧</legend><div id="list"></div></fieldset>
+<fieldset><legend>選択中の物体</legend><div id="props"></div><button id="focus">選択に寄る</button> <button id="floorAlign">底面を床に合わせる</button> <button id="del">削除</button></fieldset>
+<fieldset id="field"><legend>フィールド</legend>
+<label>横幅 mm<input type="number" id="w" value="2400" min="300"></label>
+<label>奥行 mm<input type="number" id="d" value="1200" min="300"></label>
+<label>コース画像<input type="file" id="img" accept=".png,.jpg,.jpeg,.bmp,.webp"></label>
+<button id="png">床画像をPNG書き出し</button>
+<label>グリッド<input type="checkbox" id="grid" checked></label>
+<label>奥の壁<input type="checkbox" id="back" checked></label>
+<label>手前の壁<input type="checkbox" id="front" checked></label>
+<label>左の壁<input type="checkbox" id="left" checked></label>
+<label>右の壁<input type="checkbox" id="right" checked></label>
+<label>壁の高さ mm<input type="number" id="wh" value="60" min="5"></label>
+<label>壁の厚さ mm<input type="number" id="wt" value="20" min="5"></label>
+<label>床の外<select id="outside"><option value="fall">端から落下</option><option value="wide">地続き</option></select></label>
+</fieldset>
+</div>
+</aside>
+<main id="view"><pre id="tele"></pre><div id="blocks" hidden>
+  <div class="sp-topbar">
+    <div class="sp-brand">
+      <span>SPIKE Prime</span>
+      <span class="sp-brand-badge">TrackLab IDE</span>
+    </div>
+    <select id="spWho" title="編集する機体" style="font-weight:700"></select>
+    <div class="sp-mode-tabs">
+      <button class="sp-mode-tab blk active" data-spmode="blocks">ワードブロック</button>
+      <button class="sp-mode-tab" data-spmode="v3">Python 3系</button>
+      <button class="sp-mode-tab v2" data-spmode="v2">Python 2系</button>
+    </div>
+    <div id="spPortStrip" class="sp-port-strip"></div>
+    <div class="sp-spacer"></div>
+    <button id="bext" class="sp-top-btn ext">＋ 拡張機能</button>
+    <button id="spSideToggle" class="sp-top-btn">右パネル</button>
+    <button id="bclose" class="sp-top-btn">保存して閉じる</button>
+  </div>
+
+  <div class="sp-main">
+    <div class="sp-stage">
+      <!-- Word Blocks Pane -->
+      <div id="spBlkPane" style="flex:1;min-height:0;display:flex;flex-direction:column;position:relative">
+        <div class="sp-subbar">
+          <button id="blkUndo" title="元に戻す">↶ 元に戻す</button>
+          <button id="blkRedo" title="やり直し">↷ やり直し</button>
+          <button id="blkClean" title="ブロックを自動整理">整列</button>
+          <button id="blkZoomOut">－</button>
+          <button id="blkZoomReset">100%</button>
+          <button id="blkZoomIn">＋</button>
+          <button id="bapply" style="background:#006CB7;color:#fff;border-color:#005a99;font-weight:700">Python 3系に変換して表示</button>
+          <span style="margin-left:auto;color:#64748b;font-size:11px">※ HUSKYLENS は Python 2系 専用</span>
+        </div>
+        <div id="bwork"></div>
+      </div>
+
+      <!-- Python 3 / 2 Code Pane -->
+      <div id="spPyPane" hidden>
+        <div class="sp-subbar" style="background:inherit;border-bottom-color:rgba(148,163,184,.25)">
+          <span id="spTplWrap" style="display:flex;gap:4px;flex-wrap:wrap"></span>
+          <span style="flex:1"></span>
+          <button id="spThemeToggle">テーマ切替</button>
+          <button id="spFmtComment">Ctrl+/ コメント</button>
+          <button id="spSavePy">保存</button>
+        </div>
+        <div class="sp-editor-wrap">
+          <div id="spGutter">1</div>
+          <textarea id="spCode" spellcheck="false" autocomplete="off" autocorrect="off" autocapitalize="off" aria-label="SPIKE Python コード"></textarea>
+        </div>
+        <div id="spPyNotice" class="sp-py-notice">
+          <span id="spPyModeText">SPIKE App 3系（async / runloop）</span>
+          <span>Tab: インデント ・ Enter: 自動インデント ・ Ctrl+Enter: 実行 ・ Ctrl+S: 保存</span>
+        </div>
+      </div>
+
+      <!-- Floating Run / Stop (like real SPIKE App) -->
+      <div class="sp-fab">
+        <button id="brun" class="sp-fab-run">▶ 実行</button>
+        <button id="spStopBtn" class="sp-fab-stop">■ 停止</button>
+      </div>
+    </div>
+
+    <!-- Right Knowledge Base / Hub Monitor Panel -->
+    <aside id="spSide" class="sp-side">
+      <div class="sp-side-tabs">
+        <button class="sp-side-tab active" data-sptab="hub">Hub モニター</button>
+        <button class="sp-side-tab" data-sptab="console">コンソール</button>
+        <button class="sp-side-tab" data-sptab="kb">ナレッジベース</button>
+      </div>
+      <div id="spTabHub" class="sp-side-body">
+        <div class="sp-hub-card">
+          <div id="spMatrix" class="sp-hub-matrix"></div>
+          <div class="sp-hub-btns">
+            <button id="spHubL" class="sp-hub-arrow" title="Hub 左ボタン">◀</button>
+            <div id="spHubLight" class="sp-hub-center" title="Hub ステータスライト"></div>
+            <button id="spHubR" class="sp-hub-arrow" title="Hub 右ボタン">▶</button>
+          </div>
+          <div id="spTiltRead" style="font-size:11px;font-weight:700;color:#1e293b">Yaw 0° / Pitch 0° / Roll 0°</div>
+        </div>
+        <div style="font-size:11.5px;font-weight:800;color:#334155">ポート接続・リアルタイム値</div>
+        <div id="spPortGrid" class="sp-monitor-grid"></div>
+      </div>
+      <div id="spTabConsole" class="sp-side-body" hidden>
+        <div style="display:flex;gap:4px">
+          <button id="spConClear" class="sp-top-btn" style="flex:1">クリア</button>
+          <button id="spConCopy" class="sp-top-btn" style="flex:1">コピー</button>
+        </div>
+        <pre id="spConsole"></pre>
+      </div>
+      <div id="spTabKb" class="sp-side-body" hidden>
+        <input id="spKbSearch" class="sp-kb-search" type="search" placeholder="APIを検索… (例: motor, color, huskylens)">
+        <div id="spKbList"></div>
+      </div>
+    </aside>
+  </div>
+
+  <div id="extModal" hidden>
+    <div class="ext-card">
+      <div style="display:flex;justify-content:space-between;align-items:center">
+        <strong style="font-size:15px">拡張機能を選択</strong>
+        <button id="extClose">閉じる</button>
+      </div>
+      <div class="ext-grid" id="extGrid"></div>
+      <small style="color:#475569">ON にした拡張機能はワードブロックのカテゴリに追加され、Python 3系 API でも利用できます。</small>
+    </div>
+  </div>
+  <div id="mbModal" hidden>
+    <div class="mb-card">
+      <div class="mb-header">
+        <span>ブロックを作る（SPIKE ブロック定義）</span>
+        <button id="mbCloseX" style="background:rgba(255,255,255,.22);border:none;color:#fff;border-radius:6px;cursor:pointer">✕</button>
+      </div>
+      <div class="mb-preview-area">
+        <div id="mbPreview" class="mb-pill-block"></div>
+      </div>
+      <div class="mb-add-row">
+        <button id="mbAddNum" class="mb-add-btn">
+          <span class="mb-icon num">1 / 文字</span>
+          <span>引数を追加<br><small style="font-weight:500;color:#64748b">数値またはテキスト</small></span>
+        </button>
+        <button id="mbAddBool" class="mb-add-btn">
+          <span class="mb-icon bool">真偽</span>
+          <span>引数を追加<br><small style="font-weight:500;color:#64748b">真偽値（条件）</small></span>
+        </button>
+        <button id="mbAddLbl" class="mb-add-btn">
+          <span class="mb-icon lbl">テキスト</span>
+          <span>ラベルを追加<br><small style="font-weight:500;color:#64748b">説明文字</small></span>
+        </button>
+      </div>
+      <div style="padding:0 16px 12px;font-size:11px;color:#64748b;line-height:1.4">
+        ※ 作成したブロックは「定義」ハットブロックとして配置され、中の引数チップをドラッグしてブロックへ差し込めます。Python 変換時は自動で <code>async def</code> / <code>await</code> になります。
+      </div>
+      <div class="mb-footer">
+        <button id="mbCancel" class="mb-cancel">キャンセル</button>
+        <button id="mbOk" class="mb-ok">OK</button>
+      </div>
+    </div>
+  </div>
+</div><div id="score" hidden></div><div id="husky"><button id="huskyToggle">HUSKYLENS を隠す</button><div id="huskyBody">
+<button id="attach" hidden>ポートFに HUSKYLENS を取り付ける</button>
+<div id="huskyMain" hidden><canvas id="huskyView" width="320" height="240"></canvas><div id="huskyInfo"></div><button id="learn">中央の色を学習</button> <button id="forget">学習を消去</button><div class="husky-note">※ HUSKYLENS は SPIKE App 2系 Python 専用</div></div></div></div></main>
+<footer id="status"></footer><div id="panelBackdrop"></div><div id="toastMsg"></div>
+<script type="text/python" id="spike">
+import sys, types, json, asyncio, time, js, ast, inspect, re, math
+import operator as _op
+
+_c = [None, {}]
+_n = [0]
+_tasks = []
+_mode = ['v3']  # 'v3' or 'v2'
+_msg_handlers = {}
+_graph_data = {}
+
+def _s():
+    if js.snap != _c[0]:
+        _c[0] = js.snap
+        _c[1] = json.loads(_c[0])
+    return _c[1]
+
+def _send(**m):
+    js.send(json.dumps(m))
+
+def _mod(name, **kw):
+    m = types.ModuleType(name)
+    m.__dict__.update(kw)
+    sys.modules[name] = m
+    return m
+
+P = 'ABCDEF'
+_clip = lambda v, a, b: max(a, min(b, v))
+_sg = lambda v: -1 if v < 0 else 1
+
+def _pidx(p):
+    if isinstance(p, str):
+        return P.index(p.upper())
+    return int(p)
+
+class _Job:
+    def __init__(s, i):
+        s.i = i
+    def __await__(s):
+        while s.i not in _s()['done']:
+            yield from asyncio.sleep(.005).__await__()
+        return 0
+
+def _cmd(ports, ms=None):
+    _n[0] += 1
+    _send(type='cmd', id=_n[0], ports=ports, ms=ms)
+    return _Job(_n[0])
+
+def _get(kind, p):
+    idx = _pidx(p)
+    d = _s()[kind]
+    if P[idx] not in d:
+        raise OSError(f'ポート{P[idx]}にそのセンサーはありません')
+    return d[P[idx]]
+
+# ===================== motor (3系) =====================
+_off = {}
+_stop_action = {}
+def _pos(p): return _s()['motors'][P[_pidx(p)]][0]
+def rel(p): return round(_pos(p) - _off.get(_pidx(p), 0))
+def absp(p): return (round(_pos(p)) + 180) % 360 - 180
+def m_run(p, velocity, *, acceleration=1000, **kw):
+    _cmd([[P[_pidx(p)], velocity, None]])
+def m_stop(p, *, stop=1, **kw):
+    _cmd([[P[_pidx(p)], 0, None]])
+def m_rft(p, duration, velocity, *, stop=1, acceleration=1000, deceleration=1000, **kw):
+    return _cmd([[P[_pidx(p)], velocity, None]], duration)
+def m_rfd(p, degrees, velocity, *, stop=1, acceleration=1000, deceleration=1000, **kw):
+    return _cmd([[P[_pidx(p)], abs(velocity) * _sg(degrees) * _sg(velocity), abs(degrees)]])
+def m_rrel(p, position, velocity, *, stop=1, acceleration=1000, deceleration=1000, **kw):
+    return m_rfd(p, position - rel(p), abs(velocity))
+def m_rabs(p, position, velocity, *, direction=2, stop=1, acceleration=1000, deceleration=1000, **kw):
+    d = (position - absp(p)) % 360
+    if direction == 1: d = d - 360 if d else 0
+    elif direction == 2 and d > 180: d -= 360
+    elif direction == 3: d = d - 360 if d <= 180 and d else d
+    return m_rfd(p, d, abs(velocity))
+def m_rreset(p, position=0): _off[_pidx(p)] = _pos(p) - position
+def m_duty(p, pwm): m_run(p, _clip(int(pwm), -100, 100) * 10)
+def m_get_duty(p): return round(_s()['motors'][P[_pidx(p)]][1] / 10)
+
+motor = _mod('motor',
+    run=m_run, stop=m_stop, run_for_time=m_rft, run_for_degrees=m_rfd,
+    run_to_relative_position=m_rrel, run_to_absolute_position=m_rabs,
+    relative_position=rel, absolute_position=absp, reset_relative_position=m_rreset,
+    velocity=lambda p: round(_s()['motors'][P[_pidx(p)]][1]),
+    set_duty_cycle=m_duty, get_duty_cycle=m_get_duty,
+    READY=0, RUNNING=1, STALLED=2, CANCELLED=3, ERROR=4, DISCONNECTED=5,
+    COAST=0, BRAKE=1, HOLD=2, CONTINUE=3, SMART_COAST=4, SMART_BRAKE=5,
+    CLOCKWISE=0, COUNTERCLOCKWISE=1, SHORTEST_PATH=2, LONGEST_PATH=3)
+
+# ===================== motor_pair (3系) =====================
+_pairs = {}
+def pair(i, l, r): _pairs[i] = (P[_pidx(l)], P[_pidx(r)])
+def _st(s, v):
+    if not -100 <= s <= 100:
+        raise ValueError('steering は -100〜100 で指定してください')
+    return v * (1 + min(0, s) / 50), v * (1 - max(0, s) / 50)
+def tank(i, l, r, **kw):
+    _cmd([[_pairs[i][0], l, None], [_pairs[i][1], r, None]])
+def move(i, steering, *, velocity=360, acceleration=1000, **kw):
+    tank(i, *_st(steering, velocity))
+def tank_time(i, l, r, duration, **kw):
+    return _cmd([[_pairs[i][0], l, None], [_pairs[i][1], r, None]], duration)
+def tank_deg(i, degrees, l, r, **kw):
+    top = max(abs(l), abs(r)) or 1
+    return _cmd([[p, v * _sg(degrees), abs(degrees * v / top)] for p, v in zip(_pairs[i], (l, r)) if v])
+
+_mod('motor_pair',
+    PAIR_1=0, PAIR_2=1, PAIR_3=2,
+    pair=pair, unpair=lambda i: _pairs.pop(i, None),
+    move=move, move_tank=tank, stop=lambda i, **kw: tank(i, 0, 0),
+    move_for_time=lambda i, duration, steering, *, velocity=360, **kw: tank_time(i, *_st(steering, velocity), duration),
+    move_for_degrees=lambda i, degrees, steering, *, velocity=360, **kw: tank_deg(i, degrees, *_st(steering, velocity)),
+    move_tank_for_time=tank_time, move_tank_for_degrees=tank_deg)
+
+# ===================== color / sensors (3系) =====================
+_COLOR_MAP = {
+    'black': 0, 'magenta': 1, 'purple': 2, 'violet': 2, 'blue': 3,
+    'azure': 4, 'turquoise': 5, 'cyan': 5, 'green': 6, 'yellow': 7,
+    'orange': 8, 'red': 9, 'white': 10
+}
+_COLOR_HEX = {
+    0: '#111827', 1: '#d946ef', 2: '#8b5cf6', 3: '#2563eb', 4: '#0ea5e9',
+    5: '#06b6d4', 6: '#22c55e', 7: '#eab308', 8: '#f97316', 9: '#ef4444', 10: '#ffffff'
+}
+_mod('color', BLACK=0, MAGENTA=1, PURPLE=2, BLUE=3, AZURE=4, TURQUOISE=5,
+    GREEN=6, YELLOW=7, ORANGE=8, RED=9, WHITE=10, UNKNOWN=-1)
+
+_mod('color_sensor',
+    reflection=lambda p: _get('color', p)['reflection'],
+    color=lambda p: _get('color', p)['color'],
+    rgbi=lambda p: tuple(_get('color', p)['rgbi']),
+    hsv=lambda p: tuple(_get('color', p)['hsv']))
+
+_dp = {}
+_mod('distance_sensor',
+    distance=lambda p: _get('dist', p),
+    show=lambda p, px: _dp.update({_pidx(p): list(px)[:4]}),
+    get_pixel=lambda p, x, y: _dp.get(_pidx(p), [0]*4)[y*2 + x],
+    set_pixel=lambda p, x, y, intensity=100: _dp.setdefault(_pidx(p), [0]*4).__setitem__(y*2 + x, intensity),
+    clear=lambda p: _dp.update({_pidx(p): [0]*4}))
+
+_mod('force_sensor',
+    force=lambda p: _get('force', p),
+    raw=lambda p: _get('force', p) * 10,
+    pressed=lambda p: _get('force', p) > 0)
+
+_mod('device',
+    ready=lambda p: any(P[_pidx(p)] in _s()[k] for k in ('motors', 'color', 'dist', 'force', 'vision')),
+    device_id=lambda p: 61 if P[_pidx(p)] in _s()['color'] else 62 if P[_pidx(p)] in _s()['dist'] else 63 if P[_pidx(p)] in _s()['force'] else 100 if P[_pidx(p)] in _s()['vision'] else 49)
+
+# ===================== huskylens (2系 Python 専用) =====================
+def _require_v2():
+    if _mode[0] != 'v2':
+        raise RuntimeError('HUSKYLENS は SPIKE App 2系 Python 専用です。2系コード（from spike import ...）で使用してください。')
+
+def _hl_blocks(p):
+    _require_v2()
+    return [types.SimpleNamespace(**b) for b in _get('vision', p)]
+
+def _hl_count(p):
+    return len(_hl_blocks(p))
+
+def _hl_get_block(p, i=0):
+    bs = _hl_blocks(p)
+    return bs[i] if 0 <= i < len(bs) else None
+
+class HuskyLens:
+    def __init__(s, port='F'):
+        _require_v2()
+        s.p = _pidx(port)
+    def blocks(s): return _hl_blocks(s.p)
+    def count(s): return _hl_count(s.p)
+    def get_block(s, i=0): return _hl_get_block(s.p, i)
+
+_mod('huskylens', blocks=_hl_blocks, count=_hl_count, get_block=_hl_get_block, HuskyLens=HuskyLens)
+
+# ===================== hub (3系) =====================
+_yaw = [0]
+def _wrap(a): return (a + 1800) % 3600 - 1800
+def reset_yaw(angle=0): _yaw[0] = _s()['tilt'][0] - angle
+
+def _get_gesture():
+    ax, ay, az = _s()['acc']
+    mag = (ax*ax + ay*ay + az*az) ** 0.5
+    if mag < 400: return 3  # FALLING
+    if mag > 2200: return 2 # SHAKEN
+    return -1
+
+def _up_face():
+    _, pitch, roll = _s()['tilt']
+    if abs(pitch) > 550: return 0 if pitch < 0 else 2  # FRONT / BACK
+    if abs(roll) > 550: return 3 if roll > 0 else 1    # RIGHT / LEFT
+    return 4  # TOP
+
+led = [0] * 25
+def _led(): _send(type='led', px=led)
+def show(px):
+    led[:] = (list(px) + [0]*25)[:25]
+    _led()
+def set_pixel(x, y, v=100):
+    if 0 <= x < 5 and 0 <= y < 5:
+        led[y * 5 + x] = _clip(int(v), 0, 100)
+        _led()
+
+_IMG = {
+    1: '0000001010000001000101110',  # HAPPY
+    2: '0101011111111110111000100',  # HEART
+    3: '0000001010000000111010001',  # SAD
+    4: '0000000001000101010001000',  # YES
+    5: '1000101010001000101010001',  # NO
+    6: '0010001110101010010000100',  # ARROW_N
+    7: '0010000010111110001000100',  # ARROW_E
+    8: '0010000100101010111000100',  # ARROW_S
+    9: '0010001000111110100000100',  # ARROW_W
+    10: '0010001010100010101000100', # DIAMOND
+    11: '1111110001100011000111111', # SQUARE
+    12: '0010001010010101000111111', # TRIANGLE
+    13: '0010000100001000000000100', # SURPRISED
+    14: '0000001010000000111000000', # ASLEEP
+    15: '0110011100011110111000000', # DUCK
+    16: '0010001110111110101001110', # HOUSE
+    17: '1010010100111101101011110', # RABBIT
+    18: '0000001110111110101000000', # TORTOISE
+    19: '0111011101111001110101110', # PACMAN
+    20: '0111010101111111111110101', # GHOST
+    21: '0010000100001000111000100', # SWORD
+    22: '0111011111001000010001100', # UMBRELLA
+    23: '0111010101111110111001010', # SKULL
+    24: '0010001010101010101000100', # TARGET
+    25: '0010000110001000110001100', # MUSIC_QUAVER
+}
+def write(text, intensity=100, time_per_character=500):
+    return asyncio.ensure_future(_write(text, intensity, time_per_character))
+async def _write(text, intensity, time_per_character):
+    for ch in str(text):
+        _send(type='char', ch=ch, v=intensity)
+        await asyncio.sleep(time_per_character / 1000)
+
+def _set_light_color(target, col):
+    hx = _COLOR_HEX.get(col, '#ffffff') if isinstance(col, int) else _COLOR_HEX.get(_COLOR_MAP.get(str(col).lower(), 10), '#ffffff')
+    _send(type='status_light', color=hx)
+
+port = _mod('port', **{c: i for i, c in enumerate(P)})
+light = _mod('light', POWER=0, CONNECT=1, color=_set_light_color)
+ms = _mod('motion_sensor',
+    tilt_angles=lambda: (_wrap(_s()['tilt'][0] - _yaw[0]), *_s()['tilt'][1:]),
+    reset_yaw=reset_yaw,
+    acceleration=lambda raw_unfiltered=False: tuple(_s()['acc']),
+    angular_velocity=lambda raw_unfiltered=False: tuple(_s()['gyro']),
+    stable=lambda: _s()['stable'],
+    gesture=lambda: _get_gesture(),
+    up_face=lambda: _up_face(),
+    get_yaw_face=lambda: 4,
+    set_yaw_face=lambda face: None,
+    quaternion=lambda: (1000, 0, 0, 0),
+    FRONT=0, LEFT=1, BACK=2, RIGHT=3, TOP=4, BOTTOM=5,
+    TAPPED=0, DOUBLE_TAPPED=1, SHAKEN=2, FALLING=3, UNKNOWN=-1)
+
+lm = _mod('light_matrix',
+    set_pixel=set_pixel, get_pixel=lambda x, y: led[y * 5 + x],
+    show=show, clear=lambda: show([0]*25), write=write,
+    show_image=lambda i: show([100 * int(c) for c in _IMG.get(i, _IMG[1])]),
+    set_orientation=lambda o: 0, get_orientation=lambda: 0,
+    IMAGE_HAPPY=1, IMAGE_HEART=2, IMAGE_SAD=3, IMAGE_YES=4, IMAGE_NO=5,
+    IMAGE_ARROW_N=6, IMAGE_ARROW_E=7, IMAGE_ARROW_S=8, IMAGE_ARROW_W=9,
+    IMAGE_DIAMOND=10, IMAGE_SQUARE=11, IMAGE_TRIANGLE=12,
+    IMAGE_SURPRISED=13, IMAGE_ASLEEP=14, IMAGE_DUCK=15, IMAGE_HOUSE=16, IMAGE_RABBIT=17, IMAGE_TORTOISE=18, IMAGE_PACMAN=19, IMAGE_GHOST=20, IMAGE_SWORD=21, IMAGE_UMBRELLA=22, IMAGE_SKULL=23, IMAGE_TARGET=24, IMAGE_MUSIC_QUAVER=25)
+
+btn = _mod('button', LEFT=1, RIGHT=2, pressed=lambda b: _s()['btn'][b - 1])
+def _beep(freq=440, duration=500, volume=100, **kw):
+    _send(type='beep', f=freq, ms=duration, v=volume)
+    return asyncio.ensure_future(asyncio.sleep(duration / 1000))
+snd = _mod('sound', beep=_beep, stop=lambda: None, volume=lambda v=100: None)
+_mod('hub', port=port, light=light, motion_sensor=ms, light_matrix=lm, button=btn, sound=snd)
+
+# ===================== app (拡張機能: グラフ / サウンド) =====================
+def _lg_plot(col, x, y):
+    key = str(col)
+    hx = _COLOR_HEX.get(col, '#0ea5e9') if isinstance(col, int) else '#0ea5e9'
+    _send(type='graph', series=key, color=hx, x=float(x), y=float(y))
+def _lg_clear_all():
+    _send(type='graph_clear')
+def _lg_clear(col):
+    _send(type='graph_clear', series=str(col))
+
+_linegraph = _mod('app.linegraph', plot=_lg_plot, clear=_lg_clear, clear_all=_lg_clear_all)
+_bargraph = _mod('app.bargraph', set_value=lambda col, val: _lg_plot(col, time.ticks_ms()/1000, val), clear_all=_lg_clear_all)
+_appsnd = _mod('app.sound', play=lambda name, volume=100: _beep(523, 180, volume))
+_mod('app', linegraph=_linegraph, bargraph=_bargraph, sound=_appsnd)
+
+# ===================== runloop / time / tracklab =====================
+async def sleep_ms(t): await asyncio.sleep(max(0, t) / 1000)
+async def until(fn, timeout=0):
+    t = time.monotonic()
+    while not fn():
+        if timeout and (time.monotonic() - t) * 1000 >= timeout:
+            return False
+        await asyncio.sleep(.01)
+    return True
+_mod('runloop', run=lambda *t: _tasks.extend(t), sleep_ms=sleep_ms, until=until)
+
+time.ticks_ms = lambda: int(time.monotonic() * 1000)
+time.ticks_diff = lambda a, b: a - b
+time.ticks_add = lambda a, b: a + b
+time.sleep_ms = lambda t: time.sleep(max(0, t) / 1000)
+
+_mod('tracklab',
+    center_of_mass=lambda: tuple(_s()['com']),
+    arm=lambda p: dict(zip(('angle', 'torque', 'load'), _get('arms', p))),
+    plot=lambda name, y, color='#0ea5e9': _send(type='graph', series=str(name), color=str(color), x=time.ticks_ms()/1000, y=float(y)),
+    clear_graph=_lg_clear_all,
+    log=lambda *args: print(*args))
+
+# ===================== 旧 SPIKE App 2系 (spike モジュール) =====================
+_NAMES2 = {0: 'black', 1: 'violet', 2: 'violet', 3: 'blue', 4: 'cyan', 5: 'cyan', 6: 'green', 7: 'yellow', 8: 'orange', 9: 'red', 10: 'white'}
+_IMG2 = {'HAPPY': 1, 'HEART': 2, 'SAD': 3, 'YES': 4, 'NO': 5, 'ARROW_N': 6, 'ARROW_E': 7, 'ARROW_S': 8, 'ARROW_W': 9, 'DIAMOND': 10, 'SQUARE': 11, 'TRIANGLE': 12, 'SURPRISED': 13, 'ASLEEP': 14}
+def _i(l): return P.index(str(l).upper())
+async def _aw(x): return await x if inspect.isawaitable(x) else x
+
+class Motor:
+    def __init__(s, port):
+        s.p = _i(port); s.speed = 75; s._stop = 'coast'; s._stall = True
+    def set_default_speed(s, v): s.speed = v
+    def get_default_speed(s): return s.speed
+    def set_stop_action(s, action='coast'): s._stop = action
+    def set_stall_detection(s, stop_when_stalled=True): s._stall = stop_when_stalled
+    def _v(s, v): return 10 * (s.speed if v is None else v)
+    def run_for_degrees(s, degrees, speed=None): return m_rfd(s.p, degrees, s._v(speed))
+    def run_for_rotations(s, rotations, speed=None): return m_rfd(s.p, rotations * 360, s._v(speed))
+    def run_for_seconds(s, seconds, speed=None): return m_rft(s.p, seconds * 1000, s._v(speed))
+    def run_to_position(s, degrees, direction='shortest path', speed=None):
+        return m_rabs(s.p, degrees, s._v(speed), direction={'clockwise': 0, 'counterclockwise': 1, 'shortest path': 2}.get(direction, 2))
+    def run_to_degrees_counted(s, degrees, speed=None): return m_rrel(s.p, degrees, s._v(speed))
+    def start(s, speed=None): m_run(s.p, s._v(speed))
+    def start_at_power(s, power): m_run(s.p, _clip(power, -100, 100) * 10)
+    def stop(s): m_stop(s.p)
+    def get_position(s): return absp(s.p) % 360
+    def get_degrees_counted(s): return rel(s.p)
+    def set_degrees_counted(s, v): m_rreset(s.p, v)
+    def get_speed(s): return round(_s()['motors'][P[s.p]][1] / 10)
+    def was_interrupted(s): return False
+    def was_stalled(s): return False
+
+class MotorPair:
+    def __init__(s, left, right):
+        s.p = (P[_i(left)], P[_i(right)]); s.speed = 50; s.cm = 17.6; s._stop = 'brake'
+    def set_default_speed(s, v): s.speed = v
+    def get_default_speed(s): return s.speed
+    def set_stop_action(s, action='brake'): s._stop = action
+    def set_motor_rotation(s, amount, unit='cm'):
+        s.cm = amount * (2.54 if unit == 'in' else 1)
+    def _v(s, v): return 10 * (s.speed if v is None else v)
+    def _go(s, amount, unit, l, r):
+        if unit == 'seconds':
+            return _cmd([[s.p[0], l, None], [s.p[1], r, None]], amount * 1000)
+        deg = amount * {'cm': 360 / s.cm, 'in': 914.4 / s.cm, 'rotations': 360, 'degrees': 1}[unit]
+        top = max(abs(l), abs(r)) or 1
+        return _cmd([[p, v * _sg(deg), abs(deg * v / top)] for p, v in zip(s.p, (l, r)) if v])
+    def move(s, amount, unit='cm', steering=0, speed=None):
+        return s._go(amount, unit, *_st(steering, s._v(speed)))
+    def move_tank(s, amount, unit='cm', left_speed=None, right_speed=None):
+        return s._go(amount, unit, s._v(left_speed), s._v(right_speed))
+    def start_tank(s, left_speed, right_speed):
+        _cmd([[s.p[0], left_speed * 10, None], [s.p[1], right_speed * 10, None]])
+    def start_tank_at_power(s, left_power, right_power):
+        s.start_tank(_clip(left_power, -100, 100), _clip(right_power, -100, 100))
+    def start(s, steering=0, speed=None):
+        s.start_tank(*[x / 10 for x in _st(steering, s._v(speed))])
+    def start_at_power(s, power, steering=0):
+        s.start(steering, _clip(power, -100, 100))
+    def stop(s): s.start_tank(0, 0)
+
+class _Button:
+    def __init__(s, b): s.b = b
+    def is_pressed(s): return bool(btn.pressed(s.b))
+    def was_pressed(s): return bool(btn.pressed(s.b))
+    def wait_until_pressed(s): return until(s.is_pressed)
+    def wait_until_released(s): return until(lambda: not s.is_pressed())
+
+class PrimeHub:
+    def __init__(s):
+        N = types.SimpleNamespace
+        s.light_matrix = N(
+            write=write, off=lm.clear,
+            set_pixel=lambda x, y, brightness=100: set_pixel(x, y, brightness),
+            show_image=lambda image, brightness=100: lm.show_image(_IMG2.get(str(image).upper(), 1)))
+        s.speaker = N(
+            beep=lambda note=60, seconds=0.2: _beep(round(440 * 2**((note - 69) / 12)), seconds * 1000),
+            start_beep=lambda note=60: _beep(round(440 * 2**((note - 69) / 12)), 400),
+            stop=lambda: None,
+            set_volume=lambda v=100: None, get_volume=lambda: 100)
+        s.status_light = N(
+            on=lambda color='white': _set_light_color(0, color),
+            off=lambda: _send(type='status_light', color='#1e293b'))
+        yaw = lambda: round(-_wrap(_s()['tilt'][0] - _yaw[0]) / 10)
+        s.motion_sensor = N(
+            get_yaw_angle=yaw, reset_yaw_angle=lambda: reset_yaw(0),
+            get_pitch_angle=lambda: round(_s()['tilt'][1] / 10),
+            get_roll_angle=lambda: round(_s()['tilt'][2] / 10),
+            get_orientation=lambda: ['front','leftside','back','rightside','up','down'][_up_face()],
+            get_gesture=lambda: {0:'tapped',1:'doubletapped',2:'shaken',3:'falling'}.get(_get_gesture()),
+            was_gesture=lambda g: False,
+            wait_for_new_gesture=lambda: asyncio.sleep(0.2))
+        s.left_button = _Button(1)
+        s.right_button = _Button(2)
+
+class DistanceSensor:
+    def __init__(s, port): s.p = _i(port)
+    def get_distance_cm(s, short_range=False):
+        d = _get('dist', s.p); return None if d < 0 else round(d / 10)
+    def get_distance_inches(s, short_range=False):
+        d = _get('dist', s.p); return None if d < 0 else round(d / 25.4)
+    def get_distance_percentage(s, short_range=False):
+        d = _get('dist', s.p); return None if d < 0 else max(0, min(100, round(d / 20)))
+    def light_up_all(s, brightness=100): _dp[s.p] = [brightness]*4
+    def light_up(s, right_top=100, left_top=100, right_bottom=100, left_bottom=100):
+        _dp[s.p] = [left_top, right_top, left_bottom, right_bottom]
+    def wait_for_distance_closer_than(s, distance, unit='cm', short_range=False):
+        k = 10 if unit == 'cm' else 25.4
+        return until(lambda: 0 <= _get('dist', s.p) < distance * k)
+    def wait_for_distance_farther_than(s, distance, unit='cm', short_range=False):
+        k = 10 if unit == 'cm' else 25.4
+        return until(lambda: _get('dist', s.p) < 0 or _get('dist', s.p) > distance * k)
+
+class ColorSensor:
+    def __init__(s, port): s.p = _i(port)
+    def get_color(s): return _NAMES2.get(_get('color', s.p)['color'])
+    def get_reflected_light(s): return _get('color', s.p)['reflection']
+    def get_ambient_light(s): return _get('color', s.p)['reflection']
+    def get_rgb_intensity(s): return tuple(_get('color', s.p)['rgbi'])
+    def get_red(s): return _get('color', s.p)['rgbi'][0]
+    def get_green(s): return _get('color', s.p)['rgbi'][1]
+    def get_blue(s): return _get('color', s.p)['rgbi'][2]
+    def wait_until_color(s, color): return until(lambda: s.get_color() == color)
+    async def wait_for_new_color(s):
+        c0 = s.get_color()
+        await until(lambda: s.get_color() != c0)
+        return s.get_color()
+
+class ForceSensor:
+    def __init__(s, port): s.p = _i(port)
+    def is_pressed(s): return _get('force', s.p) > 0
+    def get_force_newton(s): return _get('force', s.p) / 10
+    def get_force_percentage(s): return _get('force', s.p)
+    def wait_until_pressed(s): return until(s.is_pressed)
+    def wait_until_released(s): return until(lambda: not s.is_pressed())
+
+class App:
+    def play_sound(s, name, volume=100): return _beep(523, 180, volume)
+    def start_sound(s, name, volume=100): return _beep(523, 180, volume)
+
+def wait_for_seconds(seconds): return asyncio.sleep(max(0, seconds))
+async def wait_until(get_value_function, operator_function=None, target_value=True):
+    while True:
+        v = await _aw(get_value_function())
+        if (operator_function(v, target_value) if operator_function else v):
+            return
+        await asyncio.sleep(.01)
+
+class Timer:
+    def __init__(s): s.reset()
+    def reset(s): s.t = time.monotonic()
+    def now(s): return int(time.monotonic() - s.t)
+
+_sp = _mod('spike', **{c.__name__: c for c in (PrimeHub, Motor, MotorPair, DistanceSensor, ColorSensor, ForceSensor, App)})
+_sp.control = _mod('spike.control', wait_for_seconds=wait_for_seconds, wait_until=wait_until, Timer=Timer)
+_sp.operator = _mod('spike.operator',
+    equal_to=_op.eq, not_equal_to=_op.ne, greater_than=_op.gt,
+    greater_than_or_equal_to=_op.ge, less_than=_op.lt, less_than_or_equal_to=_op.le)
+
+class _Await(ast.NodeTransformer):
+    def visit_FunctionDef(s, n):
+        if n.name.startswith('__') or any(isinstance(x, (ast.Yield, ast.YieldFrom)) for x in ast.walk(n)): return n
+        s.generic_visit(n)
+        return ast.copy_location(ast.AsyncFunctionDef(**{f: getattr(n, f, None) for f in n._fields}), n)
+    def visit_ClassDef(s, n):
+        n.body = [s.visit(x) if isinstance(x, ast.FunctionDef) else x for x in n.body]
+        return n
+    def visit_Lambda(s, n): return n
+    def visit_GeneratorExp(s, n): return n
+    def visit_Call(s, n):
+        s.generic_visit(n)
+        new = ast.Await(ast.Call(ast.Name('_aw_', ast.Load()), [n], []))
+        for x in (new, new.value, new.value.func): ast.copy_location(x, n)
+        return new
+
+class _Yield(ast.NodeTransformer):
+    ok = True
+    def _scope(s, n, ok):
+        old, s.ok = s.ok, ok; s.generic_visit(n); s.ok = old; return n
+    def visit_FunctionDef(s, n): return s._scope(n, False)
+    def visit_AsyncFunctionDef(s, n): return s._scope(n, True)
+    def visit_While(s, n):
+        s.generic_visit(n)
+        if s.ok:
+            y = ast.parse("await __import__('asyncio').sleep(.01)").body[0]
+            for x in ast.walk(y): ast.copy_location(x, n)
+            n.body.insert(0, y)
+        return n
+
+def _is_v2_source(src):
+    return bool(re.search(r'^\s*(from|import)\s+spike\b', src, re.M))
+
+async def _run(src):
+    _tasks.clear()
+    _mode[0] = 'v2' if _is_v2_source(src) else 'v3'
+    tree = ast.parse(src, 'program.py')
+    if _mode[0] == 'v2':
+        print('SPIKE App 2系として実行します（HUSKYLENS 利用可）')
+        tree = _Await().visit(tree)
+    else:
+        print('SPIKE App 3系として実行します')
+        if re.search(r'^\s*(from|import)\s+huskylens\b', src, re.M):
+            raise RuntimeError('HUSKYLENS は SPIKE App 2系 Python 専用です。2系コード（from spike import ...）で使用してください。')
+    tree = _Yield().visit(tree)
+    c = eval(compile(tree, 'program.py', 'exec', flags=ast.PyCF_ALLOW_TOP_LEVEL_AWAIT), {'__name__': '__main__', '_aw_': _aw})
+    if inspect.iscoroutine(c):
+        await c
+    if _tasks:
+        await asyncio.gather(*_tasks)
+</script>
+<script type="text/js-worker" id="worker">
+let py, code;
+self.snap='{}';
+self.send=s=>postMessage(JSON.parse(s));
+const log=text=>postMessage({type:'log',text});
+onmessage=async e=>{
+  const m=e.data;
+  try{
+    if(m.type==='snap') self.snap=m.json;
+    if(m.type==='init'){
+      importScripts('https://cdn.jsdelivr.net/pyodide/v0.28.3/full/pyodide.js');
+      py=await loadPyodide(); py.setStdout({batched:log}); py.setStderr({batched:log});
+      py.runPython(m.api); code=m.code; postMessage({type:'ready'});
+    }
+    if(m.type==='go'){ py.globals.set('src',code); await py.runPythonAsync('await _run(src)'); postMessage({type:'end'}); }
+  }catch(x){ log(String(x.message??x)); postMessage({type:'end'}); }
+};
+</script>
+<script type="module">
+import * as THREE from 'three';
+import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
+import * as CANNON from 'cannon-es';
+import { unzipSync, zipSync, strFromU8, strToU8 } from 'fflate';
+const W = (() => {
+// 1 unit = 100 mm。質量は kg
+
+const U = 100;
+const V = (x, y, z) => new CANNON.Vec3(x, y, z);
+
+const scene = new THREE.Scene();
+scene.background = new THREE.Color(0xaebbc5);
+scene.add(new THREE.HemisphereLight(0xffffff, 0x556070, 1.6));
+const sun = new THREE.DirectionalLight(0xffffff, 1.6);
+sun.position.set(8, 20, 10);
+sun.castShadow = true;
+sun.shadow.mapSize.set(1024, 1024);
+Object.assign(sun.shadow.camera, { left: -20, right: 20, top: 20, bottom: -20 });
+scene.add(sun);
+
+const physics = new CANNON.World({ gravity: V(0, -98.1, 0), allowSleep: true });
+physics.broadphase = new CANNON.SAPBroadphase(physics);
+physics.solver.iterations = 20;
+
+let items = [];   // {data, mesh, body}
+let statics = [];
+let floorTexture = null;
+const setFloorTexture = t => { floorTexture = t; };
+
+function mesh(geo, color, opts = {}) {
+  const m = new THREE.Mesh(geo, new THREE.MeshStandardMaterial({ color, roughness: .7, ...opts }));
+  m.castShadow = m.receiveShadow = true;
+  return m;
+}
+function dispose(o) {
+  scene.remove(o);
+  o.traverse(c => { c.geometry?.dispose(); c.material?.dispose(); });
+}
+// 反発・摩擦は接触する2材質の積になる
+const material = (friction, restitution) => new CANNON.Material({ friction, restitution });
+
+function addStatic(w, h, d, x, y, z, color, map) {
+  const m = mesh(new THREE.BoxGeometry(w, h, d), color);
+  if (map) { // 上面(+Y)だけに画像
+    const side = m.material;
+    const top = new THREE.MeshStandardMaterial({ map, roughness: .9 });
+    m.material = [side, side, top, side, side, side];
+  }
+  m.position.set(x, y, z);
+  const body = new CANNON.Body({ mass: 0, material: material(.8, 1), shape: new CANNON.Box(V(w / 2, h / 2, d / 2)) });
+  body.position.set(x, y, z);
+  scene.add(m); physics.addBody(body);
+  statics.push({ mesh: m, body });
+}
+
+function buildField(f) {
+  for (const s of statics) {
+    scene.remove(s.mesh); s.mesh.geometry?.dispose();
+    if (s.body) physics.removeBody(s.body);
+  }
+  statics = [];
+  const w = f.w / U, d = f.d / U, h = f.wh / U, t = f.wt / U;
+  proj.fieldMap.value = floorTexture; proj.hasMap.value = !!floorTexture; proj.fieldSize.value.set(w, d);
+  if (f.outside === 'wide') addStatic(2000, 1, 2000, 0, -.501, 0, 0x8c979f);
+  addStatic(w, 1, d, 0, -.5, 0, floorTexture ? 0x777777 : 0xffffff, floorTexture);
+  if (f.back) addStatic(w, h, t, 0, h / 2, -d / 2 - t / 2, 0x30414e);
+  if (f.front) addStatic(w, h, t, 0, h / 2, d / 2 + t / 2, 0x30414e);
+  if (f.left) addStatic(t, h, d, -w / 2 - t / 2, h / 2, 0, 0x30414e);
+  if (f.right) addStatic(t, h, d, w / 2 + t / 2, h / 2, 0, 0x30414e);
+  if (f.grid) {
+    const p = [];
+    for (let x = -w / 2; x <= w / 2 + 1e-6; x += 1) p.push(x, .002, -d / 2, x, .002, d / 2);
+    for (let z = -d / 2; z <= d / 2 + 1e-6; z += 1) p.push(-w / 2, .002, z, w / 2, .002, z);
+    const g = new THREE.BufferGeometry().setAttribute('position', new THREE.Float32BufferAttribute(p, 3));
+    const lines = new THREE.LineSegments(g, new THREE.LineBasicMaterial({ color: 0x9aa8b2 }));
+    scene.add(lines); statics.push({ mesh: lines });
+  }
+}
+
+function wedge(x, y, z) {
+  const v = [[-x,-y,-z],[x,-y,-z],[x,-y,z],[-x,-y,z],[x,y,-z],[x,y,z]];
+  const faces = [[0,1,2,3],[1,4,5,2],[0,3,5,4],[0,4,1],[3,2,5]];
+  const pts = [];
+  for (const f of faces) for (let i = 2; i < f.length; i++) for (const k of [f[0], f[i - 1], f[i]]) pts.push(...v[k]);
+  const geo = new THREE.BufferGeometry().setAttribute('position', new THREE.Float32BufferAttribute(pts, 3));
+  geo.computeVertexNormals();
+  const c = [x / 3, -y / 3, 0]; // 重心を形状の内側へ
+  const shape = new CANNON.ConvexPolyhedron({ vertices: v.map(p => V(p[0] - c[0], p[1] - c[1], p[2])), faces });
+  return { geo, shape, offset: V(...c) };
+}
+
+const proj = { fieldMap: { value: null }, fieldSize: { value: new THREE.Vector2() }, hasMap: { value: false } };
+function decorate(root, data) {
+  if (data.type === 'robot') return;
+  root.traverse(x => {
+    if (!x.isMesh) return;
+    const mat = x.material;
+    if (data.color) { mat.color.set(data.color); mat.vertexColors = false; delete mat.userData.hex; }
+    if (!data.project || data.type === 'zone') return;
+    x.userData.project = true;
+    mat.onBeforeCompile = sh => {
+      Object.assign(sh.uniforms, proj);
+      sh.vertexShader = 'varying vec3 vWp; varying vec3 vWn;\n' + sh.vertexShader.replace('#include <worldpos_vertex>',
+        '#include <worldpos_vertex>\n vWp = (modelMatrix * vec4(transformed, 1.0)).xyz; vWn = mat3(modelMatrix) * objectNormal;');
+      sh.fragmentShader = 'uniform sampler2D fieldMap; uniform vec2 fieldSize; uniform bool hasMap; varying vec3 vWp; varying vec3 vWn;\n' +
+        sh.fragmentShader.replace('#include <color_fragment>',
+        '#include <color_fragment>\n vec2 fuv = vec2(vWp.x / fieldSize.x + 0.5, 0.5 - vWp.z / fieldSize.y);\n if (hasMap && normalize(vWn).y > 0.5 && fuv == clamp(fuv, 0.0, 1.0)) diffuseColor.rgb = texture2D(fieldMap, fuv).rgb;');
+    };
+  });
+}
+function modelMesh(model, size) {
+  const geo = new THREE.BufferGeometry(), col = [], c = new THREE.Color();
+  geo.setAttribute('position', new THREE.Float32BufferAttribute(model.p.map(v => v / 1000), 3));
+  const count = new Map();
+  for (const hex of model.c) { c.setHex(hex); for (let i = 0; i < 3; i++) col.push(c.r, c.g, c.b); count.set(hex, (count.get(hex) ?? 0) + 1); }
+  geo.setAttribute('color', new THREE.Float32BufferAttribute(col, 3));
+  geo.computeVertexNormals();
+  const m = mesh(geo, 0xffffff, { vertexColors: true, side: THREE.DoubleSide });
+  m.material.userData.hex = [...count].sort((a, b) => b[1] - a[1])[0][0];
+  if (size) m.scale.set(...size.map((n, i) => n / model.box[i]));
+  return m;
+}
+function makeRobot(body, data) {
+  const g = new THREE.Group();
+  const k = data.chassis;
+  if (data.model) g.add(modelMesh(data.model));
+  if (k) {
+    body.addShape(new CANNON.Box(V(...k.box.slice(3))), V(...k.box.slice(0, 3)));
+    for (const [x, y, z, r] of [...k.wheels, ...k.casters]) body.addShape(new CANNON.Sphere(r), V(x, y, z));
+    return g;
+  }
+  const part = (geo, color, x, y, z) => { const m = mesh(geo, color); m.position.set(x, y, z); if (!data.model) g.add(m); return m; };
+  part(new THREE.BoxGeometry(1.6, .45, .96), data.rcolor ?? 0xf2b705, 0, .08, 0);
+  part(new THREE.BoxGeometry(.72, .28, .72), 0xf4f6f7, -.15, .45, 0);
+  part(new THREE.BoxGeometry(.12, .2, .5), 0x1687a7, .86, .05, 0); // 前(+X)
+  body.addShape(new CANNON.Box(V(.8, .23, .48)), V(0, .12, 0));
+  for (const z of [-.6, .6]) {
+    part(new THREE.CylinderGeometry(.28, .28, .2, 24), 0x222a30, .25, -.07, z).rotation.x = Math.PI / 2;
+    body.addShape(new CANNON.Sphere(.28), V(.25, -.07, z));
+  }
+  for (const z of [-.3, .3]) {
+    part(new THREE.SphereGeometry(.1, 16, 12), 0x8a949b, -.65, -.25, z);
+    body.addShape(new CANNON.Sphere(.1), V(-.65, -.25, z));
+  }
+  return g;
+}
+
+function makeItem(data) {
+  const [w, h, d] = data.size.map(n => n / U);
+  const isZone = data.type === 'zone';
+  const body = isZone ? null : new CANNON.Body({
+    mass: data.fixed ? 0 : data.mass / 1000,
+    material: material(data.fric, data.rest),
+    linearDamping: .05, angularDamping: .2,
+  });
+  let m;
+  if (data.type === 'robot') m = makeRobot(body, data);
+  else if (data.type === 'model') { m = modelMesh(data.model, data.size); body.addShape(new CANNON.Box(V(w / 2, h / 2, d / 2))); }
+  else if (data.type === 'ball') { m = mesh(new THREE.SphereGeometry(w / 2, 32, 20), 0xd9363e); body.addShape(new CANNON.Sphere(w / 2)); }
+  else if (data.type === 'cylinder') { m = mesh(new THREE.CylinderGeometry(w / 2, w / 2, h, 24), 0x2e9e5b); body.addShape(new CANNON.Cylinder(w / 2, w / 2, h, 16)); }
+  else if (data.type === 'slope') { const s = wedge(w / 2, h / 2, d / 2); m = mesh(s.geo, 0x7a6fbe); body.addShape(s.shape, s.offset); }
+  else {
+    m = mesh(new THREE.BoxGeometry(w, h, d), isZone ? 0x18a0d8 : 0x1f6fd1, isZone ? { transparent: true, opacity: .3, depthWrite: false } : {});
+    if (isZone) m.castShadow = false;
+    else body.addShape(new CANNON.Box(V(w / 2, h / 2, d / 2)));
+  }
+  decorate(m, data);
+  m.position.set(...data.pos.map(n => n / U));
+  m.rotation.set(...data.rot.map(THREE.MathUtils.degToRad));
+  if (body) { body.position.copy(m.position); body.quaternion.copy(m.quaternion); physics.addBody(body); }
+  scene.add(m);
+  const item = { data, mesh: m, body };
+  m.userData.item = item;
+  return item;
+}
+
+function buildItems(list) {
+  for (const i of items) { dispose(i.mesh); if (i.body) physics.removeBody(i.body); }
+  items = list.map(makeItem);
+}
+
+function step(dt, pre) {
+  for (let n = 0; n < 4; n++) { pre(dt / 4); physics.step(dt / 4); } // すり抜け対策のサブステップ
+  for (const { mesh: m, body: b } of items) {
+    if (!b) continue;
+    if (b.position.y < -40) b.sleep();
+    m.position.copy(b.position); m.quaternion.copy(b.quaternion);
+  }
+}
+
+return { U, scene, physics, buildField, buildItems, step, setFloorTexture,
+  get items() { return items; }, get floorTexture() { return floorTexture; } };
+})();
+
+const showToast=(t,ms=2400)=>{const e=document.getElementById('toastMsg');if(!e)return;e.textContent=t;e.classList.add('show');clearTimeout(showToast._t);showToast._t=setTimeout(()=>e.classList.remove('show'),ms);};
+const $ = id => document.getElementById(id);
+const view = $('view');
+const renderer = new THREE.WebGLRenderer({ antialias: true });
+renderer.shadowMap.enabled = true;
+renderer.shadowMap.autoUpdate = false; // 静止中は影を再利用
+view.append(renderer.domElement);
+const canvas = renderer.domElement;
+const camera = new THREE.PerspectiveCamera(45, 1, .05, 3000);
+camera.position.set(0, 18, 22);
+
+const NAMES = { model: '外部モデル', robot: '機体', ball: '球', cylinder: '円柱', slope: 'スロープ', block: '2×4ブロック', zone: '判定エリア' };
+const DEF = { // size(mm), mass(g), rest, fric, y(mm)
+  robot: [[160, 90, 140], 650, .1, .5, 35], ball: [[52, 52, 52], 30, .6, .8, 26],
+  cylinder: [[60, 80, 60], 80, .2, .8, 40], slope: [[240, 60, 160], 300, .1, 1, 30],
+  block: [[31.8, 9.6, 15.8], 3, .2, .9, 4.8], zone: [[200, 40, 200], 0, 0, 0, 20],
+};
+let list, selected, nextId = 1, playing = false, dirty = true;
+
+function make(type, x = 0, z = 0) {
+  const [size, mass, rest, fric, y] = DEF[type];
+  return { id: nextId++, type, pos: [x, y, z], rot: [0, 0, 0], size: [...size], mass, rest, fric, fixed: type === 'slope' };
+}
+const helper = new THREE.BoxHelper(new THREE.Object3D(), 0xff3300);
+W.scene.add(helper);
+const current = () => W.items.find(i => i.data === selected);
+
+function rebuild() {
+  playing = false;
+  W.buildItems(list);
+  resetMatch();
+  setup();
+  dirty = true;
+}
+function field() {
+  const f = {};
+  for (const e of $('field').querySelectorAll('input:not([type=file]),select'))
+    f[e.id] = e.type === 'checkbox' ? e.checked : e.tagName === 'SELECT' ? e.value : Math.max(+e.value, +e.min);
+  W.buildField(f);
+  dirty = true;
+}
+function select(data) { selected = data; refresh(); wire(); }
+
+function refresh() {
+  $('list').replaceChildren(...list.map(d => {
+    const b = document.createElement('button');
+    const ridx = d.type==='robot' ? list.filter(x=>x.type==='robot').indexOf(d) : -1;
+    b.textContent = `${NAMES[d.type]} #${d.id}` + (ridx>=0 ? ` [${['黄','水','緑','橙'][ridx%4]}]` : '');
+    b.className = d === selected ? 'on' : '';
+    b.onclick = () => select(d);
+    return b;
+  }));
+  const box = $('props');
+  box.replaceChildren();
+  dirty = true;
+  if (!selected) return;
+  const d = selected;
+  const input = (label, value, set) => {
+    const l = document.createElement('label'), i = document.createElement('input');
+    i.type = 'number'; i.step = 'any'; i.value = +value.toFixed(2);
+    i.onchange = () => {
+      if (i.value !== '') set(+i.value);
+      rebuild(); refresh();
+    };
+    l.append(label, i); box.append(l);
+  };
+  'XYZ'.split('').forEach((a, k) => input(`位置 ${a} (mm)`, d.pos[k], v => d.pos[k] = v));
+  'XYZ'.split('').forEach((a, k) => input(`回転 ${a} (deg)`, d.rot[k], v => d.rot[k] = v));
+  const positive = v => Math.max(1, v);
+  if (d.type === 'ball') input('直径 (mm)', d.size[0], v => d.size.fill(positive(v)));
+  else if (d.type === 'cylinder') {
+    input('直径 (mm)', d.size[0], v => d.size[0] = d.size[2] = positive(v));
+    input('高さ (mm)', d.size[1], v => d.size[1] = positive(v));
+  } else if (d.type !== 'robot') ['横幅', '高さ', '奥行'].forEach((a, k) => input(`${a} (mm)`, d.size[k], v => d.size[k] = positive(v)));
+  if (d.type !== 'robot') {
+    const row = (label, el) => { const l = document.createElement('label'); l.append(label, el); box.append(l); };
+    const color = document.createElement('input');
+    color.type = 'color';
+    color.value = d.color ?? { ball: '#d9363e', cylinder: '#2e9e5b', slope: '#7a6fbe', block: '#1f6fd1', zone: '#18a0d8', model: '#8fa3b0' }[d.type];
+    color.onchange = () => { d.color = color.value; rebuild(); refresh(); };
+    row('色', color);
+    const undo = document.createElement('button');
+    undo.textContent = '元の色に戻す';
+    undo.onclick = () => { delete d.color; rebuild(); refresh(); };
+    box.append(undo);
+    if (d.type !== 'zone') {
+      const check = document.createElement('input');
+      check.type = 'checkbox'; check.checked = !!d.project;
+      check.onchange = () => { d.project = check.checked; rebuild(); };
+      row('フィールド模様を上面に投影', check);
+    }
+  }
+  if (d.type === 'zone') return;
+  input('重さ (g)', d.mass, v => d.mass = positive(v));
+  input('反発係数', d.rest, v => d.rest = Math.min(1, Math.max(0, v)));
+  input('摩擦倍率', d.fric, v => d.fric = Math.max(0, v));
+  if (d.type === 'robot') return;
+  const l = document.createElement('label'), s = document.createElement('select');
+  s.append(new Option('フリー', ''), new Option('固定', '1'));
+  s.value = d.fixed ? '1' : '';
+  s.onchange = () => { d.fixed = !!s.value; rebuild(); };
+  l.append('固定／フリー', s); box.append(l);
+}
+
+// 物体ドラッグ(OrbitControls より先に受け取る)
+const ray = new THREE.Raycaster(), ndc = new THREE.Vector2(), plane = new THREE.Plane(), hit = new THREE.Vector3();
+let drag = null, controls;
+const activePointers = new Set();
+function cast(e) {
+  const r = canvas.getBoundingClientRect();
+  ndc.set((e.clientX - r.left) / r.width * 2 - 1, -(e.clientY - r.top) / r.height * 2 + 1);
+  ray.setFromCamera(ndc, camera);
+}
+canvas.addEventListener('pointerdown', e => {
+  activePointers.add(e.pointerId);
+  if (activePointers.size >= 2) {
+    if (drag?.moved) refresh();
+    drag = null; controls.enabled = true;
+    return;
+  }
+  if (e.pointerType === 'mouse' && e.button !== 0) return;
+  cast(e);
+  const h = ray.intersectObjects(W.items.map(i => i.mesh), true)[0];
+  if (!h) return;
+  let o = h.object;
+  while (!o.userData.item) o = o.parent;
+  const data = o.userData.item.data;
+  select(data);
+  plane.set(new THREE.Vector3(0, 1, 0), -h.point.y);
+  drag = { data, start: h.point.clone(), pos: [...data.pos], x: e.clientX, y: e.clientY, moved: false };
+  controls.enabled = false;
+  canvas.setPointerCapture(e.pointerId);
+}, { capture: true });
+canvas.addEventListener('pointermove', e => {
+  if (!drag) return;
+  if (!drag.moved && Math.hypot(e.clientX - drag.x, e.clientY - drag.y) < 4) return;
+  if (!drag.moved) rebuild();
+  drag.moved = true;
+  cast(e);
+  if (!ray.ray.intersectPlane(plane, hit)) return;
+  drag.data.pos[0] = drag.pos[0] + (hit.x - drag.start.x) * W.U;
+  drag.data.pos[2] = drag.pos[2] + (hit.z - drag.start.z) * W.U;
+  const item = current();
+  item.mesh.position.set(...drag.data.pos.map(n => n / W.U));
+  item.body?.position.copy(item.mesh.position);
+  dirty = true;
+});
+for (const type of ['pointerup', 'pointercancel']) canvas.addEventListener(type, e => {
+  activePointers.delete(e.pointerId);
+  if (drag?.moved) refresh();
+  drag = null; controls.enabled = true;
+});
+controls = new OrbitControls(camera, canvas);
+let viewChanged = true;
+controls.addEventListener('change', () => viewChanged = true);
+
+const MAX_ROBOTS = 4;
+const ROBOT_COLORS = [0xf2b705, 0x38bdf8, 0x22c55e, 0xf97316];
+const ROBOT_HEX = ['#f2b705', '#38bdf8', '#22c55e', '#f97316'];
+const ROBOT_SLOTS = [[-600, -240], [-600, 0], [-600, 240], [-600, 440]];
+function addRobotSafe() {
+  const robots = list.filter(x => x.type === 'robot');
+  if (robots.length >= MAX_ROBOTS) { showToast(`機体は最大 ${MAX_ROBOTS} 機までです`); return null; }
+  const idx = robots.length;
+  const [sx, sz] = ROBOT_SLOTS[idx] ?? [-600, idx * 200 - 200];
+  const d = make('robot', sx, sz);
+  d.rcolor = ROBOT_COLORS[idx % ROBOT_COLORS.length];
+  d.rindex = idx + 1;
+  list.push(d);
+  rebuild(); select(d); pyPanel();
+  showToast(`機体 #${d.id} を追加しました（${idx + 1} / ${MAX_ROBOTS} 機）`);
+  return d;
+}
+for (const type of Object.keys(NAMES).filter(t => t !== 'model')) {
+  const b = document.createElement('button');
+  b.textContent = NAMES[type];
+  b.onclick = () => {
+    if (type === 'robot') { addRobotSafe(); return; }
+    const d = make(type, 0, list.length % 5 * 80);
+    list.push(d); rebuild(); select(d);
+  };
+  $('add').append(b);
+}
+function init() {
+  nextId = 1;
+  const r1 = make('robot', -600); r1.rcolor = ROBOT_COLORS[0]; r1.rindex = 1;
+  list = [r1, make('ball', 0), make('cylinder', 300, -250), make('slope', 500, 200)];
+  rebuild(); select(list[0]);
+}
+$('new').onclick = () => { init(); showToast('新規作成しました'); };
+$('play').onclick = () => { playing = true; W.items.forEach(i => i.body?.wakeUp()); };
+$('stop').onclick = () => playing = false;
+$('reset').onclick = rebuild;
+$('del').onclick = () => { list = list.filter(d => d !== selected); rebuild(); select(null); };
+$('floorAlign').onclick = () => {
+  if (!selected) return;
+  rebuild();
+  selected.pos[1] -= new THREE.Box3().setFromObject(current().mesh, true).min.y * W.U;
+  rebuild(); refresh();
+};
+$('focus').onclick = () => {
+  const item = current();
+  if (!item) return;
+  const offset = camera.position.clone().sub(controls.target).setLength(8);
+  controls.target.copy(item.mesh.position);
+  camera.position.copy(item.mesh.position).add(offset);
+};
+$('field').onchange = e => { if (e.target.type !== 'file') field(); };
+let image = null;
+$('img').onchange = e => {
+  const file = e.target.files[0];
+  if (!file) return;
+  const url = URL.createObjectURL(file), img = new Image();
+  img.onload = () => {
+    W.floorTexture?.dispose();
+    const t = new THREE.Texture(img);
+    t.colorSpace = THREE.SRGBColorSpace; t.needsUpdate = true;
+    image = img; W.setFloorTexture(t); field();
+    URL.revokeObjectURL(url);
+  };
+  img.onerror = () => showToast('画像を読み込めませんでした。PNG / JPEG / BMP / WebP を選んでください。');
+  img.src = url;
+};
+$('png').onclick = () => {
+  const c = document.createElement('canvas');
+  c.width = +$('w').value; c.height = +$('d').value;
+  const g = c.getContext('2d');
+  g.fillStyle = '#fff'; g.fillRect(0, 0, c.width, c.height);
+  if (image) g.drawImage(image, 0, 0, c.width, c.height);
+  const a = document.createElement('a');
+  a.download = 'field.png'; a.href = c.toDataURL(); a.click();
+};
+
+let ratio = Math.min(devicePixelRatio, 1.5);
+let vw = 0, vh = 0;
+function resize() {
+  const w = vw = view.clientWidth, h = vh = view.clientHeight;
+  if (!w || !h) return;
+  renderer.setPixelRatio(ratio); renderer.setSize(w, h); dirty = true;
+  camera.aspect = w / h; camera.updateProjectionMatrix();
+}
+
+
+const DT = 1 / 60;
+let last = performance.now(), acc = 0, frames = 0, steps = 0, mark = last;
+function loop(now) {
+  requestAnimationFrame(loop);
+  const limit = +$('fps').value;
+  if (now - last < 1000 / limit - 2) return;
+  acc = Math.min(acc + (now - last) / 1000, DT * 5);
+  last = now;
+  if (playing) while (acc >= DT) { W.step(DT, drive); judge(DT); acc -= DT; steps++; dirty = true; }
+  else acc = 0;
+  if (view.clientWidth !== vw || view.clientHeight !== vh) resize();
+  controls.update();
+  telemetry();
+  showScore();
+  vision(now);
+  if (now - sentAt >= 30) { sentAt = now; runs.forEach(send); }
+  leds();
+  const item = current();
+  helper.visible = !!item;
+  if (item) helper.setFromObject(item.mesh);
+  const draw = dirty || viewChanged || playing || tab === 'wire'; // 変化がなければ描き直さない
+  renderer.shadowMap.needsUpdate = dirty; dirty = false;
+  if (draw) renderer.render(W.scene, camera);
+  viewChanged = false;
+  frames++;
+  if (now - mark >= 1000) {
+    const fps = frames * 1000 / (now - mark);
+    $('status').textContent = `${playing ? '物理再生中' : '停止中'}　描画 ${fps.toFixed(0)} FPS　物理 ${(steps * 1000 / (now - mark)).toFixed(0)} Hz　解像度倍率 ${ratio.toFixed(2)}`;
+    const max = Math.min(devicePixelRatio, 1.5);
+    const next = fps < limit * .8 ? Math.max(.5, ratio - .25) : fps > limit * .95 ? Math.min(max, ratio + .25) : ratio;
+    if (next !== ratio) { ratio = next; resize(); }
+    frames = steps = 0; mark = now;
+  }
+}
+// ===== 配線・駆動・アーム・テレメトリ (ステップ2) =====
+const PORTS=[...'ABCDEF'], ROLES=['left','right','aux','color','distance','force','vision'];
+const MOTORS={L:[.20,175],M:[.12,135],S:[.05,110]};
+const AXES={'+X':[1,0,0],'-X':[-1,0,0],'+Y':[0,1,0],'-Y':[0,-1,0],'+Z':[0,0,1],'-Z':[0,0,-1]};
+const vec=a=>new CANNON.Vec3(...a), keys=new Set(), zero=new CANNON.Material({friction:0,restitution:0});
+const arrow=new THREE.ArrowHelper(new THREE.Vector3(1,0,0),new THREE.Vector3(),.8,0xff0000,.25,.15);
+arrow.visible=false; W.scene.add(arrow);
+let arms=[], port='A', tab='edit';
+
+function ensure(d){
+  d.volt??=7.3; d.mu??=.9;
+  d.ports??=Object.fromEntries(PORTS.map((p,i)=>[p,{role:[...ROLES.slice(0,6)][i],
+    pos:[[25,-7,-60],[25,-7,60],[90,30,0],[70,-20,0],[90,10,0],[90,-10,25]][i],
+    dir:['-Z','+Z','+Z','-Y','+X','+X'][i], motor:i<2?'L':'M', stall:.2, rpm:175, rev:false, gears:'',
+    arm:false, len:100, adir:'+X', width:20, mass:40, load:0}]));
+  return d;
+}
+// ギア: "駆動:従動:効率:方向" をカンマ区切り(最大6段)
+function motorSpec(d,c){
+  let ratio=c.rev?-1:1, eff=1;
+  for(const s of c.gears.split(',').slice(0,6)){
+    const [a,b,e=.95,dir=1]=s.split(':').map(Number);
+    if(a>0&&b>0){ ratio*=a/b*(dir<0?-1:1); eff*=Math.min(1,Math.max(.1,e)); }
+  }
+  const [t,rpm]=MOTORS[c.motor]??[c.stall,c.rpm], v=d.volt/7.3;
+  return {ratio, stall:t*v*eff/Math.abs(ratio), free:rpm*v*Math.PI/30*Math.abs(ratio)};
+}
+const byRole=(d,r)=>PORTS.find(p=>d.ports[p].role===r);
+
+function setup(){
+  stopPy();
+  for(const a of arms) W.physics.removeBody(a);
+  arms=[];
+  for(const item of W.items.filter(i=>i.data.type==='robot')){
+    const d=ensure(item.data), b=item.body;
+    b.allowSleep=false; b.collisionFilterGroup=2;
+    b.shapes.slice(1).forEach(s=>s.material=zero);
+    const rt=item.rt={cmd:{},load:[0,0],contact:[0,0],arms:{}};
+    for(const p of PORTS){
+      const c=d.ports[p];
+      if(c.role!=='aux'||!c.arm) continue;
+      const len=c.len/100, w=c.width/100;
+      const m=new THREE.Mesh(new THREE.BoxGeometry(len,w,w),new THREE.MeshStandardMaterial({color:0x444f59}));
+      m.castShadow=true; item.mesh.add(m);
+      const body=new CANNON.Body({type:CANNON.Body.KINEMATIC,shape:new CANNON.Box(vec([len/2,w/2,w/2])),material:zero,collisionFilterMask:~2});
+      W.physics.addBody(body); arms.push(body);
+      rt.arms[p]={angle:0,w:0,torque:0,pct:0,mesh:m,body};
+      moveArm(item,p,0);
+    }
+  }
+}
+function moveArm(item,p,h){
+  const c=item.data.ports[p], a=item.rt.arms[p], b=item.body, spec=motorSpec(item.data,c);
+  const len=c.len/100, m=c.mass/1000, ml=c.load/1000, mt=m+ml;
+  const axis=vec(AXES[c.dir]), pivot=vec(c.pos.map(n=>n/100)), q=new CANNON.Quaternion();
+  const dirAt=ang=>{ q.setFromAxisAngle(axis,ang); return q.vmult(vec(AXES[c.adir])); };
+  const tipY=dir=>b.pointToWorldFrame(pivot.vadd(dir.scale(len))).y;
+  let dir=dirAt(a.angle);
+  const dist=mt?(m*len/2+ml*len)/mt:len/2, F=vec([0,-98.1*mt,0]);
+  const tau=b.vectorToWorldFrame(dir.scale(dist)).cross(F).dot(b.vectorToWorldFrame(axis))/100;
+  const cmd=(item.rt.cmd[p]??0)*Math.sign(spec.ratio), opp=cmd*tau<0;
+  let target=cmd*spec.free*(opp?Math.max(0,1-Math.abs(tau)/spec.stall):1);
+  if(!cmd&&Math.abs(tau)>spec.stall) target=Math.sign(tau);
+  const I=Math.max(1e-6,(m*len*len/3+ml*len*len)/100);
+  const acc=Math.max(1,spec.stall+(opp?-1:1)*Math.abs(tau))/I;
+  a.w+=Math.max(-acc*h,Math.min(acc*h,target-a.w));
+  const next=a.angle+a.w*h, nd=dirAt(next);
+  if(tipY(nd)<c.width/200&&tipY(nd)<tipY(dir)) a.w=0; else { a.angle=next; dir=nd; }
+  a.torque=Math.abs(tau); a.pct=Math.min(100,a.torque/spec.stall*100);
+  if(h) b.applyForce(F,b.vectorToWorldFrame(pivot.vadd(dir.scale(dist))));
+  const local=pivot.vadd(dir.scale(len/2)), lq=new CANNON.Quaternion();
+  lq.setFromVectors(vec([1,0,0]),dir);
+  a.mesh.position.copy(local); a.mesh.quaternion.copy(lq);
+  const pos=b.pointToWorldFrame(local), av=b.vectorToWorldFrame(axis).scale(a.w);
+  b.getVelocityAtWorldPoint(pos,a.body.velocity);
+  a.body.velocity.vadd(av.cross(pos.vsub(b.pointToWorldFrame(pivot))),a.body.velocity);
+  b.angularVelocity.vadd(av,a.body.angularVelocity);
+  a.body.position.copy(pos); b.quaternion.mult(lq,a.body.quaternion);
+}
+function drive(h){
+  for(const item of W.items.filter(i=>i.rt)){
+    const d=item.data, b=item.body, rt=item.rt;
+    if(rt.py) control(item,h);
+    else if(d===selected){
+      const k=c=>keys.has(c)?1:0, f=k('w')-k('s'), t=k('d')-k('a');
+      for(const [role,v] of [['left',f+t],['right',f-t]]){ const p=byRole(d,role); if(p) rt.cmd[p]=Math.max(-1,Math.min(1,v))*.6; }
+      for(const p in rt.arms) rt.cmd[p]=(k('q')-k('e'))*.6;
+    }
+    const lw=b.angularVelocity, inv=b.quaternion.inverse(), av=inv.vmult(lw);
+    av.x=Math.max(-2,Math.min(2,av.x)); av.z=Math.max(-2,Math.min(2,av.z)); b.quaternion.vmult(av,lw);
+    ['left','right'].forEach((role,i)=>{
+      const shape=b.shapes[i+1], o=b.shapeOffsets[i+1], r=shape.radius;
+      let N=0, n=0;
+      for(const c of W.physics.contacts) if(c.si===shape||c.sj===shape){ N+=c.multiplier; n++; }
+      rt.load[i]+=(Math.max(0,N)-rt.load[i])*.3; rt.contact[i]=n;
+      if(!n) return;
+      const rel=b.vectorToWorldFrame(vec([o.x,o.y-r,o.z]));
+      const fwd=b.vectorToWorldFrame(vec([1,0,0])), side=b.vectorToWorldFrame(vec([0,0,1]));
+      fwd.y=side.y=0; fwd.normalize(); side.normalize();
+      const v=b.getVelocityAtWorldPoint(b.position.vadd(rel),new CANNON.Vec3());
+      const vf=v.dot(fwd), k=b.mass/h*.25, max=d.mu*rt.load[i];
+      const q=byRole(d,role); if(q&&rt.pos) rt.pos[q]=(rt.pos[q]??0)+vf/r/motorSpec(d,d.ports[q]).ratio*h*180/Math.PI;
+      const p=byRole(d,role);
+      let F=-vf*k;
+      if(p){
+        const s=motorSpec(d,d.ports[p]), target=(rt.cmd[p]??0)*s.free*Math.sign(s.ratio)*r;
+        F=(target-vf)*k;
+        const curve=F*vf>0?Math.max(0,1-Math.abs(vf/r)/s.free):1;
+        const lim=s.stall*100/r*curve;
+        F=Math.max(-lim,Math.min(lim,F));
+      }
+      if(Math.abs(F)>max) F=Math.sign(F)*max*.82;
+      F-=Math.max(-.02*rt.load[i],Math.min(.02*rt.load[i],vf*k));
+      const S=Math.max(-max,Math.min(max,-v.dot(side)*k));
+      b.applyForce(fwd.scale(F).vadd(side.scale(S)),rel);
+    });
+    for(const p in rt.arms) moveArm(item,p,h);
+  }
+}
+function telemetry(){
+  const item=current()?.rt?current():W.items.find(i=>i.rt);
+  arrow.visible=tab==='wire'&&!!item;
+  if(!item){ $('tele').textContent=''; return; }
+  const d=item.data, b=item.body;
+  if(arrow.visible){
+    const c=d.ports[port];
+    arrow.position.copy(item.mesh.localToWorld(new THREE.Vector3(...c.pos).divideScalar(100)));
+    arrow.setDirection(new THREE.Vector3(...AXES[c.dir]).applyQuaternion(item.mesh.quaternion));
+  }
+  let M=d.mass; const s=[0,0,0];
+  for(const p in item.rt.arms){
+    const c=d.ports[p], a=item.rt.arms[p], m=c.mass+c.load; M+=m;
+    const u=new THREE.Vector3(...AXES[c.adir]).applyAxisAngle(new THREE.Vector3(...AXES[c.dir]),a.angle).toArray();
+    u.forEach((x,k)=>s[k]+=m*c.pos[k]+x*c.len*(c.mass/2+c.load));
+  }
+  let t=`重心 mm  X ${(s[0]/M).toFixed(1)}  Y ${(s[1]/M).toFixed(1)}  Z ${(s[2]/M).toFixed(1)}`;
+  for(const [p,a] of Object.entries(item.rt.arms)) t+=`\n軸${p}  ${(a.angle*180/Math.PI).toFixed(0)}°  ${a.torque.toFixed(3)} Nm  ${a.pct.toFixed(0)}%`;
+  const fwd=b.vectorToWorldFrame(vec([1,0,0]));
+  t+=`\n前方速度 ${(b.velocity.dot(fwd)*100).toFixed(0)} mm/s`;
+  ['左','右'].forEach((n,i)=>t+=`\n${n}タイヤ  接地${item.rt.contact[i]}点  ${(item.rt.load[i]*.1).toFixed(2)} N`);
+  $('tele').textContent=t;
+}
+function wire(){
+  const box=$('wire'); box.replaceChildren();
+  const d=selected?.type==='robot'?selected:list.find(x=>x.type==='robot');
+  if(!d){ box.textContent='機体を追加してください。'; return; }
+  ensure(d); const c=d.ports[port];
+  const row=(label,el)=>{ const l=document.createElement('label'); l.append(label,el); box.append(l); };
+  const redo=()=>{ rebuild(); wire(); };
+  const sel=(label,opts,val,set)=>{ const s=document.createElement('select'); opts.forEach(o=>s.append(new Option(o,o))); s.value=val; s.onchange=()=>{set(s.value); redo();}; row(label,s); };
+  const field=(label,obj,key,type='number')=>{ const i=document.createElement('input'); i.type=type; i.step='any';
+    if(type==='checkbox') i.checked=obj[key]; else i.value=obj[key];
+    i.onchange=()=>{ obj[key]=type==='checkbox'?i.checked:type==='number'?Math.max(key.length===1?-9999:0,+i.value):i.value; redo(); }; row(label,i); };
+  box.append(`対象: 機体 #${d.id}`);
+  sel('ポート',PORTS,port,v=>port=v);
+  sel('役割',ROLES,c.role,v=>{ const other=byRole(d,v); if(other) d.ports[other].role=c.role; c.role=v; });
+  ['X','Y','Z'].forEach((a,k)=>field(`位置 ${a} (mm)`,c.pos,String(k)));
+  sel('向き',Object.keys(AXES),c.dir,v=>c.dir=v);
+  if(['left','right','aux'].includes(c.role)){
+    sel('モーター',['L','M','S','カスタム'],c.motor,v=>c.motor=v);
+    if(c.motor==='カスタム'){ field('停止トルク Nm',c,'stall'); field('無負荷 rpm',c,'rpm'); }
+    field('逆回転',c,'rev','checkbox');
+    field('ギア段',c,'gears','text');
+    box.append('書式 駆動:従動:効率:方向 例 12:36:0.9:1, 8:24');
+  }
+  if(c.role==='aux'){
+    field('簡易アーム',c,'arm','checkbox');
+    if(c.arm){ field('長さ mm',c,'len'); sel('アーム方向',Object.keys(AXES),c.adir,v=>c.adir=v);
+      field('幅 mm',c,'width'); field('質量 g',c,'mass'); field('先端の荷物 g',c,'load'); }
+  }
+  field('電圧 V',d,'volt'); field('タイヤ摩擦 μ',d,'mu');
+  const pad=document.createElement('div'); pad.textContent='テスト操作（押している間）: ';
+  for(const [k,n] of [['w','前進'],['s','後退'],['a','左旋回'],['d','右旋回'],['q','アーム+'],['e','アーム−']]){
+    const b=document.createElement('button'); b.textContent=`${n} (${k.toUpperCase()})`;
+    b.onpointerdown=()=>{ if(selected!==d) select(d); press(k); };
+    b.onpointerup=b.onpointerleave=b.onpointercancel=()=>keys.delete(k);
+    pad.append(b);
+  }
+  box.append(pad);
+}
+function press(k){ keys.add(k); playing=true; }
+addEventListener('keydown',e=>{ const k=e.key.toLowerCase(); if('wasdqe'.includes(k)&&k.length===1&&!e.ctrlKey&&!e.metaKey&&$('blocks').hidden&&!e.target.matches('input,select,textarea')) press(k); });
+addEventListener('keyup',e=>keys.delete(e.key.toLowerCase()));
+addEventListener('blur',()=>keys.clear());
+for(const [id,name] of [['tabEdit','edit'],['tabWire','wire'],['tabPy','py'],['tabRule','rule']]) $(id).onclick=()=>{ tab=name; for(const n of ['edit','wire','py','rule']) $(n).hidden=n!==name; wire(); if(name==='py') pyPanel(); if(name==='rule') rulePanel(); dirty=true; };
+
+// ===== Python 実行 (ステップ3) =====
+const TEMPLATE={
+'直進(3系)':`from hub import port
+import motor_pair, runloop
+
+motor_pair.pair(motor_pair.PAIR_1, port.A, port.B)
+
+async def main():
+    await motor_pair.move_for_degrees(motor_pair.PAIR_1, 720, 0, velocity=360)
+
+runloop.run(main())
+`,
+'トレース(3系)':`from hub import port
+import motor_pair, runloop, color_sensor
+
+motor_pair.pair(motor_pair.PAIR_1, port.A, port.B)
+
+async def main():
+    while True:
+        error = color_sensor.reflection(port.D) - 50
+        motor_pair.move(motor_pair.PAIR_1, max(-100, min(100, error)), velocity=200)
+        await runloop.sleep_ms(10)
+
+runloop.run(main())
+`,
+'グラフ(3系拡張)':`from hub import port
+import motor_pair, runloop, color_sensor
+from app import linegraph
+
+motor_pair.pair(motor_pair.PAIR_1, port.A, port.B)
+
+async def main():
+    linegraph.clear_all()
+    motor_pair.move(motor_pair.PAIR_1, 0, velocity=220)
+    for i in range(40):
+        r = color_sensor.reflection(port.D)
+        linegraph.plot(3, i * 0.1, r)
+        await runloop.sleep_ms(100)
+    motor_pair.stop(motor_pair.PAIR_1)
+
+runloop.run(main())
+`,
+'直進(2系)':`from spike import PrimeHub, MotorPair
+
+hub = PrimeHub()
+pair = MotorPair('A', 'B')
+hub.status_light.on('green')
+pair.move(20, 'cm', steering=0, speed=40)
+hub.light_matrix.write('Hi')
+`,
+'トレース(2系)':`from spike import MotorPair, ColorSensor
+
+pair = MotorPair('A', 'B')
+col = ColorSensor('D')
+
+while True:
+    error = col.get_reflected_light() - 50
+    pair.start(steering=max(-100, min(100, error)), speed=20)
+`};
+const API=[
+  {cat:'3系: モーター / 移動'},
+  'motor_pair.pair(motor_pair.PAIR_1, port.A, port.B)',
+  'motor_pair.move(motor_pair.PAIR_1, 0, velocity=360)',
+  'await motor_pair.move_for_degrees(motor_pair.PAIR_1, 360, 0, velocity=360)',
+  'await motor.run_for_degrees(port.C, 90, 200)',
+  'motor.set_duty_cycle(port.C, 50)',
+  {cat:'3系: センサー / Hub'},
+  'color_sensor.reflection(port.D)',
+  'color_sensor.color(port.D)',
+  'distance_sensor.distance(port.E)',
+  'force_sensor.pressed(port.F)',
+  'hub.motion_sensor.tilt_angles()',
+  'hub.light.color(hub.light.POWER, color.BLUE)',
+  'await hub.light_matrix.write("A")',
+  'hub.button.pressed(hub.button.LEFT)',
+  'await runloop.sleep_ms(100)',
+  'await runloop.until(lambda: False, timeout=1000)',
+  {cat:'2系: SPIKE App 2 API'},
+  "from spike import PrimeHub, Motor, MotorPair, ColorSensor, DistanceSensor, ForceSensor",
+  "pair = MotorPair('A', 'B')",
+  "pair.move(20, 'cm', steering=0, speed=40)",
+  "col = ColorSensor('D'); col.get_reflected_light()",
+  "hub.status_light.on('cyan')",
+  "hub.motion_sensor.get_yaw_angle()",
+  "from spike.control import wait_for_seconds",
+  {cat:'拡張機能 / TrackLab'},
+  'from app import linegraph; linegraph.plot(3, 0, 50)',
+  'tracklab.center_of_mass()',
+  'tracklab.arm(port.C)',
+];
+let runs=[], pyId=null, buttons=[0,0], audio;
+const robot=()=>list.find(d=>d.id===pyId&&d.type==='robot')??list.find(d=>d.type==='robot');
+function print(t){ const o=$('log'); o.textContent=(o.textContent+t+'\n').slice(-4000); o.scrollTop=o.scrollHeight; const s=$('spConsole'); if(s){ s.textContent=o.textContent; s.scrollTop=s.scrollHeight; } }
+function stopPy(){
+  for(const r of runs){ r.worker.terminate(); if(r.item.rt){ r.item.rt.py=false; r.item.rt.cmd={}; } }
+  runs=[];
+}
+let pyWorkerUrl=null;
+function runPy(){
+  rebuild(); $('log').textContent=''; if($('spConsole')) $('spConsole').textContent=''; if($('blocks').hidden){ $('tabPy').click(); if(window.innerWidth<=860){ document.querySelector('aside').classList.add('open'); $('panelBackdrop').classList.add('show'); } }
+  if(pyWorkerUrl) URL.revokeObjectURL(pyWorkerUrl);
+  pyWorkerUrl=URL.createObjectURL(new Blob([$('worker').textContent],{type:'text/javascript'}));
+  const targets=W.items.filter(i=>i.rt).slice(0,MAX_ROBOTS);
+  let ready=0;
+  if(!targets.length){ showToast('機体がありません'); return; }
+  runs=targets.map(item=>{
+    const r={item,worker:new Worker(pyWorkerUrl),done:[],jobs:{},v:null};
+    Object.assign(item.rt,{py:true,pos:{},vel:{},led:Array(25).fill(0),run:r});
+    r.worker.onerror=e=>print(`#${item.data.id} 実行環境エラー: `+e.message);
+    r.worker.onmessage=({data:m})=>{
+      const n=`#${item.data.id}`;
+      if(m.type==='ready'){
+        send(r); ready++;
+        print(`${n} 準備完了 (${ready}/${runs.length})`);
+        if(ready===runs.length){ runs.forEach(x=>x.worker.postMessage({type:'go'})); playing=true; print(`全 ${runs.length} 機 同時開始!`); }
+      }
+      if(m.type==='log') print(`${n} ${m.text}`);
+      if(m.type==='end'){ print(`${n} 終了`); r.jobs={}; item.rt.cmd={}; }
+      if(m.type==='led') item.rt.led=m.px;
+      if(m.type==='char') item.rt.led=glyph(m.ch,m.v);
+      if(m.type==='status_light') { item.rt.statusColor=m.color; if(item.data===robot()) $('statusLight').style.background=m.color; $('statusLight').style.boxShadow='0 0 8px '+m.color; }
+      if(m.type==='graph') plotGraph(m.series,m.color,m.x,m.y);
+      if(m.type==='graph_clear') clearGraph(m.series);
+      if(m.type==='beep') beep(m,n);
+      if(m.type==='cmd'){
+        const g={id:m.id,ms:m.ms,list:[]};
+        for(const [p,v,goal] of m.ports){
+          const old=r.jobs[p]; delete r.jobs[p]; if(old) finish(r,old.g);
+          const j={g,v,goal,start:item.rt.pos[p]??0}; g.list.push([p,j]); r.jobs[p]=j;
+        }
+        if(m.ms===null) for(const [p,j] of g.list) if(j.goal===null){ item.rt.vel[p]=j.v; delete r.jobs[p]; }
+        finish(r,g);
+      }
+    };
+    r.worker.postMessage({type:'init',api:$('spike').textContent,code:item.data.code??TEMPLATE['直進(3系)']});
+    return r;
+  });
+  print('Pythonを読み込んでいます(初回は数十秒かかることがあります)');
+}
+function finish(r,g){ if(!g.list.some(([p,j])=>r.jobs[p]===j)&&!r.done.includes(g.id)) r.done.push(g.id); }
+// 物理サブステップごとのモーター制御
+function control(item,h){
+  const rt=item.rt, r=rt.run, d=item.data;
+  for(const p of PORTS){
+    const c=d.ports[p]; if(!['left','right','aux'].includes(c.role)) continue;
+    const spec=motorSpec(d,c); rt.pos[p]??=0;
+    let v=rt.vel[p]??0; const j=r.jobs[p];
+    if(j){
+      const sign=Math.sign(j.v);
+      let speed=Math.abs(j.v), stop=!sign;
+      if(j.goal!==null){
+        const moved=(rt.pos[p]-j.start)*sign, rem=j.goal-moved;
+        speed=Math.min(speed,Math.max(30,Math.sqrt(1200*Math.max(0,rem))));
+        const fr=Math.min(...j.g.list.map(([q,k])=>r.jobs[q]===k&&k.goal?(rt.pos[q]-k.start)*Math.sign(k.v)/k.goal:1));
+        speed*=1-Math.max(0,Math.min(.8,(moved/j.goal-fr)*8));
+        stop||=rem<=1.5;
+      }
+      if(j.ms!==null&&j.g.ms!==null) stop||=(j.t=(j.t??0)+h*1000)>=j.g.ms;
+      v=stop?0:sign*speed;
+      if(stop){ delete r.jobs[p]; rt.vel[p]=0; finish(r,j.g); }
+    }
+    rt.cmd[p]=Math.max(-1,Math.min(1,v*Math.PI/180/(spec.free/Math.abs(spec.ratio))));
+    if(rt.arms[p]) rt.pos[p]=rt.arms[p].angle/spec.ratio*180/Math.PI;
+    else if(c.role==='aux') rt.pos[p]+=v*h;
+  }
+}
+const rc=new THREE.Raycaster(); let pix={};
+function probe(item,c,max){
+  const m=item.mesh; m.updateMatrixWorld();
+  rc.set(m.localToWorld(new THREE.Vector3(...c.pos).divideScalar(100)),new THREE.Vector3(...AXES[c.dir]).applyQuaternion(m.quaternion));
+  rc.far=max;
+  const targets=W.scene.children.filter(o=>(o.isMesh||o.isGroup)&&o!==m&&o.userData.item?.data.type!=='zone');
+  return rc.intersectObjects(targets,true).find(x=>x.object.isMesh);
+}
+function colorAt(hit){
+  if(!hit) return {reflection:0,color:-1,rgbi:[0,0,0,0],hsv:[0,0,0]};
+  const mats=hit.object.material, mat=Array.isArray(mats)?mats[hit.face.materialIndex]:mats;
+  let rgb;
+  let tex=mat.map, uv=hit.uv;
+  if(hit.object.userData.project&&W.floorTexture&&hit.face.normal.clone().transformDirection(hit.object.matrixWorld).y>.5){
+    const u=hit.point.x/($('w').value/100)+.5, v=.5-hit.point.z/($('d').value/100);
+    if(u>=0&&u<=1&&v>=0&&v<=1){ tex=W.floorTexture; uv={x:u,y:v}; }
+  }
+  if(tex){
+    const img=tex.image;
+    if(pix.img!==img){ const c=new OffscreenCanvas(img.width,img.height).getContext('2d'); c.drawImage(img,0,0); pix={img,data:c.getImageData(0,0,img.width,img.height).data}; }
+    const x=Math.min(img.width-1,Math.floor(uv.x*img.width)), y=Math.min(img.height-1,Math.floor((1-uv.y)*img.height));
+    rgb=[...pix.data.slice((y*img.width+x)*4,(y*img.width+x)*4+3)];
+  } else { const col=mat.vertexColors&&hit.object.geometry.attributes.color;
+    const n=col?new THREE.Color().fromBufferAttribute(col,hit.face.a).getHex():mat.color.getHex(); rgb=[n>>16,n>>8&255,n&255]; }
+  const [R,G,B]=rgb, hi=Math.max(...rgb), dl=hi-Math.min(...rgb);
+  let hue=!dl?0:hi===R?(G-B)/dl:hi===G?(B-R)/dl+2:(R-G)/dl+4; hue=(hue*60+360)%360;
+  const s=hi?dl/hi:0, light=(.299*R+.587*G+.114*B)/255;
+  const color=hi<60?0:s<.2?(hi>170?10:-1):hue<15||hue>=345?9:hue<40?8:hue<70?7:hue<160?6:hue<185?5:hue<205?4:hue<255?3:hue<290?2:1;
+  return {reflection:Math.round(light*100),color,rgbi:[...rgb.map(v=>Math.round(v*1024/255)),Math.round(light*1024)],hsv:[Math.round(hue),Math.round(s*100),Math.round(hi/2.55)]};
+}
+function send(r){
+  const item=r.item, rt=item.rt, d=item.data, b=item.body;
+  const axis=(x,y,z)=>b.vectorToWorldFrame(vec([x,y,z])), f=axis(1,0,0), side=axis(0,0,1);
+  const deg=a=>Math.round(a*1800/Math.PI), now=performance.now();
+  const local=b.quaternion.inverse(), w=local.vmult(b.angularVelocity);
+  const acc=r.v?b.velocity.vsub(r.v).scale(1000/Math.max(8,now-r.t)):vec([0,0,0]); r.v=b.velocity.clone(); r.t=now;
+  acc.y+=98.1; const la=local.vmult(acc);
+  const s={done:r.done,btn:buttons.map(t=>t?Math.round(now-t):0),
+    tilt:[deg(Math.atan2(-f.z,f.x)),deg(Math.asin(Math.max(-1,Math.min(1,f.y)))),deg(Math.asin(Math.max(-1,Math.min(1,-side.y))))],
+    acc:[la.x,la.y,la.z].map(v=>Math.round(v/98.1*1000)),gyro:[w.x,w.y,w.z].map(deg),
+    vision:{[byRole(d,'vision')??'-']:rt.vision??[]},
+    stable:b.velocity.length()<.05&&b.angularVelocity.length()<.05,motors:{},color:{},dist:{},force:{},arms:{},com:r.com??[0,0,0]};
+  for(const p of PORTS){
+    const c=d.ports[p];
+    if(['left','right','aux'].includes(c.role)) s.motors[p]=[rt.pos[p]??0,(rt.cmd[p]??0)*motorSpec(d,c).free/Math.abs(motorSpec(d,c).ratio)*180/Math.PI];
+    if(c.role==='color') s.color[p]=colorAt(probe(item,c,.4));
+    if(c.role==='distance'){ const h=probe(item,c,20); s.dist[p]=h?Math.round(h.distance*100):-1; }
+    if(c.role==='force'){ const h=probe(item,c,.1); s.force[p]=h?Math.round((1-h.distance/.1)*100):0; }
+    if(rt.arms[p]){ const a=rt.arms[p]; s.arms[p]=[a.angle*180/Math.PI,a.torque,a.pct]; }
+  }
+  let M=d.mass; const sum=[0,0,0];
+  for(const p in rt.arms){
+    const c=d.ports[p], m=c.mass+c.load; M+=m;
+    const u=new THREE.Vector3(...AXES[c.adir]).applyAxisAngle(new THREE.Vector3(...AXES[c.dir]),rt.arms[p].angle).toArray();
+    u.forEach((x,k)=>sum[k]+=m*c.pos[k]+x*c.len*(c.mass/2+c.load));
+  }
+  s.com=sum.map(v=>v/M);
+  r.worker.postMessage({type:'snap',json:JSON.stringify(s)});
+}
+function glyph(ch,v){
+  const c=new OffscreenCanvas(5,5).getContext('2d');
+  c.font='bold 7px monospace'; c.textAlign='center'; c.fillText(ch,2.5,5);
+  return Array.from({length:25},(_,i)=>c.getImageData(i%5,i/5|0,1,1).data[3]>90?v:0);
+}
+function beep(m,n){
+  print(`${n} ♪ ${m.f} Hz ${m.ms} ms`);
+  if(!$('sound').checked) return;
+  const AC=window.AudioContext||window.webkitAudioContext; if(!AC) return;
+  audio??=new AC(); if(audio.state==='suspended') audio.resume().catch(()=>{});
+  const o=audio.createOscillator(), g=audio.createGain();
+  o.frequency.value=m.f; g.gain.value=Math.max(0,Math.min(100,m.v))/1000;
+  o.connect(g).connect(audio.destination); o.start(); o.stop(audio.currentTime+m.ms/1000);
+}
+const graphSeries=new Map();
+function clearGraph(series){
+  if(series) graphSeries.delete(series); else graphSeries.clear();
+  drawGraph();
+}
+function plotGraph(series,color,x,y){
+  $('graphBox').hidden=false;
+  let s=graphSeries.get(series);
+  if(!s){ s={color:color||'#0ea5e9',pts:[]}; graphSeries.set(series,s); }
+  s.pts.push([x,y]); if(s.pts.length>200) s.pts.shift();
+  drawGraph();
+}
+function drawGraph(){
+  const cv=$('graphCanvas'); if(!cv) return;
+  const g=cv.getContext('2d'), W2=cv.width, H2=cv.height;
+  g.clearRect(0,0,W2,H2); g.fillStyle='#f8fafc'; g.fillRect(0,0,W2,H2);
+  g.strokeStyle='#cbd5e1'; g.lineWidth=1;
+  for(let i=1;i<4;i++){ g.beginPath(); g.moveTo(0,H2*i/4); g.lineTo(W2,H2*i/4); g.stroke(); }
+  const all=[...graphSeries.values()].flatMap(s=>s.pts);
+  if(!all.length) return;
+  let x0=Math.min(...all.map(p=>p[0])), x1=Math.max(...all.map(p=>p[0]));
+  let y0=Math.min(...all.map(p=>p[1])), y1=Math.max(...all.map(p=>p[1]));
+  if(x1-x0<1e-6) x1=x0+1;
+  if(y1-y0<1e-6){ y0-=1; y1+=1; }
+  for(const s of graphSeries.values()){
+    g.strokeStyle=s.color; g.lineWidth=2; g.beginPath();
+    s.pts.forEach(([x,y],i)=>{
+      const px=8+(x-x0)/(x1-x0)*(W2-16), py=H2-8-(y-y0)/(y1-y0)*(H2-16);
+      i?g.lineTo(px,py):g.moveTo(px,py);
+    });
+    g.stroke();
+  }
+  g.fillStyle='#334155'; g.font='10px monospace';
+  g.fillText(`${y1.toFixed(1)}`,4,11); g.fillText(`${y0.toFixed(1)}`,4,H2-3);
+}
+function updateModeBadge(){
+  const src=$('code').value;
+  const isV2=/^\s*(from|import)\s+spike\b/m.test(src);
+  const b=$('pyModeBadge');
+  b.textContent=isV2?'自動判定: 2系（HUSKYLENS可）':'自動判定: 3系';
+  b.classList.toggle('v2',isV2);
+}
+function pyPanel(){
+  const robots=list.filter(x=>x.type==='robot');
+  const rcEl=$('robotCount'); if(rcEl) rcEl.textContent=`${robots.length}/${MAX_ROBOTS}`;
+  const ab=$('addRobotQuick'); if(ab) ab.disabled=robots.length>=MAX_ROBOTS;
+  const d=robot(); if(!d){ $('code').value=''; return; }
+  pyId=d.id;
+  const colorNames=['黄','水','緑','橙'];
+  $('who').replaceChildren(...robots.map((x,i)=>new Option(`機体 #${x.id} (${colorNames[i%colorNames.length]})`,x.id)));
+  $('who').value=d.id; $('code').value=d.code??=TEMPLATE['直進(3系)'];
+  updateModeBadge();
+  const rt=W.items.find(i=>i.data===d)?.rt;
+  const sl=$('statusLight');
+  if(sl){ const col=rt?.statusColor||'#ffffff'; sl.style.background=col; sl.style.boxShadow='0 0 6px '+col; }
+}
+let spMonitorAt=0;
+function leds(){
+  const rd=robot(), rt=W.items.find(i=>i.data===rd)?.rt;
+  const px=rt?.led;
+  [...$('led').children].forEach((e,i)=>e.style.opacity=.12+.88*(px?.[i]??0)/100);
+  const sm=$('spMatrix');
+  if(sm&&!$('blocks').hidden){
+    [...sm.children].forEach((e,i)=>e.style.opacity=.12+.88*(px?.[i]??0)/100);
+    const col=rt?.statusColor||'#ffffff';
+    const hl=$('spHubLight'); if(hl){ hl.style.background=col; hl.style.boxShadow='0 0 10px '+col; }
+    const now=performance.now();
+    if(now-spMonitorAt>180){ spMonitorAt=now; updateSpMonitor(rd, rt); }
+  }
+}
+function updateSpMonitor(d, rt){
+  if(!d) return; ensure(d);
+  const item=W.items.find(i=>i.data===d);
+  const tr=$('spTiltRead');
+  if(tr&&item?.body){
+    const f=item.body.vectorToWorldFrame(vec([1,0,0])), sd=item.body.vectorToWorldFrame(vec([0,0,1]));
+    const dg=a=>Math.round(a*180/Math.PI);
+    tr.textContent=`Yaw ${dg(Math.atan2(-f.z,f.x))}° / Pitch ${dg(Math.asin(Math.max(-1,Math.min(1,f.y))))}° / Roll ${dg(Math.asin(Math.max(-1,Math.min(1,-sd.y))))}°`;
+  }
+  const roleJp={left:'左モーター',right:'右モーター',aux:'補助モーター',color:'カラー',distance:'距離',force:'力',vision:'HUSKYLENS'};
+  const strip=$('spPortStrip'), grid=$('spPortGrid');
+  if(strip){
+    strip.replaceChildren(...PORTS.map(p=>{
+      const r=d.ports[p].role;
+      const el=document.createElement('span'); el.className='sp-port-pill';
+      el.innerHTML=`<b>${p}</b>${roleJp[r]||r}`; return el;
+    }));
+  }
+  if(grid){
+    grid.replaceChildren(...PORTS.map(p=>{
+      const r=d.ports[p].role;
+      let val='—';
+      if(['left','right','aux'].includes(r)) val=`${Math.round(rt?.pos?.[p]??0)}°`;
+      else if(r==='vision') val=`${rt?.vision?.length??0} 個`;
+      else if(r==='color'&&item){ const h=probe(item,d.ports[p],.4); val=`反射 ${colorAt(h).reflection}%`; }
+      else if(r==='distance'&&item){ const h=probe(item,d.ports[p],20); val=h?`${Math.round(h.distance*100)} mm`:'-1'; }
+      else if(r==='force'&&item){ const h=probe(item,d.ports[p],.1); val=h?`${Math.round((1-h.distance/.1)*100)}%`:'0%'; }
+      const c=document.createElement('div'); c.className='sp-mon-cell';
+      c.innerHTML=`<b>ポート ${p} (${roleJp[r]||r})</b><span>${val}</span>`; return c;
+    }));
+  }
+}
+function initPy(){
+  $('led').append(...Array.from({length:25},()=>document.createElement('i')));
+  $('who').onchange=()=>{ pyId=+$('who').value; pyPanel(); const rd=robot(); if(rd) select(rd); };
+  const arq=$('addRobotQuick'); if(arq) arq.onclick=()=>{ const nr=addRobotSafe(); if(nr){ pyId=nr.id; pyPanel(); } };
+  $('code').oninput=()=>{ const d=robot(); if(d) d.code=$('code').value; updateModeBadge(); };
+  const insert=t=>{ const c=$('code'); c.setRangeText(t,c.selectionStart,c.selectionEnd,'end'); c.oninput(); c.focus(); };
+  $('code').onkeydown=e=>{
+    if(e.key==='Tab'){ e.preventDefault(); insert('    '); }
+    if((e.ctrlKey||e.metaKey)&&e.key==='Enter'){ e.preventDefault(); runPy(); }
+  };
+  for(const [name,text] of Object.entries(TEMPLATE)){
+    const b=document.createElement('button'); b.textContent=name;
+    b.onclick=()=>{ $('code').value=text; $('code').oninput(); showToast(`テンプレート「${name}」を読み込みました`); };
+    $('tpl').append(b);
+  }
+  for(const t of API){
+    if(typeof t==='object'){
+      const h=document.createElement('div'); h.className='api-cat'+(t.v2only?' v2only':''); h.textContent=t.cat; $('api').append(h);
+    } else {
+      const b=document.createElement('button'); b.textContent=t; b.onclick=()=>insert(t); $('api').append(b);
+    }
+  }
+  ['hubL','hubR'].forEach((id,i)=>{ const b=$(id); b.onpointerdown=()=>buttons[i]=performance.now(); b.onpointerup=b.onpointerleave=()=>buttons[i]=0; });
+  $('clearGraphBtn').onclick=()=>{ clearGraph(); $('graphBox').hidden=true; };
+  $('openExtSide').onclick=()=>{ openBlocks(); $('extModal').hidden=false; renderExtModal(); };
+  $('run').onclick=runPy;
+  $('stop').addEventListener('click',stopPy);
+}
+// ===== HUSKYLENS (ステップ4) =====
+const huskyCam=new THREE.PerspectiveCamera(45,4/3,.02,25);
+const huskyRT=new THREE.WebGLRenderTarget(320,240); huskyRT.texture.colorSpace=THREE.SRGBColorSpace;
+const raw=new Uint8Array(320*240*4), frame=new ImageData(320,240);
+let huskyOn=true, huskyAt=0, sentAt=0, lut, lutKey;
+function hsvOf([r,g,b]){
+  const v=Math.max(r,g,b), d=v-Math.min(r,g,b);
+  const h=!d?0:v===r?(g-b)/d+6:v===g?(b-r)/d+2:(r-g)/d+4;
+  return [h*60%360,v?d/v:0,v/255];
+}
+function matches(a,b){
+  const [h,s,v]=hsvOf(a), [H,S,V]=hsvOf(b);
+  if(S<.25) return Math.hypot(a[0]-b[0],a[1]-b[1],a[2]-b[2])<40;
+  const dh=Math.abs(h-H);
+  return Math.min(dh,360-dh)<12&&Math.abs(s-S)<.3&&v>.15&&V>.05;
+}
+function capture(item,c){
+  const m=item.mesh; m.updateMatrixWorld();
+  huskyCam.position.copy(m.localToWorld(new THREE.Vector3(...c.pos).divideScalar(100)));
+  const dir=new THREE.Vector3(...AXES[c.dir]).applyQuaternion(m.quaternion);
+  huskyCam.up.set(0,1,0).applyQuaternion(m.quaternion);
+  if(Math.abs(dir.dot(huskyCam.up))>.99) huskyCam.up.set(1,0,0).applyQuaternion(m.quaternion);
+  huskyCam.lookAt(dir.add(huskyCam.position)); huskyCam.updateMatrixWorld();
+  // 自機・判定エリア・グリッド・補助表示は写さない
+  const hidden=W.scene.children.filter(o=>o.visible&&(o===m||o.isLineSegments||o===arrow||o.userData.item?.data.type==='zone'));
+  hidden.forEach(o=>o.visible=false);
+  renderer.setRenderTarget(huskyRT); renderer.render(W.scene,huskyCam);
+  renderer.readRenderTargetPixels(huskyRT,0,0,320,240,raw);
+  renderer.setRenderTarget(null);
+  hidden.forEach(o=>o.visible=true);
+  for(let y=0;y<240;y++) frame.data.set(raw.subarray((239-y)*1280,(240-y)*1280),y*1280);
+}
+function objectBlocks(item,learned){
+  const out=[], from=huskyCam.position;
+  for(const o of W.items){
+    if(o===item||o.data.type==='zone') continue;
+    let mat; o.mesh.traverse(x=>{ if(x.isMesh) mat??=x.material; });
+    const n=mat.userData.hex??mat.color.getHex(), rgb=[n>>16,n>>8&255,n&255];
+    const id=learned.findIndex(c=>matches(rgb,c))+1;
+    if(!id) continue;
+    const box=new THREE.Box3().setFromObject(o.mesh,true), center=box.getCenter(new THREE.Vector3());
+    const dist=from.distanceTo(center);
+    if(dist>25) continue;
+    rc.set(from,center.clone().sub(from).normalize()); rc.far=dist+1;
+    const first=rc.intersectObjects(W.scene.children.filter(x=>(x.isMesh||x.isGroup)&&x!==item.mesh&&x.userData.item?.data.type!=='zone'),true).find(x=>x.object.isMesh);
+    let top=first?.object; while(top&&top!==o.mesh) top=top.parent;
+    if(!top) continue;
+    let x0=320,y0=240,x1=0,y1=0;
+    for(let k=0;k<8;k++){
+      const p=new THREE.Vector3(k&1?box.max.x:box.min.x,k&2?box.max.y:box.min.y,k&4?box.max.z:box.min.z).applyMatrix4(huskyCam.matrixWorldInverse);
+      p.z=Math.min(p.z,-huskyCam.near); p.applyMatrix4(huskyCam.projectionMatrix);
+      const x=Math.max(0,Math.min(320,(p.x+1)*160)), y=Math.max(0,Math.min(240,(1-p.y)*120));
+      x0=Math.min(x0,x); x1=Math.max(x1,x); y0=Math.min(y0,y); y1=Math.max(y1,y);
+    }
+    if(x1-x0<1||y1-y0<1) continue;
+    out.push({id,name:`${NAMES[o.data.type]} #${o.data.id}`,kind:'object',x:Math.round((x0+x1)/2),y:Math.round((y0+y1)/2),width:Math.round(x1-x0),height:Math.round(y1-y0),distance:Math.round(dist*100),color:rgb});
+  }
+  return out.sort((a,b)=>a.distance-b.distance);
+}
+function colorBlocks(learned){
+  const label=new Uint8Array(76800), px=frame.data, out=[], stack=[];
+  const key=JSON.stringify(learned);
+  if(key!==lutKey){ // 色判定表は学習内容が変わったときだけ作る
+    lutKey=key; lut=new Uint8Array(32768);
+    for(let i=0;i<32768;i++){ const rgb=[(i>>10)*8+4,(i>>5&31)*8+4,(i&31)*8+4]; lut[i]=learned.findIndex(c=>matches(rgb,c))+1; }
+  }
+  for(let i=0;i<76800;i++) label[i]=lut[(px[i*4]>>3)<<10|(px[i*4+1]>>3)<<5|px[i*4+2]>>3];
+  for(let i=0;i<76800;i++){
+    const id=label[i]; if(!id) continue;
+    let x0=320,y0=240,x1=0,y1=0,n=0;
+    label[i]=0; stack.push(i);
+    while(stack.length){
+      const j=stack.pop(), x=j%320, y=j/320|0; n++;
+      x0=Math.min(x0,x); x1=Math.max(x1,x); y0=Math.min(y0,y); y1=Math.max(y1,y);
+      for(const k of [x>0?j-1:-1,x<319?j+1:-1,j-320,j+320]) if(label[k]===id){ label[k]=0; stack.push(k); }
+    }
+    if(n>=40) out.push({n,id,name:`色${id}`,kind:'color',x:(x0+x1+1)>>1,y:(y0+y1+1)>>1,width:x1-x0+1,height:y1-y0+1,distance:0,color:learned[id-1]});
+  }
+  return out.sort((a,b)=>b.n-a.n).slice(0,20).map(({n,...b})=>b);
+}
+function vision(now){
+  if(now-huskyAt<200) return; huskyAt=now;
+  const shown=W.items.find(i=>i.rt&&i.data===(tab==='py'?robot():selected))??W.items.find(i=>i.rt);
+  let drawn=false;
+  for(const item of W.items.filter(i=>i.rt)){
+    const d=item.data, p=byRole(d,'vision'), view_=huskyOn&&item===(shown?.rt?shown:null);
+    if(!p||!(item.rt.py||view_)) continue;
+    capture(item,d.ports[p]);
+    const learned=d.learned??[];
+    item.rt.vision=learned.length?[...objectBlocks(item,learned),...colorBlocks(learned)]:[];
+    if(view_){
+      drawn=true;
+      const g=$('huskyView').getContext('2d');
+      g.putImageData(frame,0,0); g.lineWidth=2; g.font='12px system-ui'; g.fillStyle='#fff';
+      for(const b of item.rt.vision){
+        g.strokeStyle=b.kind==='object'?'#fff':'#ff0';
+        g.strokeRect(b.x-b.width/2,b.y-b.height/2,b.width,b.height);
+        g.fillText(`ID${b.id} ${b.kind==='object'?b.distance+'mm':''}`,b.x-b.width/2,Math.max(12,b.y-b.height/2-3));
+      }
+      g.strokeStyle='#000'; g.lineWidth=4; const plus=()=>{ g.beginPath(); g.moveTo(150,120); g.lineTo(170,120); g.moveTo(160,110); g.lineTo(160,130); g.stroke(); };
+      plus(); g.strokeStyle='#fff'; g.lineWidth=2; plus();
+      $('huskyInfo').textContent=`機体 #${d.id} ポート${p}　学習 ${learned.length}色　検出 ${item.rt.vision.length}`;
+      $('learn').onclick=()=>{
+        capture(item,d.ports[p]);
+        const sum=[0,0,0];
+        for(let y=118;y<=122;y++) for(let x=158;x<=162;x++) for(let k=0;k<3;k++) sum[k]+=frame.data[(y*320+x)*4+k]/25;
+        (d.learned??=[]).push(sum.map(Math.round));
+      };
+      $('forget').onclick=()=>d.learned=[];
+    }
+  }
+  $('huskyBody').hidden=!huskyOn;
+  $('attach').hidden=drawn;
+  $('huskyMain').hidden=!drawn;
+}
+function initHusky(){
+  $('huskyToggle').onclick=()=>{ huskyOn=!huskyOn; $('huskyToggle').textContent=huskyOn?'HUSKYLENS を隠す':'HUSKYLENS を表示'; huskyAt=0; };
+  $('attach').onclick=()=>{
+    const d=selected?.type==='robot'?selected:list.find(x=>x.type==='robot');
+    if(!d) return;
+    ensure(d); Object.assign(d.ports.F,{role:'vision',pos:[90,70,0],dir:'+X'});
+    rebuild(); select(d);
+  };
+  TEMPLATE['追跡(2系・HL)']=`from spike import PrimeHub, MotorPair
+import huskylens
+
+hub = PrimeHub()
+pair = MotorPair('A', 'B')
+hub.status_light.on('orange')
+
+while True:
+    b = huskylens.get_block('F', 0)
+    if b and b.width < 120:
+        pair.start(steering=max(-100, min(100, (b.x - 160) // 2)), speed=22)
+    else:
+        pair.stop()
+`;
+  API.push(
+    {cat:'2系専用: HUSKYLENS', v2only:true},
+    "import huskylens; huskylens.blocks('F')",
+    "huskylens.count('F')",
+    "huskylens.get_block('F', 0)",
+    "hl = huskylens.HuskyLens('F'); hl.get_block(0)"
+  );
+}
+// ===== 競技ルール・保存読込 (ステップ5前半) =====
+const KIND={touch:'接触',pass:'通過',carry:'エリアへ運搬'};
+const newRules=()=>({enabled:false,limit:0,list:[]});
+let rules=newRules(), match;
+function resetMatch(){ match={time:0,score:0,done:new Set(),inside:new Set(),over:false}; showScore(); }
+function showScore(){
+  const e=$('score'); e.hidden=!rules.enabled;
+  if(!rules.enabled) return;
+  const t=rules.limit?`残り ${Math.max(0,rules.limit-match.time).toFixed(1)} 秒`:`経過 ${match.time.toFixed(1)} 秒`;
+  e.textContent=`得点 ${match.score}　${t}${match.over?'　終了':''}`;
+}
+function judge(dt){
+  if(!rules.enabled||match.over) return;
+  match.time+=dt;
+  rules.list.forEach((r,i)=>{
+    if(match.done.has(i)) return;
+    const a=W.items.find(x=>x.data.id===r.a), b=W.items.find(x=>x.data.id===r.b);
+    if(!a||!b||a===b) return;
+    const overlap=()=>new THREE.Box3().setFromObject(a.mesh).intersectsBox(new THREE.Box3().setFromObject(b.mesh));
+    let ok=false;
+    if(r.kind==='touch') ok=b.body?W.physics.contacts.some(c=>(c.bi===a.body&&c.bj===b.body)||(c.bi===b.body&&c.bj===a.body)):overlap();
+    else if(b.data.type==='zone'){
+      if(r.kind==='pass'){ const now=overlap(); ok=!now&&match.inside.has(i); if(now) match.inside.add(i); }
+      else { const p=b.mesh.worldToLocal(a.mesh.position.clone()); ok=Math.abs(p.x)<=b.data.size[0]/200&&Math.abs(p.z)<=b.data.size[2]/200; }
+    }
+    if(ok){ match.done.add(i); match.score+=r.points; }
+  });
+  if(rules.limit&&match.time>=rules.limit){ match.over=true; playing=false; stopPy(); }
+}
+function rulePanel(){
+  const box=$('rule'); box.replaceChildren();
+  const row=(label,el)=>{ const l=document.createElement('label'); l.append(label,el); box.append(l); };
+  const input=(label,type,val,set)=>{ const i=document.createElement('input'); i.type=type; if(type==='checkbox') i.checked=val; else i.value=val;
+    i.onchange=()=>{ set(type==='checkbox'?i.checked:+i.value||0); resetMatch(); }; row(label,i); };
+  const select=(label,opts,val,set)=>{ const s=document.createElement('select'); opts.forEach(([v,n])=>s.append(new Option(n,v))); s.value=val; s.onchange=()=>{ set(s.value); resetMatch(); }; row(label,s); };
+  input('競技を有効にする','checkbox',rules.enabled,v=>rules.enabled=v);
+  input('制限時間 秒（0は無制限）','number',rules.limit,v=>rules.limit=Math.max(0,v));
+  const things=list.map(d=>[d.id,`${NAMES[d.type]} #${d.id}`]);
+  rules.list.forEach((r,i)=>{
+    box.append(document.createElement('hr'));
+    select('条件',Object.entries(KIND),r.kind,v=>r.kind=v);
+    select('対象',things,r.a,v=>r.a=+v);
+    select('相手・エリア',things,r.b,v=>r.b=+v);
+    input('点数','number',r.points,v=>r.points=v);
+    const del=document.createElement('button'); del.textContent='この条件を削除'; del.onclick=()=>{ rules.list.splice(i,1); resetMatch(); rulePanel(); }; box.append(del);
+  });
+  const add=document.createElement('button'); add.textContent='得点条件を追加';
+  add.onclick=()=>{ rules.list.push({kind:'touch',a:list[0]?.id,b:list[1]?.id,points:10}); resetMatch(); rulePanel(); };
+  box.append(document.createElement('hr'),add,' 通過と運搬の相手には判定エリアを選びます。');
+}
+const fieldInputs=()=>$('field').querySelectorAll('input:not([type=file]),select');
+function setImage(img){
+  W.floorTexture?.dispose(); let t=null;
+  if(img){ t=new THREE.Texture(img); t.colorSpace=THREE.SRGBColorSpace; t.needsUpdate=true; }
+  image=img; W.setFloorTexture(t); field();
+}
+function save(kind){
+  const settings={};
+  for(const e of fieldInputs()) settings[e.id]=e.type==='checkbox'?e.checked:e.value;
+  let url=null;
+  if(image){ const c=document.createElement('canvas'); c.width=image.width; c.height=image.height; c.getContext('2d').drawImage(image,0,0); url=c.toDataURL(); }
+  const items=kind==='lab3d'?list:list.map(d=>d.type==='robot'?{id:d.id,type:d.type,pos:d.pos,rot:d.rot}:d);
+  const a=document.createElement('a');
+  a.href=URL.createObjectURL(new Blob([JSON.stringify({format:kind,version:1,field:settings,image:url,rules,items})],{type:'application/json'}));
+  a.download=`project.${kind}`; a.click(); setTimeout(()=>URL.revokeObjectURL(a.href),1000);
+}
+async function load(file){
+  try{
+    const j=JSON.parse(await file.text());
+    const vec3=v=>Array.isArray(v)&&v.length===3&&v.every(Number.isFinite);
+    if(!['lab3d','arena3d'].includes(j.format)||!Array.isArray(j.items)||!j.items.every(d=>Object.hasOwn(NAMES,d.type)&&vec3(d.pos)&&vec3(d.rot))) throw new Error('対応していない形式です');
+    let img=null;
+    if(j.image){ img=new Image(); img.src=j.image; await img.decode(); }
+    let items=j.items;
+    if(j.format==='arena3d'){ // 今の機体とコードを残し、開始位置だけ適用する
+      const robots=list.filter(d=>d.type==='robot');
+      items=items.map(d=>d.type==='robot'?{...(robots.shift()??make('robot')),id:d.id,pos:d.pos,rot:d.rot}:d);
+      let id=Math.max(0,...items.map(d=>d.id));
+      items.push(...robots.map(d=>({...d,id:++id})));
+    }
+    for(const e of fieldInputs()){ const v=j.field?.[e.id]; if(v===undefined) continue; if(e.type==='checkbox') e.checked=v; else e.value=v; }
+    list=items; nextId=Math.max(0,...list.map(d=>d.id))+1; pyId=null;
+    rules={...newRules(),...j.rules};
+    setImage(img); rebuild(); select(list[0]??null); pyPanel(); rulePanel();
+  }catch(e){ showToast(`読み込めませんでした: ${e.message}`); }
+}
+function initFiles(){
+  $('open').onclick=()=>$('file').click();
+  $('file').onchange=e=>{ const f=e.target.files[0]; e.target.value=''; if(f) load(f); };
+  $('save').onclick=()=>save('lab3d');
+  $('pack').onclick=()=>save('arena3d');
+  addEventListener('keydown',e=>{ if((e.ctrlKey||e.metaKey)&&e.key.toLowerCase()==='s'){ e.preventDefault(); save('lab3d'); } });
+  $('new').onclick=()=>{ showToast('新規作成しました'); rules=newRules(); pyId=null; $('img').value=''; setImage(null); init(); pyPanel(); rulePanel(); };
+}
+// ===== OBJ / LDraw 読込 =====
+const PARTS={'39367':'tyre','99948':'caster','54675':'motorL','54696':'motorM','37308':'color','37316':'distance','37312':'force'};
+const LCOL={0:0x1b2a34,1:0x1e5aa8,2:0x00852b,3:0x069d9f,4:0xb40000,5:0xd3359d,6:0x543324,7:0x9ba19d,8:0x6d6e5c,10:0x58ab41,14:0xfac80a,15:0xf4f4f4,19:0xd7ba8c,25:0xd67923,27:0xa5ca18,71:0xa0a5a9,72:0x646767,322:0x68c3e2};
+let library=new Map(), dbp;
+let metaDbp=null;
+function openLibDB(){
+  dbp??=new Promise((ok,ng)=>{
+    try{
+      const q=indexedDB.open('tracklab-ldraw',1);
+      q.onupgradeneeded=()=>{ if(!q.result.objectStoreNames.contains('parts')) q.result.createObjectStore('parts'); };
+      q.onsuccess=()=>ok(q.result);
+      q.onerror=()=>ng(q.error||new Error('IndexedDBエラー'));
+      q.onblocked=()=>ng(new Error('IndexedDBが他のタブでブロックされています'));
+    }catch(e){ ng(e); }
+  });
+  return dbp;
+}
+function openMetaDB(){
+  metaDbp??=new Promise((ok,ng)=>{
+    try{
+      const q=indexedDB.open('tracklab-ldraw-meta',1);
+      q.onupgradeneeded=()=>{ if(!q.result.objectStoreNames.contains('meta')) q.result.createObjectStore('meta'); };
+      q.onsuccess=()=>ok(q.result);
+      q.onerror=()=>ng(q.error||new Error('MetaDBエラー'));
+      q.onblocked=()=>ng(new Error('MetaDBがブロックされています'));
+    }catch(e){ ng(e); }
+  });
+  return metaDbp;
+}
+async function metaGet(k){
+  try{
+    const x=await openMetaDB();
+    return await new Promise(ok=>{ const q=x.transaction('meta','readonly').objectStore('meta').get(k); q.onsuccess=()=>ok(q.result); q.onerror=()=>ok(); });
+  }catch{ return undefined; }
+}
+async function metaSet(k,v){
+  try{
+    const x=await openMetaDB();
+    return await new Promise(ok=>{ const tx=x.transaction('meta','readwrite'); const st=tx.objectStore('meta'); v===undefined?st.delete(k):st.put(v,k); tx.oncomplete=()=>ok(); tx.onerror=()=>ok(); });
+  }catch{}
+}
+function db(mode,run){
+  return openLibDB().then(x=>new Promise(ok=>{ const q=run(x.transaction('parts',mode).objectStore('parts')); q.onsuccess=()=>ok(q.result); q.onerror=()=>ok(); })).catch(()=>{});
+}
+async function dbCount(){
+  const n = await db('readonly', s=>s.count());
+  return typeof n==='number' ? n : 0;
+}
+async function dbPutBatch(entries){
+  const x = await openLibDB();
+  return new Promise((ok,ng)=>{
+    const tx = x.transaction('parts','readwrite');
+    const store = tx.objectStore('parts');
+    for(const [k,v] of entries) store.put(v,k);
+    tx.oncomplete=()=>ok();
+    tx.onabort=e=>ng(e.target?.error||new Error('保存が中断されました（容量不足の可能性）'));
+    tx.onerror=e=>ng(e.target?.error||new Error('保存に失敗しました'));
+  });
+}
+async function dbGetAll(){
+  const x = await openLibDB();
+  return new Promise((ok,ng)=>{
+    const out={};
+    const tx=x.transaction('parts','readonly');
+    const req=tx.objectStore('parts').openCursor();
+    req.onsuccess=e=>{
+      const cur=e.target.result;
+      if(cur){ out[`parts/${cur.key}`]=strToU8(String(cur.value)); cur.continue(); }
+      else ok(out);
+    };
+    req.onerror=e=>ng(e.target?.error||new Error('読出に失敗しました'));
+  });
+}
+async function dbClear(){
+  const x = await openLibDB();
+  return new Promise((ok,ng)=>{
+    const tx = x.transaction('parts','readwrite');
+    tx.objectStore('parts').clear();
+    tx.oncomplete=()=>ok();
+    tx.onerror=e=>ng(e.target?.error||new Error('消去に失敗しました'));
+  });
+}
+async function refreshLibCount(){
+  const el = $('libCount');
+  if(!el) return;
+  try{
+    const n = await dbCount();
+    el.textContent = `${n.toLocaleString()} 個`;
+  }catch{
+    el.textContent = '利用不可';
+  }
+}
+const getLibSource=()=>($('libSource')?.value)||'browser';
+async function partText(name){
+  const mode=getLibSource();
+  if(mode==='local'){
+    const f=library.get(name);
+    return f ? f.text() : undefined;
+  }
+  const f=library.get(name);
+  if(f){ const t=await f.text(); db('readwrite',s=>s.put(t,name)); return t; }
+  return db('readonly',s=>s.get(name));
+}
+const norm=n=>n.trim().toLowerCase().replace(/\\/g,'/');
+function split(text,files){
+  let cur=null, first=null;
+  for(const line of text.split(/\r?\n/)){
+    const m=line.match(/^\s*0\s+FILE\s+(.+)/i);
+    if(m){ cur=norm(m[1]); first??=cur; files.set(cur,[]); }
+    else if(cur) files.get(cur).push(line);
+  }
+  if(!first) files.set(first='__main',text.split(/\r?\n/));
+  return first;
+}
+async function readLDraw(text){
+  const files=new Map(), main=split(text,files), out={p:[],c:[],marks:[],missing:new Set()};
+  async function walk(name,mat,color,depth,marked){
+    if(depth>20) return;
+    if(!files.has(name)){
+      const t=await partText(name);
+      if(t===undefined){ out.missing.add(name); return; }
+      files.set(name,t.split(/\r?\n/));
+    }
+    for(const line of files.get(name)){
+      const a=line.trim().split(/\s+/), type=a[0];
+      if(type!=='1'&&type!=='3'&&type!=='4') continue;
+      const code=Number(a[1]), col=code===16?color:a[1].startsWith('0x2')?parseInt(a[1].slice(3),16):LCOL[code]??0x9ba19d;
+      if(type==='1'){
+        const [x,y,z,A,B,C,D,E,F,G,H,I]=a.slice(2,14).map(Number);
+        const child=mat.clone().multiply(new THREE.Matrix4().set(A,B,C,x,D,E,F,y,G,H,I,z,0,0,0,1));
+        const ref=norm(a.slice(14).join(' ')), base=ref.split('/').pop().match(/^\d+/)?.[0], kind=!marked&&PARTS[base];
+        const start=out.p.length;
+        await walk(ref,child,col,depth+1,marked||!!kind);
+        if(kind){
+          const box=new THREE.Box3();
+          for(let i=start;i<out.p.length;i+=3) box.expandByPoint(new THREE.Vector3(...out.p.slice(i,i+3)));
+          if(box.isEmpty()) box.expandByPoint(new THREE.Vector3().applyMatrix4(child));
+          out.marks.push({kind,center:box.getCenter(new THREE.Vector3()),size:box.getSize(new THREE.Vector3())});
+        }
+      } else for(const tri of type==='3'?[[0,1,2]]:[[0,1,2],[0,2,3]]){
+        for(const k of tri) out.p.push(...new THREE.Vector3(...a.slice(2+k*3,5+k*3).map(Number)).applyMatrix4(mat).toArray());
+        out.c.push(col);
+        if(out.c.length>400000) throw new Error('モデルが大きすぎます(三角形40万超)');
+      }
+    }
+  }
+  // LDraw(1 = 0.4 mm, -Y が上) → mm, +Y が上
+  await walk(main,new THREE.Matrix4().makeScale(.4,-.4,-.4),0x9ba19d,0,false);
+  return out;
+}
+function readOBJ(text){
+  const v=[], out={p:[],c:[],marks:[],missing:new Set()};
+  for(const line of text.split('\n')){
+    const a=line.trim().split(/\s+/);
+    if(a[0]==='v') v.push(a.slice(1,4).map(Number));
+    if(a[0]==='f'){
+      const id=a.slice(1).map(s=>{ const n=parseInt(s); return v[n<0?v.length+n:n-1]; });
+      if(id.some(x=>!x)) continue;
+      for(let i=2;i<id.length;i++){ out.p.push(...id[0],...id[i-1],...id[i]); out.c.push(0x8fa3b0); }
+    }
+  }
+  return out;
+}
+async function importModel(file){
+  const msg=t=>$('mstat').textContent=t;
+  try{
+    msg('読込中…');
+    const ext=file.name.split('.').pop().toLowerCase(), scale=+$('mscale').value||1;
+    let m;
+    if(ext==='obj') m=readOBJ(await file.text());
+    else if(ext==='io'){
+      let zip;
+      try{ zip=unzipSync(new Uint8Array(await file.arrayBuffer())); }catch{ throw new Error('.io を展開できません。暗号化されている場合は Studio から .ldr で書き出してください'); }
+      const key=Object.keys(zip).find(k=>/(^|\/)model\.ldr$/i.test(k))??Object.keys(zip).find(k=>/\.(ldr|mpd)$/i.test(k));
+      if(!key) throw new Error('.io 内にモデルがありません');
+      m=await readLDraw(strFromU8(zip[key]).replace(/^\uFEFF/,''));
+    } else m=await readLDraw(await file.text());
+    if(!m.p.length) throw new Error('形状がありません。parts / p フォルダを指定してください');
+    m.p=m.p.map(v=>v*scale); m.marks.forEach(k=>{ k.center.multiplyScalar(scale); k.size.multiplyScalar(scale); });
+    const asRobot=$('mtarget').value==='robot';
+    const robotData=selected?.type==='robot'?selected:list.find(d=>d.type==='robot');
+    if(asRobot&&!robotData) throw new Error('機体がありません');
+    const tyres=m.marks.filter(k=>k.kind==='tyre').slice(0,2), casters=m.marks.filter(k=>k.kind==='caster');
+    if(asRobot&&tyres.length===2){ // 車軸を Z に、キャスターを後ろ(-X)に向ける
+      const axle=tyres[1].center.clone().sub(tyres[0].center), mean=(l)=>l.reduce((s,k)=>s.add(k.center),new THREE.Vector3()).divideScalar(l.length||1);
+      let yaw=-Math.atan2(axle.x,axle.z);
+      const Y=new THREE.Vector3(0,1,0);
+      if(casters.length&&mean(casters).applyAxisAngle(Y,yaw).x>mean(tyres).applyAxisAngle(Y,yaw).x) yaw+=Math.PI;
+      const q=new THREE.Vector3();
+      for(let i=0;i<m.p.length;i+=3){ q.set(m.p[i],m.p[i+1],m.p[i+2]).applyAxisAngle(Y,yaw); m.p[i]=q.x; m.p[i+1]=q.y; m.p[i+2]=q.z; }
+      m.marks.forEach(k=>k.center.applyAxisAngle(Y,yaw));
+      tyres.sort((a,b)=>a.center.z-b.center.z);
+    }
+    const box=new THREE.Box3();
+    for(let i=0;i<m.p.length;i+=3) box.expandByPoint(new THREE.Vector3(m.p[i],m.p[i+1],m.p[i+2]));
+    const size=box.getSize(new THREE.Vector3()), origin=box.getCenter(new THREE.Vector3());
+    const wheels=asRobot&&tyres.length===2;
+    if(wheels){
+      const c=tyres[0].center.clone().add(tyres[1].center).multiplyScalar(.5), bottom=Math.min(box.min.y,c.y-tyres[0].size.y/2);
+      origin.set(c.x-25,bottom+35,c.z);
+    } else if(asRobot) origin.y=box.min.y+35;
+    const rel=v=>v.clone().sub(origin).toArray().map(n=>n/100);
+    const model={p:m.p.map((v,i)=>Math.round((v-origin.getComponent(i%3))*10)),c:m.c,box:size.toArray().map(n=>Math.max(1,n))};
+    if(asRobot){
+      const d=ensure(robotData); d.model=model; delete d.chassis;
+      if(wheels){
+        const W3=tyres.map(k=>[...rel(k.center),k.size.y/200]), bottom=W3[0][1]-W3[0][3];
+        let C=casters.map(k=>[rel(k.center)[0],bottom+.1,rel(k.center)[2],.1]);
+        if(!C.length) C=[[-.65,bottom+.1,-.3,.1],[-.65,bottom+.1,.3,.1]];
+        const a=rel(box.min), b=rel(box.max); a[1]=bottom+.1;
+        d.chassis={wheels:W3,casters:C,box:[0,1,2].map(i=>(a[i]+b[i])/2).concat([0,1,2].map(i=>Math.max(.05,(b[i]-a[i])/2)))};
+        ['left','right'].forEach((role,i)=>{ const p=byRole(d,role); if(!p) return; d.ports[p].pos=rel(tyres[i].center).map(n=>Math.round(n*100));
+          const motor=m.marks.find(k=>k.kind.startsWith('motor')); if(motor) d.ports[p].motor=motor.kind.slice(5); });
+      }
+      for(const k of m.marks){ const p=byRole(d,k.kind); if(p) d.ports[p].pos=rel(k.center).map(n=>Math.round(n*100)); }
+      d.pos[1]=35; rebuild(); select(d);
+    } else {
+      const d={id:nextId++,type:'model',pos:[0,model.box[1]/2,0],rot:[0,0,0],size:[...model.box],mass:100,rest:.2,fric:1,fixed:false,model};
+      list.push(d); rebuild(); select(d);
+    }
+    msg(`読込完了。タイヤ${tyres.length}、キャスター${casters.length}を検出`+(asRobot&&!wheels?'（タイヤが2個未満なので車輪は標準の位置）':'')+(m.missing.size?`\n見つからない部品 ${m.missing.size}: ${[...m.missing].slice(0,5).join(', ')}`:''));
+  }catch(e){ msg(`読み込めませんでした: ${e.message}`); }
+}
+async function saveLibraryToBrowser(){
+  if(!library.size){ showToast('先に LDraw 部品フォルダを選択してください'); return; }
+  const msg=t=>$('mstat').textContent=t;
+  const saveBtn=$('libSave'), clearBtn=$('libClear'), expBtn=$('libExport');
+  saveBtn.disabled=true; clearBtn.disabled=true; if(expBtn) expBtn.disabled=true;
+  let saved=0, failed=0, lastErr=null;
+  try{
+    if(navigator.storage?.persist){ try{ await navigator.storage.persist(); }catch{} }
+    let quotaInfo='';
+    if(navigator.storage?.estimate){
+      try{
+        const est=await navigator.storage.estimate();
+        if(est.quota) quotaInfo=`（空き目安 ${Math.max(0,Math.round((est.quota-(est.usage||0))/1048576))} MB）`;
+      }catch{}
+    }
+    const entries=[...library.entries()];
+    const total=entries.length, BATCH=100;
+    for(let i=0;i<total;i+=BATCH){
+      const slice=entries.slice(i,i+BATCH);
+      const texts=[];
+      for(const [k,f] of slice){
+        try{ texts.push([k, await f.text()]); }
+        catch(e){ failed++; lastErr=e; }
+      }
+      if(!texts.length) continue;
+      try{
+        await dbPutBatch(texts);
+        saved+=texts.length;
+      }catch(e){
+        lastErr=e;
+        // Fallback: save item by item so one bad entry doesn't abort the batch
+        if(e?.name==='QuotaExceededError') throw e;
+        for(const [k,v] of texts){
+          try{ await dbPutBatch([[k,v]]); saved++; }
+          catch(e2){ failed++; lastErr=e2; if(e2?.name==='QuotaExceededError') throw e2; }
+        }
+      }
+      msg(`ブラウザに保存中… ${saved.toLocaleString()} / ${total.toLocaleString()} 個${quotaInfo}`);
+      if($('libCount')) $('libCount').textContent=`保存中 ${saved.toLocaleString()}/${total.toLocaleString()}`;
+      await new Promise(r=>setTimeout(r,0));
+    }
+    await refreshLibCount();
+    if(failed>0){
+      msg(`一部保存完了: ${saved.toLocaleString()} 個成功 / ${failed.toLocaleString()} 個失敗\n原因: ${lastErr?.name||'Error'}: ${lastErr?.message||lastErr}`);
+      showToast(`${saved.toLocaleString()} 個保存（${failed} 個失敗）`,4000);
+    }else{
+      msg(`保存完了: ${saved.toLocaleString()} 個をブラウザに保存しました${quotaInfo}`);
+      showToast(`パーツ ${saved.toLocaleString()} 個を保存しました`);
+    }
+  }catch(err){
+    await refreshLibCount();
+    const name=err?.name||'Error';
+    const detail=err?.message||String(err);
+    const hint=name==='QuotaExceededError'
+      ?'ブラウザの保存容量が足りません。「パーツ参照元」を「ローカルフォルダのみ」にするか、必要な parts のみ選んでください。'
+      :name==='SecurityError'
+        ?'この環境（プレビュー画面やシークレットモード等）ではブラウザ保存が制限されています。通常のブラウザでローカル保存して開くか、「ローカルフォルダのみ」を使ってください。'
+        :'「フォルダ選択(互換)」または「.zip」からの読み込みをお試しください。';
+    msg(`保存に失敗しました（${saved.toLocaleString()} 個まで保存済み）\nエラー: ${name}: ${detail}\n対処: ${hint}`);
+    showToast(`保存失敗: ${name}`,4500);
+  }finally{
+    saveBtn.disabled=false; clearBtn.disabled=false; if(expBtn) expBtn.disabled=getLibSource()!=='browser';
+  }
+}
+function refreshLocalCount(){
+  const el=$('localCount');
+  if(el) el.textContent=`${library.size.toLocaleString()} 個`;
+}
+let savedDirHandle=null;
+function syncLibSourceUI(){
+  const isBrowser=getLibSource()==='browser';
+  $('libSave').disabled=!isBrowser;
+  $('libClear').disabled=!isBrowser;
+  if($('libExport')) $('libExport').disabled=!isBrowser;
+}
+function keyFromPath(p){
+  const rel=p.toLowerCase().replace(/\\/g,'/');
+  const m=rel.match(/(?:^|\/)(?:parts|p)\/(.+\.dat)$/);
+  if(m) return m[1];
+  return rel.endsWith('.dat')?(rel.includes('/')?rel.split('/').slice(1).join('/'):rel):null;
+}
+async function afterLibraryLoaded(label){
+  refreshLocalCount();
+  if(getLibSource()==='browser'){
+    $('mstat').textContent=`${label}: ${library.size.toLocaleString()} 個を認識しました。ブラウザに保存中…`;
+    if(library.size) await saveLibraryToBrowser();
+  }else{
+    $('mstat').textContent=`${label}（ローカル参照のみ）: ${library.size.toLocaleString()} 個を参照できます\n※ リロードすると消えます。残したい場合は「パーツ参照元」を「ブラウザ保存（IndexedDB）」に切り替えて「ブラウザに保存」を押してください。`;
+    showToast(`ローカル参照 ${library.size.toLocaleString()} 個（リロードで消えます）`, 3500);
+  }
+}
+async function scanDirHandle(dirHandle, prefix=''){
+  const out=[];
+  for await(const [name,handle] of dirHandle.entries()){
+    const path=prefix?`${prefix}/${name}`:name;
+    if(handle.kind==='file' && name.toLowerCase().endsWith('.dat')){
+      const f=await handle.getFile();
+      out.push([path,f]);
+    }else if(handle.kind==='directory'){
+      const low=name.toLowerCase();
+      if(prefix==='' && !['parts','p','s','48','8'].includes(low) && !low.includes('ldraw')) continue;
+      out.push(...await scanDirHandle(handle,path));
+    }
+  }
+  return out;
+}
+async function loadFromDirHandle(handle){
+  $('mstat').textContent=`フォルダ「${handle.name}」をスキャン中…`;
+  const files=await scanDirHandle(handle);
+  library=new Map();
+  let matched=0;
+  for(const [p,f] of files){
+    const low=p.toLowerCase();
+    const m=low.match(/(?:^|\/)(?:parts|p)\/(.+\.dat)$/);
+    if(m){ library.set(m[1],f); matched++; }
+  }
+  if(!matched){
+    for(const [p,f] of files){
+      const k=keyFromPath(p);
+      if(k) library.set(k,f);
+    }
+  }
+  await afterLibraryLoaded(`フォルダ「${handle.name}」`);
+}
+async function loadDatOrZipFiles(fileList){
+  let added=0;
+  for(const f of fileList){
+    const low=f.name.toLowerCase();
+    if(low.endsWith('.dat')){
+      const k=keyFromPath(f.webkitRelativePath||f.name)||low;
+      library.set(k,f); added++;
+    }else if(low.endsWith('.zip')){
+      $('mstat').textContent=`ZIP「${f.name}」を展開中…`;
+      try{
+        const z=unzipSync(new Uint8Array(await f.arrayBuffer()));
+        for(const [name,bytes] of Object.entries(z)){
+          if(!name.toLowerCase().endsWith('.dat')) continue;
+          const k=keyFromPath(name);
+          if(!k) continue;
+          library.set(k, new Blob([bytes],{type:'text/plain'}));
+          added++;
+        }
+      }catch(err){
+        $('mstat').textContent=`ZIP展開に失敗しました: ${err?.message||err}`;
+      }
+    }
+  }
+  if(added) await afterLibraryLoaded(`${added.toLocaleString()} 個追加`);
+}
+async function refreshHandleUI(){
+  const rec=$('libReconnect'), unl=$('libUnlink');
+  if(!rec||!unl) return;
+  if(savedDirHandle){
+    rec.hidden=false; unl.hidden=false;
+    rec.textContent=`再接続: ${savedDirHandle.name}`;
+  }else{
+    rec.hidden=true; unl.hidden=true;
+  }
+}
+function initModels(){
+  try{
+    const saved=localStorage.getItem('tracklab-lib-source');
+    if(saved==='local'||saved==='browser') $('libSource').value=saved;
+  }catch{}
+  syncLibSourceUI();
+  refreshLibCount();
+  refreshLocalCount();
+  metaGet('dirHandle').then(h=>{ savedDirHandle=h||null; refreshHandleUI(); });
+
+  $('libSource').onchange=()=>{
+    const mode=getLibSource();
+    try{ localStorage.setItem('tracklab-lib-source',mode); }catch{}
+    syncLibSourceUI();
+    $('mstat').textContent=mode==='browser'
+      ?'パーツ参照元を「ブラウザ保存（IndexedDB）」に切り替えました'
+      :'パーツ参照元を「ローカルフォルダのみ」に切り替えました（保存は行いません）';
+    showToast(mode==='browser'?'ブラウザ保存を参照します':'ローカルフォルダのみ参照します');
+  };
+  $('mfile').onchange=e=>{ const f=e.target.files[0]; e.target.value=''; if(f) importModel(f); };
+  $('libPickDirCompat').onclick=()=>$('mparts').click();
+  $('libPickDir').onclick=async()=>{
+    if(window.showDirectoryPicker){
+      try{
+        const h=await window.showDirectoryPicker({mode:'read', startIn:'documents'});
+        savedDirHandle=h;
+        await metaSet('dirHandle',h);
+        await refreshHandleUI();
+        await loadFromDirHandle(h);
+      }catch(err){
+        if(err?.name==='AbortError') return;
+        const msg=String(err?.message||err);
+        $('mstat').textContent=`フォルダ参照できませんでした（${msg}）。互換選択に切り替えます…\n※「システムファイルが含まれる」と出る場合は parts フォルダ単体か .zip を選択してください。`;
+        showToast('互換フォルダ選択に切り替えます');
+        $('mparts').click();
+      }
+    }else{
+      $('mparts').click();
+    }
+  };
+  $('libReconnect').onclick=async()=>{
+    if(!savedDirHandle) return;
+    try{
+      const perm=await savedDirHandle.queryPermission({mode:'read'});
+      if(perm!=='granted'){
+        const req=await savedDirHandle.requestPermission({mode:'read'});
+        if(req!=='granted'){ showToast('フォルダへのアクセスが許可されませんでした'); return; }
+      }
+      await loadFromDirHandle(savedDirHandle);
+    }catch(err){
+      $('mstat').textContent=`再接続に失敗しました: ${err?.message||err}`;
+    }
+  };
+  $('libUnlink').onclick=async()=>{
+    savedDirHandle=null;
+    await metaSet('dirHandle',undefined);
+    await refreshHandleUI();
+    showToast('フォルダの記憶を解除しました');
+  };
+  $('libPickFiles').onclick=()=>$('mfiles').click();
+  $('mfiles').onchange=async e=>{
+    const fs=[...e.target.files]; e.target.value='';
+    if(fs.length) await loadDatOrZipFiles(fs);
+  };
+  $('mparts').onchange=async e=>{
+    library=new Map();
+    let matched=0;
+    for(const f of e.target.files){
+      const rel=(f.webkitRelativePath||f.name).toLowerCase().replace(/\\/g,'/');
+      const m=rel.match(/(?:^|\/)(?:parts|p)\/(.+\.dat)$/);
+      if(m){ library.set(m[1],f); matched++; }
+    }
+    if(!matched){
+      for(const f of e.target.files){
+        const k=keyFromPath(f.webkitRelativePath||f.name);
+        if(k) library.set(k,f);
+      }
+    }
+    await afterLibraryLoaded('フォルダ選択');
+    e.target.value='';
+  };
+  const dz=$('libDrop');
+  if(dz){
+    dz.addEventListener('dragover',e=>{ e.preventDefault(); dz.classList.add('over'); });
+    dz.addEventListener('dragleave',()=>dz.classList.remove('over'));
+    dz.addEventListener('drop',async e=>{
+      e.preventDefault(); dz.classList.remove('over');
+      const files=[...(e.dataTransfer?.files||[])];
+      if(!files.length) return;
+      const libFiles=files.filter(f=>/\.(dat|zip)$/i.test(f.name));
+      const modelFiles=files.filter(f=>/\.(obj|ldr|mpd|io)$/i.test(f.name));
+      if(libFiles.length) await loadDatOrZipFiles(libFiles);
+      if(modelFiles.length) await importModel(modelFiles[0]);
+    });
+  }
+  $('libSave').onclick=saveLibraryToBrowser;
+  $('libExport').onclick=async()=>{
+    const btn=$('libExport'); btn.disabled=true;
+    try{
+      $('mstat').textContent='バックアップ ZIP を作成中…';
+      const files=await dbGetAll();
+      const n=Object.keys(files).length;
+      if(!n){ showToast('保存済みパーツがありません'); $('mstat').textContent='保存済みパーツがありません'; return; }
+      const zipped=zipSync(files,{level:6});
+      const blob=new Blob([zipped],{type:'application/zip'});
+      const a=document.createElement('a');
+      a.href=URL.createObjectURL(blob);
+      a.download='tracklab-ldraw-backup.zip';
+      a.click();
+      setTimeout(()=>URL.revokeObjectURL(a.href),1500);
+      $('mstat').textContent=`バックアップ完了: ${n.toLocaleString()} 個を tracklab-ldraw-backup.zip に書き出しました`;
+      showToast(`${n.toLocaleString()} 個をバックアップしました`);
+    }catch(err){
+      $('mstat').textContent=`バックアップに失敗しました: ${err?.message||err}`;
+      showToast('バックアップに失敗しました');
+    }finally{ btn.disabled=false; }
+  };
+  $('libClear').onclick=async()=>{
+    try{
+      await dbClear();
+      await refreshLibCount();
+      $('mstat').textContent='ブラウザに保存済みのパーツライブラリを消去しました';
+      showToast('保存済みパーツを消去しました');
+    }catch(err){
+      $('mstat').textContent=`消去に失敗しました: ${err?.message||err}`;
+    }
+  };
+  $('mreset').onclick=()=>{ if(selected?.type!=='robot') return; delete selected.model; delete selected.chassis; rebuild(); };
+}
+// ===== ビジュアル(ブロック)エディター + 拡張機能 =====
+let bws=null;
+const activeExts=new Set(['tracklab_ext']);
+const PT='{d:P:A=A,B=B,C=C,D=D,E=E,F=F}', PAIR='motor_pair.PAIR_1', UNIT='{d:U:回転=360,度=1,cm=20.46}';
+const COL_OPTS='赤=RED,緑=GREEN,青=BLUE,黄=YELLOW,オレンジ=ORANGE,紫=PURPLE,水色=AZURE,黒=BLACK,白=WHITE';
+const IMG_OPTS='笑顔=1,ハート=2,悲しい=3,YES=4,NO=5,矢印↑=6,矢印→=7,矢印↓=8,矢印←=9,ダイヤ=10,四角=11,三角=12,驚き=13,睡眠=14';
+const NOTE_OPTS='ド(C4)=262,レ(D4)=294,ミ(E4)=330,ファ(F4)=349,ソ(G4)=392,ラ(A4)=440,シ(B4)=494,高いド(C5)=523';
+
+const BLOCKS={
+'イベント':['#FFBF00',[
+  ['start','開始したとき','h',''],
+  ['onbtn','Hubの {d:B:左=LEFT,右=RIGHT} ボタンが押されたとき','h','await runloop.until(lambda: button.pressed(button.$B))'],
+  ['onbtn_rel','Hubの {d:B:左=LEFT,右=RIGHT} ボタンが離されたとき','h','await runloop.until(lambda: not button.pressed(button.$B))'],
+  ['oncond','{b:C} になったとき','h','await runloop.until(lambda: $C)'],
+  ['oncolor',`{d:P:D=D,A=A,B=B,C=C,E=E,F=F} の色が {d:K:${COL_OPTS}} のとき`,'h','await runloop.until(lambda: color_sensor.color(port.$P) == color.$K)'],
+  ['ondist','{d:P:E=E,A=A,B=B,C=C,D=D,F=F} の距離が {n:V:15} cm未満のとき','h','await runloop.until(lambda: 0 <= distance_sensor.distance(port.$P) < $V*10)'],
+  ['onpress','{d:P:F=F,A=A,B=B,C=C,D=D,E=E} の力センサーが押されたとき','h','await runloop.until(lambda: force_sensor.pressed(port.$P))'],
+  ['ontimer','タイマーが {n:V:5} 秒以上のとき','h','await runloop.until(lambda: time.ticks_diff(time.ticks_ms(), t0) >= $V*1000)'],
+  ['broadcast','メッセージ {t:M:msg1} を送る','s','_flags[str($M)] = True'],
+  ['onmsg','メッセージ {t:M:msg1} を受け取ったとき','h','await runloop.until(lambda: _flags.get(str($M), False))']]],
+'モーター':['#0090F5',[
+  ['mfor',`モーター ${PT} を {d:D:正=1,逆=-1} 方向に {n:V:1} ${UNIT} 回す`,'s','await motor.run_for_degrees(port.$P, int($V*$U), $D*msp)'],
+  ['msec',`モーター ${PT} を {d:D:正=1,逆=-1} 方向に {n:V:1} 秒回す`,'s','await motor.run_for_time(port.$P, int($V*1000), $D*msp)'],
+  ['mpos_go',`モーター ${PT} を {d:R:最短経路=SHORTEST_PATH,時計回り=CLOCKWISE,反時計回り=COUNTERCLOCKWISE} で {n:V:0} 度にする`,'s','await motor.run_to_absolute_position(port.$P, int($V), msp, direction=motor.$R)'],
+  ['mon',`モーター ${PT} を {d:D:正=1,逆=-1} 方向に回し始める`,'s','motor.run(port.$P, $D*msp)'],
+  ['moff',`モーター ${PT} を止める`,'s','motor.stop(port.$P)'],
+  ['mspd','モーターの速度を {n:V:75} %にする','s','msp = int($V*10)'],
+  ['mreset',`モーター ${PT} の位置を {n:V:0} にリセット`,'s','motor.reset_relative_position(port.$P, int($V))'],
+  ['mpos',`モーター ${PT} の相対位置(度)`,'n','motor.relative_position(port.$P)'],
+  ['mabsp',`モーター ${PT} の絶対位置(度)`,'n','motor.absolute_position(port.$P)'],
+  ['mvel',`モーター ${PT} の速度(deg/s)`,'n','motor.velocity(port.$P)']]],
+'移動':['#FF548A',[
+  ['pair',`移動モーターを 左 ${PT.replace(':P:',':L:')} 右 ${PT.replace(':P:',':R:').replace('A=A,B=B','B=B,A=A')} にする`,'s',`motor_pair.pair(${PAIR}, port.$L, port.$R)`],
+  ['go',`{d:D:前=1,後ろ=-1} に {n:V:10} ${UNIT} 移動する`,'s',`await motor_pair.move_for_degrees(${PAIR}, int($D*$V*$U), 0, velocity=speed)`],
+  ['go_sec',`{d:D:前=1,後ろ=-1} に {n:V:1} 秒移動する`,'s',`await motor_pair.move_for_time(${PAIR}, int($V*1000), 0, velocity=$D*speed)`],
+  ['steer',`ステアリング {n:S:30} で {n:V:1} ${UNIT} 移動する`,'s',`await motor_pair.move_for_degrees(${PAIR}, int($V*$U), max(-100, min(100, int($S))), velocity=speed)`],
+  ['steer_sec','ステアリング {n:S:30} で {n:V:1} 秒移動する','s',`await motor_pair.move_for_time(${PAIR}, int($V*1000), max(-100, min(100, int($S))), velocity=speed)`],
+  ['start_move','ステアリング {n:S:0} で移動し始める','s',`motor_pair.move(${PAIR}, max(-100, min(100, int($S))), velocity=speed)`],
+  ['tank_start','左 {n:L:50} % 右 {n:R:50} % で移動し始める','s',`motor_pair.move_tank(${PAIR}, int($L*10), int($R*10))`],
+  ['halt','移動を止める','s',`motor_pair.stop(${PAIR})`],
+  ['spd','移動の速度を {n:V:50} %にする','s','speed = int($V*10)']]],
+'ライト':['#9B59B6',[
+  ['img',`画像 {d:I:${IMG_OPTS}} を表示`,'s','light_matrix.show_image($I)'],
+  ['text','{t:V:HI} を表示する','s','await light_matrix.write(str($V))'],
+  ['pix','x {n:X:2} y {n:Y:2} の明るさを {n:V:100} %にする','s','light_matrix.set_pixel(int($X), int($Y), int($V))'],
+  ['cls','ライトマトリクスを消す','s','light_matrix.clear()'],
+  ['status_col',`ステータスライトを {d:K:${COL_OPTS}} にする`,'s','hub.light.color(hub.light.POWER, color.$K)'],
+  ['dlight','距離センサー {d:P:E=E,A=A,B=B,C=C,D=D,F=F} のライトを {n:V:100} %にする','s','distance_sensor.show(port.$P, [int($V)]*4)']]],
+'音':['#CF63CF',[
+  ['beep','周波数 {n:F:440} Hz で {n:V:0.5} 秒鳴らす','s','await sound.beep(int($F), int($V*1000))'],
+  ['note',`音階 {d:F:${NOTE_OPTS}} を {n:V:0.4} 秒鳴らす`,'s','await sound.beep(int($F), int($V*1000))'],
+  ['beep_start','周波数 {n:F:440} Hz を鳴らし始める','s','sound.beep(int($F), 300)'],
+  ['snd_stop','音を止める','s','sound.stop()']]],
+'制御':['#FF9800',[
+  ['wait','{n:V:1} 秒待つ','s','await runloop.sleep_ms(int($V*1000))'],
+  ['until','{b:C} まで待つ','s','await runloop.until(lambda: $C)'],
+  ['forever','ずっと {c:DO}','s','while True:\n$DO'],
+  ['repeat_until','{b:C} まで繰り返す {c:DO}','s','while not ($C):\n$DO\n  await runloop.sleep_ms(10)'],
+  ['quit','このまとまりを止める','s','return']]],
+'センサー':['#00BCD4',[
+  ['iscolor',`{d:P:D=D,A=A,B=B,C=C,E=E,F=F} の色が {d:K:${COL_OPTS}}`,'b','color_sensor.color(port.$P) == color.$K'],
+  ['refl','{d:P:D=D,A=A,B=B,C=C,E=E,F=F} の反射光(%)','n','color_sensor.reflection(port.$P)'],
+  ['dist','{d:P:E=E,A=A,B=B,C=C,D=D,F=F} の距離(cm)','n','(distance_sensor.distance(port.$P) / 10 if distance_sensor.distance(port.$P) >= 0 else 200)'],
+  ['dist_lt','{d:P:E=E,A=A,B=B,C=C,D=D,F=F} の距離が {n:V:15} cm未満','b','(0 <= distance_sensor.distance(port.$P) < $V*10)'],
+  ['press','{d:P:F=F,A=A,B=B,C=C,D=D,E=E} の力センサーが押された','b','force_sensor.pressed(port.$P)'],
+  ['force_n','{d:P:F=F,A=A,B=B,C=C,D=D,E=E} の圧力(N)','n','(force_sensor.force(port.$P) / 10)'],
+  ['btn_p','Hubの {d:B:左=LEFT,右=RIGHT} ボタンが押されている','b','bool(button.pressed(button.$B))'],
+  ['yaw','ヨー角(右が正)','n','(-motion_sensor.tilt_angles()[0] / 10)'],
+  ['pitch','ピッチ角','n','(motion_sensor.tilt_angles()[1] / 10)'],
+  ['roll','ロール角','n','(motion_sensor.tilt_angles()[2] / 10)'],
+  ['yaw0','ヨー角をリセット','s','motion_sensor.reset_yaw(0)'],
+  ['timer','タイマー(秒)','n','(time.ticks_diff(time.ticks_ms(), t0) / 1000)'],
+  ['timer0','タイマーをリセット','s','t0 = time.ticks_ms()']]]};
+
+const EXTENSIONS = {
+  more_motors: {
+    name: '詳細モーター', color: '#0369a1',
+    desc: 'パワー(PWM)直接指定・相対位置移動などの高度なモーター制御',
+    blocks: [
+      ['mpwm', `モーター ${PT} をパワー {n:V:50} %で回す`, 's', 'motor.set_duty_cycle(port.$P, int($V))'],
+      ['mrel_go', `モーター ${PT} を相対位置 {n:V:180} 度へ速度 {n:S:360} で動かす`, 's', 'await motor.run_to_relative_position(port.$P, int($V), int($S))'],
+      ['mduty_get', `モーター ${PT} のパワー(%)`, 'n', 'motor.get_duty_cycle(port.$P)']
+    ]
+  },
+  more_move: {
+    name: '詳細移動', color: '#be185d',
+    desc: '左右別速度での時間指定・角度指定タンク移動',
+    blocks: [
+      ['tank_deg', `タンク移動 左 {n:L:40} % 右 {n:R:40} % で {n:V:360} 度`, 's', `await motor_pair.move_tank_for_degrees(${PAIR}, int($V), int($L*10), int($R*10))`],
+      ['tank_sec', `タンク移動 左 {n:L:40} % 右 {n:R:40} % で {n:V:1} 秒`, 's', `await motor_pair.move_tank_for_time(${PAIR}, int($L*10), int($R*10), int($V*1000))`]
+    ]
+  },
+  more_sensors: {
+    name: '詳細センサー', color: '#0e7490',
+    desc: 'RGBI・HSV・加速度・角速度・安定状態を取得',
+    blocks: [
+      ['rgbi_r', '{d:P:D=D,A=A,B=B,C=C,E=E,F=F} の RGBI-R', 'n', 'color_sensor.rgbi(port.$P)[0]'],
+      ['rgbi_g', '{d:P:D=D,A=A,B=B,C=C,E=E,F=F} の RGBI-G', 'n', 'color_sensor.rgbi(port.$P)[1]'],
+      ['rgbi_b', '{d:P:D=D,A=A,B=B,C=C,E=E,F=F} の RGBI-B', 'n', 'color_sensor.rgbi(port.$P)[2]'],
+      ['hsv_h', '{d:P:D=D,A=A,B=B,C=C,E=E,F=F} の色相(H)', 'n', 'color_sensor.hsv(port.$P)[0]'],
+      ['acc_x', '加速度 {d:A:X=0,Y=1,Z=2} (mG)', 'n', 'motion_sensor.acceleration()[$A]'],
+      ['gyro_a', '角速度 {d:A:X=0,Y=1,Z=2}', 'n', 'motion_sensor.angular_velocity()[$A]'],
+      ['is_stable', 'Hubが静止している', 'b', 'motion_sensor.stable()']
+    ]
+  },
+  graph_ext: {
+    name: 'グラフ／ログ', color: '#15803d',
+    desc: '実行中にセンサー値を折れ線グラフへリアルタイム描画',
+    blocks: [
+      ['lg_plot', 'グラフ {t:S:反射光} に値 {n:V:0} を記録', 's', 'tracklab.plot(str($S), float($V))'],
+      ['lg_clear', 'グラフをすべて消去', 's', 'tracklab.clear_graph()'],
+      ['tl_log', 'ログに表示 {t:V:hello}', 's', 'tracklab.log($V)']
+    ]
+  },
+  music_ext: {
+    name: '音楽', color: '#7e22ce',
+    desc: 'テンポ設定と拍数ベースのメロディ演奏',
+    blocks: [
+      ['tempo', 'テンポを {n:V:120} BPM にする', 's', 'tempo = max(20, int($V))'],
+      ['play_beat', `音階 {d:F:${NOTE_OPTS}} を {n:V:1} 拍鳴らす`, 's', 'await sound.beep(int($F), int($V * 60000 / tempo))'],
+      ['rest_beat', '{n:V:1} 拍休む', 's', 'await runloop.sleep_ms(int($V * 60000 / tempo))']
+    ]
+  },
+  tracklab_ext: {
+    name: 'TrackLab 拡張', color: '#334155',
+    desc: 'シミュレーター専用の機体合成重心・アーム負荷取得',
+    blocks: [
+      ['tl_com', '合成重心 {d:A:X=0,Y=1,Z=2} (mm)', 'n', 'tracklab.center_of_mass()[$A]'],
+      ['tl_arm_ang', 'アーム {d:P:C=C,A=A,B=B,D=D,E=E,F=F} の角度(度)', 'n', "tracklab.arm(port.$P)['angle']"],
+      ['tl_arm_trq', 'アーム {d:P:C=C,A=A,B=B,D=D,E=E,F=F} のトルク(Nm)', 'n', "tracklab.arm(port.$P)['torque']"],
+      ['tl_arm_load', 'アーム {d:P:C=C,A=A,B=B,D=D,E=E,F=F} の負荷率(%)', 'n', "tracklab.arm(port.$P)['load']"]
+    ]
+  }
+};
+
+TEMPLATE['アーム制御(3系)']=`from hub import port
+import motor, runloop, tracklab
+
+async def main():
+    await motor.run_for_degrees(port.C, 90, 200)
+    print('重心:', tracklab.center_of_mass())
+    await runloop.sleep_ms(500)
+    await motor.run_for_degrees(port.C, -90, 200)
+
+runloop.run(main())
+`;
+
+let blocksDefined=false;
+function registerBlockList(colour, defs){
+  const G=python.pythonGenerator;
+  for(const [type,msg,shape,code] of defs){
+    const args=[];
+    const message0=msg.replace(/\{(\w):(\w+)(?::([^}]*))?\}/g,(_,kind,name,opt)=>{
+      args.push(kind==='d'?{type:'field_dropdown',name,options:opt.split(',').map(o=>o.split('='))}
+        :kind==='c'?{type:'input_statement',name}
+        :{type:'input_value',name,check:kind==='b'?'Boolean':kind==='t'?'String':null});
+      return '%'+args.length;
+    });
+    const json={type:'sp_'+type,message0,args0:args,colour,inputsInline:true};
+    if(shape==='s') Object.assign(json,{previousStatement:null,nextStatement:null});
+    if(shape==='h') json.nextStatement=null;
+    if(shape==='n'||shape==='b') json.output=shape==='n'?'Number':'Boolean';
+    Blockly.defineBlocksWithJsonArray([json]);
+    G.forBlock['sp_'+type]=b=>{
+      const out=code.replace(/\$(\w+)/g,(_,n)=>n==='DO'?G.statementToCode(b,n)||G.INDENT+'pass\n':
+        b.getField(n)?b.getFieldValue(n):G.valueToCode(b,n,99)||(n==='C'?'False':n==='S'||n==='V'||n==='M'?"''":'0'));
+      return shape==='n'||shape==='b'?[`(${out})`,0]:out?out.replace(/\n?$/,'\n'):'';
+    };
+  }
+}
+function defineBlocks(){
+  if(blocksDefined) return; blocksDefined=true;
+  for(const [,[colour,defs]] of Object.entries(BLOCKS)) registerBlockList(colour, defs);
+  for(const ext of Object.values(EXTENSIONS)) registerBlockList(ext.color, ext.blocks);
+}
+function inputsFor(msg){
+  const num=v=>({shadow:{type:'math_number',fields:{NUM:v}}});
+  const txt=v=>({shadow:{type:'text',fields:{TEXT:v}}});
+  const out={};
+  for(const m of msg.matchAll(/\{n:(\w+):(-?[\d.]+)\}/g)) out[m[1]]=num(+m[2]);
+  for(const m of msg.matchAll(/\{t:(\w+):([^}]*)\}/g)) out[m[1]]=txt(m[2]);
+  return out;
+}
+function toolbox(){
+  const num=v=>({shadow:{type:'math_number',fields:{NUM:v}}});
+  const cat=(name,colour,contents)=>({kind:'category',name,colour,contents});
+  const std=(...types)=>types.map(type=>({kind:'block',type}));
+  const list=Object.entries(BLOCKS).map(([name,[colour,defs]])=>cat(name,colour,defs.map(([type,msg])=>({kind:'block',type:'sp_'+type,inputs:inputsFor(msg)}))));
+  // 制御に標準ループ・条件を追加
+  list[5].contents.push({kind:'block',type:'controls_repeat_ext',inputs:{TIMES:num(10)}},...std('controls_if','controls_whileUntil','controls_flow_statements'),{kind:'block',type:'controls_if',extraState:{hasElse:true}});
+  list.push(cat('演算','#4CAF50',[...std('math_number','math_arithmetic','logic_compare','logic_operation','logic_negate','math_modulo','math_single','math_round'),{kind:'block',type:'math_random_int',inputs:{FROM:num(1),TO:num(10)}},...std('text','text_join','text_length')]));
+  list.push({kind:'category',name:'変数',colour:'#FF5722',custom:'VARIABLE'});
+  list.push({kind:'category',name:'リスト',colour:'#DC2626',contents:std('lists_create_with','lists_length','lists_isEmpty','lists_getIndex','lists_setIndex')});
+  list.push({kind:'category',name:'ブロック定義',colour:'#FF6680',custom:'SPIKE_MYBLOCKS'});
+  for(const id of activeExts){
+    const ext=EXTENSIONS[id]; if(!ext) continue;
+    list.push(cat(ext.name,ext.color,ext.blocks.map(([type,msg])=>({kind:'block',type:'sp_'+type,inputs:inputsFor(msg)}))));
+  }
+  return {kind:'categoryToolbox',contents:list};
+}
+function renderExtModal(){
+  const grid=$('extGrid'); grid.replaceChildren();
+  for(const [id,ext] of Object.entries(EXTENSIONS)){
+    const card=document.createElement('div');
+    card.className='ext-item'+(activeExts.has(id)?' on':'');
+    card.innerHTML=`<b style="color:${ext.color}">${activeExts.has(id)?'✓ ':''}${ext.name}</b><small>${ext.desc}</small>`;
+    card.onclick=()=>{
+      if(activeExts.has(id)) activeExts.delete(id); else activeExts.add(id);
+      renderExtModal();
+      if(bws) bws.updateToolbox(toolbox());
+    };
+    grid.append(card);
+  }
+}
+// ===== SPIKE Prime 風 ブロック定義（マイブロック） =====
+const MB_COLOUR = '#FF6680';
+let mbDraft = [];
+function getMyBlocks(){
+  const d = robot();
+  if(!d) return [];
+  return d.myBlocks ??= [];
+}
+function safeFnName(id){
+  return '_mb_' + String(id).replace(/[^a-zA-Z0-9_]/g,'_');
+}
+function safeArgName(name, idx){
+  const s = String(name||'').trim().replace(/[^a-zA-Z0-9_]/g,'_');
+  return s && /^[a-zA-Z_]/.test(s) ? `arg_${idx}_${s}` : `arg_${idx}`;
+}
+function registerMyBlockDef(mb){
+  if(!window.Blockly || !window.python) return;
+  const G = python.pythonGenerator;
+  const defType = `mb_def_${mb.id}`;
+  const callType = `mb_call_${mb.id}`;
+  const fnName = safeFnName(mb.id);
+  const args = mb.parts.filter(p => p.kind === 'num' || p.kind === 'bool');
+
+  // Register argument reporter blocks
+  args.forEach((a, i) => {
+    const aType = `mb_arg_${mb.id}_${i}`;
+    Blockly.Blocks[aType] = {
+      init() {
+        this.appendDummyInput().appendField(a.text || `引数${i+1}`);
+        this.setOutput(true, a.kind === 'bool' ? 'Boolean' : null);
+        this.setColour(a.kind === 'bool' ? '#ff8ca0' : '#ff4d6d');
+        this.setOutputShape?.(a.kind === 'bool' ? 1 : 2);
+      }
+    };
+    G.forBlock[aType] = () => [safeArgName(a.text, i), 0];
+  });
+
+  // Register Hat Definition block ("定義 [name] (arg1) <cond2>")
+  Blockly.Blocks[defType] = {
+    init() {
+      const inp = this.appendDummyInput().appendField('定義');
+      let ai = 0;
+      mb.parts.forEach((p) => {
+        if (p.kind === 'label') {
+          inp.appendField(p.text || 'ブロック');
+        } else {
+          inp.appendField(p.text || `引数${ai+1}`);
+          ai++;
+        }
+      });
+      this.setNextStatement(true, null);
+      this.setColour(MB_COLOUR);
+      this.setTooltip('SPIKE マイブロックの定義');
+    }
+  };
+  G.forBlock[defType] = () => ''; // handled at top-level in blocksToPython()
+
+  // Register Call block
+  Blockly.Blocks[callType] = {
+    init() {
+      this.setInputsInline(true);
+      let ai = 0;
+      mb.parts.forEach((p) => {
+        if (p.kind === 'label') {
+          this.appendDummyInput().appendField(p.text || 'ブロック');
+        } else {
+          const v = this.appendValueInput(`ARG${ai}`);
+          if (p.kind === 'bool') v.setCheck('Boolean');
+          ai++;
+        }
+      });
+      if (!mb.parts.length) this.appendDummyInput().appendField('ブロック');
+      this.setPreviousStatement(true, null);
+      this.setNextStatement(true, null);
+      this.setColour(MB_COLOUR);
+    }
+  };
+  G.forBlock[callType] = (b) => {
+    const vals = args.map((a, i) => G.valueToCode(b, `ARG${i}`, 99) || (a.kind === 'bool' ? 'False' : '0'));
+    return `await ${fnName}(${vals.join(', ')})\n`;
+  };
+}
+function registerAllMyBlocks(){
+  getMyBlocks().forEach(registerMyBlockDef);
+}
+function buildMyBlocksFlyout(){
+  const xml = [];
+  // Top button: "ブロックを作る"
+  xml.push({ kind: 'button', text: 'ブロックを作る', callbackKey: 'SPIKE_MAKE_MYBLOCK' });
+  const mbs = getMyBlocks();
+  if (mbs.length) {
+    xml.push({ kind: 'label', text: '作成したブロック' });
+  }
+  for (const mb of mbs) {
+    const inputs = {};
+    let ai = 0;
+    for (const p of mb.parts) {
+      if (p.kind === 'num') {
+        inputs[`ARG${ai}`] = { shadow: { type: 'text', fields: { TEXT: '' } } };
+        ai++;
+      } else if (p.kind === 'bool') {
+        ai++;
+      }
+    }
+    xml.push({ kind: 'block', type: `mb_call_${mb.id}`, inputs });
+    // Also show draggable argument chips right in the palette
+    let aj = 0;
+    for (const p of mb.parts) {
+      if (p.kind === 'num' || p.kind === 'bool') {
+        xml.push({ kind: 'block', type: `mb_arg_${mb.id}_${aj}` });
+        aj++;
+      }
+    }
+  }
+  return xml;
+}
+function renderMbPreview(){
+  const box = $('mbPreview'); if(!box) return;
+  box.replaceChildren();
+  mbDraft.forEach((p, idx) => {
+    const chip = document.createElement('span');
+    chip.className = 'mb-chip' + (p.kind === 'bool' ? ' bool' : p.kind === 'label' ? ' lbl' : '');
+    const inp = document.createElement('input');
+    inp.value = p.text;
+    inp.oninput = () => p.text = inp.value;
+    chip.append(inp);
+    if (mbDraft.length > 1) {
+      const del = document.createElement('button');
+      del.textContent = '×';
+      del.onclick = () => { mbDraft.splice(idx, 1); renderMbPreview(); };
+      chip.append(del);
+    }
+    box.append(chip);
+  });
+}
+function openMyBlockModal(){
+  mbDraft = [{ kind: 'label', text: 'ブロック名' }];
+  renderMbPreview();
+  $('mbModal').hidden = false;
+}
+function createMyBlockFromDraft(){
+  const parts = mbDraft.map(p => ({ kind: p.kind, text: (p.text||'').trim() || (p.kind==='label'?'ブロック':'引数') }));
+  if (!parts.some(p => p.kind === 'label')) parts.unshift({ kind: 'label', text: 'ブロック' });
+  const mb = { id: 'b' + Date.now().toString(36), parts };
+  const d = robot(); if(!d) return;
+  (d.myBlocks ??= []).push(mb);
+  registerMyBlockDef(mb);
+  $('mbModal').hidden = true;
+  if (bws) {
+    // Spawn the Definition Hat block on the workspace with visual clarity
+    const b = bws.newBlock(`mb_def_${mb.id}`);
+    b.initSvg(); b.render();
+    b.moveBy(60 + Math.random()*80, 120 + Math.random()*60);
+    // Refresh flyout immediately
+    bws.updateToolbox(toolbox());
+  }
+  showToast('マイブロックを作成しました');
+}
+function initMyBlockModal(){
+  if ($('mbAddNum')) $('mbAddNum').onclick = () => { mbDraft.push({ kind: 'num', text: '引数' }); renderMbPreview(); };
+  if ($('mbAddBool')) $('mbAddBool').onclick = () => { mbDraft.push({ kind: 'bool', text: '条件' }); renderMbPreview(); };
+  if ($('mbAddLbl')) $('mbAddLbl').onclick = () => { mbDraft.push({ kind: 'label', text: 'ラベル' }); renderMbPreview(); };
+  if ($('mbCancel')) $('mbCancel').onclick = () => $('mbModal').hidden = true;
+  if ($('mbCloseX')) $('mbCloseX').onclick = () => $('mbModal').hidden = true;
+  if ($('mbOk')) $('mbOk').onclick = createMyBlockFromDraft;
+}
+
+function blocksToPython(){
+  const G=python.pythonGenerator; G.init(bws);
+  const vars=['speed','msp','tempo','t0','_flags',...bws.getAllVariables().map(v=>G.getVariableName(v.getId()))];
+  const tops=bws.getTopBlocks(true);
+  const mbs=getMyBlocks();
+  let defsCode='';
+  for(const mb of mbs){
+    const defBlock=tops.find(b=>b.type===`mb_def_${mb.id}`);
+    const args=mb.parts.filter(p=>p.kind==='num'||p.kind==='bool').map((a,i)=>safeArgName(a.text,i));
+    let body='pass\n';
+    if(defBlock&&defBlock.getNextBlock()){
+      body=G.blockToCode(defBlock.getNextBlock())||'pass\n';
+    }
+    defsCode+=`async def ${safeFnName(mb.id)}(${args.join(', ')}):\n  global ${vars.join(', ')}\n${G.prefixLines(body,'  ')}\n`;
+  }
+  const hats=tops.filter(b=>b.type.startsWith('sp_start')||b.type.startsWith('sp_on'));
+  if(!hats.length) return null;
+  let code=defsCode+hats.map((h,i)=>`async def stack${i}():\n  global ${vars.join(', ')}\n${G.prefixLines(G.blockToCode(h)||'pass\n','  ')}`).join('\n');
+  code+=`\nrunloop.run(${hats.map((_,i)=>`stack${i}()`).join(', ')})\n`;
+  return `import hub, motor, motor_pair, runloop, color_sensor, color, distance_sensor, force_sensor, time, tracklab
+from hub import port, light_matrix, motion_sensor, button, sound
+from app import linegraph
+
+motor_pair.pair(${PAIR}, port.A, port.B)
+speed, msp, tempo, t0, _flags = 500, 750, 120, time.ticks_ms(), {}
+
+`+G.finish(code);
+}
+let spMode='blocks'; // 'blocks' | 'v3' | 'v2'
+function updateSpGutter(){
+  const ta=$('spCode'), gt=$('spGutter'); if(!ta||!gt) return;
+  const n=(ta.value.match(/\n/g)||[]).length+1;
+  gt.textContent=Array.from({length:n},(_,i)=>i+1).join('\n');
+  gt.scrollTop=ta.scrollTop;
+}
+function updateSpPyNotice(){
+  const isV2=/^\s*(from|import)\s+spike\b/m.test($('spCode').value);
+  const box=$('spPyNotice'), txt=$('spPyModeText');
+  if(!box||!txt) return;
+  box.classList.toggle('v2',isV2);
+  txt.textContent=isV2?'SPIKE App 2系（同期記述 / HUSKYLENS 利用可）':'SPIKE App 3系（async / runloop / HUSKYLENS不可）';
+}
+function setSpMode(mode){
+  spMode=mode;
+  document.querySelectorAll('.sp-mode-tab').forEach(b=>b.classList.toggle('active',b.dataset.spmode===mode));
+  $('spBlkPane').hidden=mode!=='blocks';
+  $('spPyPane').hidden=mode==='blocks';
+  $('bext').hidden=mode==='v2';
+  const d=robot();
+  if(mode==='blocks'){
+    if(bws) setTimeout(()=>Blockly.svgResize(bws),30);
+  }else{
+    if(d){
+      if(mode==='v2'&&!/^\s*(from|import)\s+spike\b/m.test(d.code||'')){
+        d.code=TEMPLATE['直進(2系)']||d.code;
+      }else if(mode==='v3'&&/^\s*(from|import)\s+spike\b/m.test(d.code||'')){
+        d.code=TEMPLATE['直進(3系)']||d.code;
+      }
+      $('spCode').value=d.code??='';
+      $('code').value=d.code;
+    }
+    updateSpGutter(); updateSpPyNotice(); updateModeBadge();
+  }
+}
+function renderSpTplAndKb(){
+  const tw=$('spTplWrap');
+  if(tw){
+    tw.replaceChildren(...Object.entries(TEMPLATE).map(([name,text])=>{
+      const b=document.createElement('button'); b.textContent=name;
+      b.onclick=()=>{
+        const d=robot(); if(!d) return;
+        d.code=$('code').value=$('spCode').value=text;
+        const isV2=/^\s*(from|import)\s+spike\b/m.test(text);
+        setSpMode(isV2?'v2':'v3');
+        showToast(`テンプレート「${name}」を読み込みました`);
+      };
+      return b;
+    }));
+  }
+  const filterKb=()=>{
+    const q=($('spKbSearch')?.value||'').trim().toLowerCase();
+    const box=$('spKbList'); if(!box) return;
+    box.replaceChildren();
+    let skip=false;
+    for(const t of API){
+      if(typeof t==='object'){
+        const h=document.createElement('div');
+        h.className='sp-kb-cat'+(t.v2only?' v2':'');
+        h.textContent=t.cat; box.append(h);
+        skip=false;
+      }else{
+        if(q&&!t.toLowerCase().includes(q)) continue;
+        const b=document.createElement('button'); b.textContent=t;
+        b.onclick=()=>{
+          if(spMode==='blocks') setSpMode(/huskylens|spike|MotorPair\('/.test(t)?'v2':'v3');
+          const c=$('spCode');
+          c.setRangeText(t,c.selectionStart,c.selectionEnd,'end');
+          c.dispatchEvent(new Event('input')); c.focus();
+          showToast('API を挿入しました');
+        };
+        box.append(b);
+      }
+    }
+  };
+  if($('spKbSearch')) $('spKbSearch').oninput=filterKb;
+  filterKb();
+}
+function syncSpWho(){
+  const robots=list.filter(x=>x.type==='robot');
+  const sel=$('spWho'); if(!sel) return;
+  const colorNames=['黄','水','緑','橙'];
+  sel.replaceChildren(...robots.map((x,i)=>new Option(`機体 #${x.id} (${colorNames[i%4]})`,x.id)));
+  const d=robot(); if(d) sel.value=d.id;
+}
+function openBlocks(){
+  const d=robot(); if(!d) return;
+  if(!window.Blockly||!window.python){ showToast('ブロックエディターを読み込めませんでした。ネット接続を確認してください。'); return; }
+  pyId=d.id; $('blocks').hidden=false;
+  if(!$('spMatrix').children.length){
+    $('spMatrix').append(...Array.from({length:25},()=>document.createElement('i')));
+  }
+  syncSpWho(); renderSpTplAndKb();
+  registerAllMyBlocks();
+  if(!bws){
+    defineBlocks();
+    bws=Blockly.inject('bwork',{
+      toolbox:toolbox(), renderer:'zelos',
+      grid:{spacing:20,length:2,colour:'#cbd5e1',snap:false},
+      zoom:{controls:false,wheel:true,pinch:true,startScale:window.innerWidth<=860?.6:.8},
+      move:{scrollbars:true,drag:true,wheel:true},
+      trashcan:true
+    });
+    bws.registerToolboxCategoryCallback('SPIKE_MYBLOCKS', buildMyBlocksFlyout);
+    bws.registerButtonCallback('SPIKE_MAKE_MYBLOCK', openMyBlockModal);
+  }else bws.updateToolbox(toolbox());
+  bws.clear();
+  Blockly.serialization.workspaces.load(d.blocks??{blocks:{languageVersion:0,blocks:[{type:'sp_start',x:40,y:40}]}},bws);
+  $('spCode').value=d.code??=TEMPLATE['直進(3系)'];
+  $('spConsole').textContent=$('log').textContent;
+  const isV2=/^\s*(from|import)\s+spike\b/m.test(d.code||'');
+  setSpMode(d.blocks?'blocks':(isV2?'v2':'v3'));
+  Blockly.svgResize(bws);
+  updateSpGutter(); updateSpPyNotice(); updateSpMonitor(d, W.items.find(i=>i.data===d)?.rt);
+}
+function closeBlocks(apply){
+  const d=robot(); if(!d) return true;
+  if(bws) d.blocks=Blockly.serialization.workspaces.save(bws);
+  if(apply){
+    if(spMode==='blocks'){
+      const code=blocksToPython();
+      if(!code){ showToast('「開始したとき」などのイベントブロックを置いてください。'); return false; }
+      d.code=$('code').value=$('spCode').value=code;
+    }else{
+      d.code=$('code').value=$('spCode').value;
+    }
+    updateModeBadge();
+  }
+  $('blocks').hidden=true; return true;
+}
+function initBlocks(){
+  $('openBlocks').onclick=openBlocks;
+  $('bclose').onclick=()=>closeBlocks(false);
+  $('bapply').onclick=()=>{
+    const d=robot(); if(!d||!bws) return;
+    const code=blocksToPython();
+    if(!code){ showToast('「開始したとき」などのイベントブロックを置いてください。'); return; }
+    d.blocks=Blockly.serialization.workspaces.save(bws);
+    d.code=$('code').value=$('spCode').value=code;
+    setSpMode('v3');
+    showToast('Python 3系コードへ変換しました');
+  };
+  $('brun').onclick=()=>{
+    if(spMode==='blocks'){
+      const d=robot();
+      const code=blocksToPython();
+      if(!code){ showToast('「開始したとき」などのイベントブロックを置いてください。'); return; }
+      d.blocks=Blockly.serialization.workspaces.save(bws);
+      d.code=$('code').value=$('spCode').value=code;
+    }else{
+      const d=robot(); if(d) d.code=$('code').value=$('spCode').value;
+    }
+    updateModeBadge();
+    $('spTabConsole').hidden=false;
+    document.querySelectorAll('.sp-side-tab').forEach(x=>x.classList.toggle('active',x.dataset.sptab==='console'));
+    ['Hub','Kb'].forEach(k=>$('spTab'+k).hidden=true);
+    $('spSide').hidden=false;
+    runPy();
+    // Stay inside SPIKE IDE while running!
+  };
+  $('spStopBtn').onclick=()=>{ stopPy(); playing=false; showToast('停止しました'); };
+  $('bext').onclick=()=>{ $('extModal').hidden=false; renderExtModal(); };
+  $('extClose').onclick=()=>{$('extModal').hidden=true;};
+  initMyBlockModal();
+  $('spSideToggle').onclick=()=>{ $('spSide').hidden=!$('spSide').hidden; if(bws) setTimeout(()=>Blockly.svgResize(bws),30); };
+  document.querySelectorAll('.sp-mode-tab').forEach(b=>b.onclick=()=>setSpMode(b.dataset.spmode));
+  document.querySelectorAll('.sp-side-tab').forEach(b=>b.onclick=()=>{
+    const t=b.dataset.sptab;
+    document.querySelectorAll('.sp-side-tab').forEach(x=>x.classList.toggle('active',x===b));
+    $('spTabHub').hidden=t!=='hub';
+    $('spTabConsole').hidden=t!=='console';
+    $('spTabKb').hidden=t!=='kb';
+  });
+  $('spWho').onchange=()=>{
+    const cur=robot(); if(cur&&bws) cur.blocks=Blockly.serialization.workspaces.save(bws);
+    pyId=+$('spWho').value;
+    const d=robot(); if(!d) return;
+    registerAllMyBlocks();
+    if(bws){ bws.updateToolbox(toolbox()); bws.clear(); Blockly.serialization.workspaces.load(d.blocks??{blocks:{languageVersion:0,blocks:[{type:'sp_start',x:40,y:40}]}},bws); }
+    $('spCode').value=$('code').value=d.code??=TEMPLATE['直進(3系)'];
+    updateSpGutter(); updateSpPyNotice(); pyPanel();
+    select(d);
+  };
+  // Blockly toolbar actions
+  $('blkUndo').onclick=()=>bws?.undo(false);
+  $('blkRedo').onclick=()=>bws?.undo(true);
+  $('blkClean').onclick=()=>bws?.cleanUp();
+  $('blkZoomIn').onclick=()=>bws?.zoomCenter(1);
+  $('blkZoomOut').onclick=()=>bws?.zoomCenter(-1);
+  $('blkZoomReset').onclick=()=>{ if(bws){ bws.setScale(.8); bws.scrollCenter(); } };
+  // Python IDE editor enhancements
+  const ta=$('spCode');
+  ta.addEventListener('input',()=>{ const d=robot(); if(d) d.code=$('code').value=ta.value; updateSpGutter(); updateSpPyNotice(); updateModeBadge(); });
+  ta.addEventListener('scroll',()=>{ $('spGutter').scrollTop=ta.scrollTop; });
+  ta.addEventListener('keydown',e=>{
+    const s=ta.selectionStart, en=ta.selectionEnd, v=ta.value;
+    if(e.key==='Tab'){
+      e.preventDefault();
+      if(e.shiftKey){
+        const ls=v.lastIndexOf('\n',s-1)+1;
+        if(v.slice(ls,ls+4)==='    '){ ta.setRangeText('',ls,ls+4,'preserve'); ta.dispatchEvent(new Event('input')); }
+      }else{ ta.setRangeText('    ',s,en,'end'); ta.dispatchEvent(new Event('input')); }
+    }else if(e.key==='Enter'){
+      const ls=v.lastIndexOf('\n',s-1)+1;
+      const line=v.slice(ls,s);
+      const indent=(line.match(/^\s*/)||[''])[0] + (line.trimEnd().endsWith(':')?'    ':'');
+      if(indent){ e.preventDefault(); ta.setRangeText('\n'+indent,s,en,'end'); ta.dispatchEvent(new Event('input')); }
+    }else if((e.ctrlKey||e.metaKey)&&e.key==='Enter'){
+      e.preventDefault(); $('brun').click();
+    }else if((e.ctrlKey||e.metaKey)&&e.key==='/'){
+      e.preventDefault();
+      const ls=v.lastIndexOf('\n',s-1)+1;
+      const le=v.indexOf('\n',en); const end=le<0?v.length:le;
+      const seg=v.slice(ls,end).split('\n');
+      const allC=seg.every(l=>l.trimStart().startsWith('#'));
+      const rep=seg.map(l=>allC?l.replace(/^(\s*)#\s?/,'$1'):'# '+l).join('\n');
+      ta.setRangeText(rep,ls,end,'select'); ta.dispatchEvent(new Event('input'));
+    }
+  });
+  $('spThemeToggle').onclick=()=>$('spPyPane').classList.toggle('light');
+  $('spFmtComment').onclick=()=>ta.dispatchEvent(new KeyboardEvent('keydown',{key:'/',ctrlKey:true}));
+  $('spSavePy').onclick=()=>save('lab3d');
+  $('spConClear').onclick=()=>{ $('log').textContent=''; $('spConsole').textContent=''; };
+  $('spConCopy').onclick=()=>{
+    const txt=$('spConsole').textContent;
+    if(navigator.clipboard?.writeText) navigator.clipboard.writeText(txt).then(()=>showToast('ログをコピーしました'));
+    else{ const x=document.createElement('textarea'); x.value=txt; document.body.append(x); x.select(); document.execCommand('copy'); x.remove(); showToast('ログをコピーしました'); }
+  };
+  ['spHubL','spHubR'].forEach((id,i)=>{
+    const b=$(id);
+    b.onpointerdown=()=>buttons[i]=performance.now();
+    b.onpointerup=b.onpointerleave=b.onpointercancel=()=>buttons[i]=0;
+  });
+}
+
+const asideEl=document.querySelector('aside'), backdropEl=$('panelBackdrop');
+const setPanelOpen=open=>{ asideEl.classList.toggle('open',open); backdropEl.classList.toggle('show',open); resize(); };
+$('panelToggle').onclick=()=>setPanelOpen(!asideEl.classList.contains('open'));
+backdropEl.onclick=()=>setPanelOpen(false);
+if(!('webkitdirectory' in document.createElement('input'))){
+  const mp=$('mparts'); if(mp) mp.title='お使いのブラウザではフォルダ一括選択が制限される場合があります';
+}
+if(window.innerWidth<=860){ const prevRunPy=runPy; $('run').onclick=()=>{ setPanelOpen(false); prevRunPy(); }; }
+window.addEventListener('error',e=>{ const s=$('status'); if(s) s.textContent='エラー: '+(e.message||e.error); });
+for(const [name,fn] of [['Blocks',initBlocks],['Models',initModels],['Husky',initHusky],['Py',initPy],['Files',initFiles],['Field',field],['Init',init]]){
+  try{ fn(); }catch(e){ console.error('Init failed:',name,e); showToast(`初期化エラー(${name}): ${e?.message||e}`,5000); }
+}
+requestAnimationFrame(loop);
+</script>
+</body></html>
