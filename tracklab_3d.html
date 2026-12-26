@@ -204,6 +204,23 @@ body{height:100vh;height:100dvh;padding-top:env(safe-area-inset-top);padding-bot
 .mb-ok{background:#FF6680;color:#fff;border:none;border-radius:8px;padding:8px 20px;font-weight:800;cursor:pointer}
 .mb-ok:hover{background:#f04e6b}
 .mb-cancel{background:#e2e8f0;color:#334155;border:none;border-radius:8px;padding:8px 16px;font-weight:700;cursor:pointer}
+
+/* ===== Auto Experiment Mode ===== */
+#expBox{margin-top:10px;border:2px solid #006CB7;border-radius:8px;padding:8px;background:#f8fafc}
+#expBox legend{font-weight:800;color:#006CB7;padding:0 4px}
+#expScorer{width:100%;height:125px;font:11.5px/1.4 ui-monospace,Consolas,monospace;white-space:pre;tab-size:2;margin:4px 0;background:#0f172a;color:#e2e8f0;border-radius:6px;padding:6px;border:1px solid #334155;user-select:text}
+.exp-btns{display:flex;gap:4px;flex-wrap:wrap;margin:4px 0}
+.exp-btns button{font-size:11px;padding:3px 7px}
+.exp-run{background:#16a34a!important;color:#fff!important;border:none!important;border-radius:5px;font-weight:700;padding:5px 10px!important}
+.exp-stop{background:#dc2626!important;color:#fff!important;border:none!important;border-radius:5px;font-weight:700;padding:5px 10px!important}
+#expStatus{font-size:11.5px;font-weight:700;color:#0369a1;margin:4px 0;white-space:pre-wrap}
+#expSummary{font-size:11px;background:#e0f2fe;border:1px solid #7dd3fc;border-radius:5px;padding:5px 7px;margin:4px 0;white-space:pre-wrap}
+#expTableWrap{max-height:190px;overflow:auto;border:1px solid #cbd5e1;border-radius:5px;background:#fff;margin-top:4px}
+#expTable{width:100%;border-collapse:collapse;font-size:10.5px;font-variant-numeric:tabular-nums}
+#expTable th,#expTable td{border-bottom:1px solid #e2e8f0;padding:3px 4px;text-align:right;white-space:nowrap}
+#expTable th{background:#f1f5f9;position:sticky;top:0;text-align:center;color:#334155}
+#expTable td.pass{color:#15803d;font-weight:700;text-align:center}
+#expTable td.fail{color:#b91c1c;font-weight:700;text-align:center}
 </style>
 <script src="https://cdn.jsdelivr.net/npm/blockly@11.2.2/blockly_compressed.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/blockly@11.2.2/blocks_compressed.js"></script>
@@ -1423,9 +1440,10 @@ function loop(now) {
   requestAnimationFrame(loop);
   const limit = +$('fps').value;
   if (now - last < 1000 / limit - 2) return;
-  acc = Math.min(acc + (now - last) / 1000, DT * 5);
+  const expMul = expState.running ? expState.speed : 1;
+  acc = Math.min(acc + (now - last) / 1000 * expMul, DT * 5 * expMul);
   last = now;
-  if (playing) while (acc >= DT) { W.step(DT, drive); judge(DT); acc -= DT; steps++; dirty = true; }
+  if (playing) while (acc >= DT) { W.step(DT, drive); judge(DT); if (expState.running) expTick(DT); acc -= DT; steps++; dirty = true; }
   else acc = 0;
   if (view.clientWidth !== vw || view.clientHeight !== vh) resize();
   controls.update();
@@ -1735,8 +1753,9 @@ function stopPy(){
   runs=[];
 }
 let pyWorkerUrl=null;
-function runPy(){
-  rebuild(); $('log').textContent=''; if($('spConsole')) $('spConsole').textContent=''; if($('blocks').hidden){ $('tabPy').click(); if(window.innerWidth<=860){ document.querySelector('aside').classList.add('open'); $('panelBackdrop').classList.add('show'); } }
+function runPy(opts={}){
+  const silent=!!opts?.silent;
+  rebuild(); $('log').textContent=''; if($('spConsole')) $('spConsole').textContent=''; if(!silent && $('blocks').hidden){ $('tabPy').click(); if(window.innerWidth<=860){ document.querySelector('aside').classList.add('open'); $('panelBackdrop').classList.add('show'); } }
   if(pyWorkerUrl) URL.revokeObjectURL(pyWorkerUrl);
   pyWorkerUrl=URL.createObjectURL(new Blob([$('worker').textContent],{type:'text/javascript'}));
   const targets=W.items.filter(i=>i.rt).slice(0,MAX_ROBOTS);
@@ -2200,7 +2219,367 @@ function rulePanel(){
   const add=document.createElement('button'); add.textContent='得点条件を追加';
   add.onclick=()=>{ rules.list.push({kind:'touch',a:list[0]?.id,b:list[1]?.id,points:10}); resetMatch(); rulePanel(); };
   box.append(document.createElement('hr'),add,' 通過と運搬の相手には判定エリアを選びます。');
+  renderExpSection(box);
 }
+// ===== 自動実験（バッチ実行）モード＋カスタムスコア判定 =====
+const EXP_PRESETS = {
+  '競技スコア': `// 競技タブの得点ルールをそのままスコアにする
+return {
+  score: ctx.ruleScore,
+  pass: ctx.ruleScore > 0,
+  note: \`得点 \${ctx.ruleScore}\`
+};`,
+  '移動距離': `// 開始位置からの直線移動距離(mm)をスコアにする
+const d = Math.round(ctx.distFromStart);
+return {
+  score: d,
+  pass: d >= 300,
+  note: \`\${d} mm 移動\`
+};`,
+  '目標位置精度': `// 目標座標 (600, 0) に近いほど高得点（1000点満点）
+const err = Math.round(ctx.distance(ctx.robot, { x: 600, z: 0 }));
+return {
+  score: Math.max(0, 1000 - err),
+  pass: err <= 100,
+  note: \`誤差 \${err} mm\`
+};`,
+  '直進安定性': `// 移動距離からヨー角ブレと時間ペナルティを引く
+const drift = Math.abs(ctx.robot.yaw - ctx.start.yaw);
+const s = Math.round(ctx.distFromStart - drift * 10);
+return {
+  score: s,
+  pass: drift <= 10 && ctx.distFromStart >= 200,
+  note: \`ブレ \${drift.toFixed(1)}°\`
+};`
+};
+
+const expState = {
+  running: false,
+  trials: 5,
+  duration: 10,
+  speed: 2,
+  param: 'none', // none | volt | mu | dx | dz | dyaw
+  mode: 'sweep', // sweep | random
+  startVal: 6.5,
+  endVal: 8.0,
+  randAmp: 10,
+  runPython: true,
+  scorer: EXP_PRESETS['競技スコア'],
+  // runtime
+  trialIdx: 0,
+  time: 0,
+  results: [],
+  fn: null,
+  backup: null,
+  startSnap: null,
+  curParamVal: 0,
+};
+
+function expBuildCtx(){
+  const rItem = W.items.find(i => i.rt) || null;
+  const d = rItem?.data || null;
+  const b = rItem?.body || null;
+  let robot = { x: 0, y: 0, z: 0, yaw: 0, pitch: 0, roll: 0, speed: 0, contactL: 0, contactR: 0, loadL: 0, loadR: 0 };
+  if (rItem && b) {
+    const f = b.vectorToWorldFrame(vec([1,0,0])), sd = b.vectorToWorldFrame(vec([0,0,1]));
+    const dg = a => a * 180 / Math.PI;
+    robot = {
+      x: b.position.x * 100, y: b.position.y * 100, z: b.position.z * 100,
+      yaw: dg(Math.atan2(-f.z, f.x)),
+      pitch: dg(Math.asin(Math.max(-1, Math.min(1, f.y)))),
+      roll: dg(Math.asin(Math.max(-1, Math.min(1, -sd.y)))),
+      speed: b.velocity.dot(f) * 100,
+      contactL: rItem.rt?.contact?.[0] ?? 0,
+      contactR: rItem.rt?.contact?.[1] ?? 0,
+      loadL: (rItem.rt?.load?.[0] ?? 0) * 0.1,
+      loadR: (rItem.rt?.load?.[1] ?? 0) * 0.1,
+    };
+  }
+  const st = expState.startSnap || { x: robot.x, y: robot.y, z: robot.z, yaw: robot.yaw };
+  const items = W.items.map(it => ({
+    id: it.data.id, type: it.data.type,
+    x: (it.body ? it.body.position.x : it.mesh.position.x) * 100,
+    y: (it.body ? it.body.position.y : it.mesh.position.y) * 100,
+    z: (it.body ? it.body.position.z : it.mesh.position.z) * 100,
+    size: it.data.size,
+  }));
+  const distance = (a, b2) => Math.hypot((a.x - b2.x) || 0, (a.z - b2.z) || 0);
+  const inZone = (item, zone) => {
+    if (!item || !zone || !zone.size) return false;
+    return Math.abs(item.x - zone.x) <= zone.size[0] / 2 && Math.abs(item.z - zone.z) <= zone.size[2] / 2;
+  };
+  return {
+    time: expState.time,
+    ruleScore: match?.score ?? 0,
+    robot,
+    start: st,
+    distFromStart: distance(robot, st),
+    items,
+    param: { name: expState.param, value: expState.curParamVal, trial: expState.trialIdx + 1 },
+    distance,
+    inZone,
+  };
+}
+
+function expRestoreBackup(){
+  if (!expState.backup) return;
+  for (const snap of expState.backup) {
+    const d = list.find(x => x.id === snap.id);
+    if (!d) continue;
+    d.pos = [...snap.pos];
+    d.rot = [...snap.rot];
+    if (snap.volt !== undefined) d.volt = snap.volt;
+    if (snap.mu !== undefined) d.mu = snap.mu;
+  }
+}
+
+function expCalcParamVal(idx){
+  if (expState.param === 'none') return 0;
+  if (expState.mode === 'random') {
+    return (Math.random() * 2 - 1) * expState.randAmp;
+  }
+  const t = expState.trials <= 1 ? 0 : idx / (expState.trials - 1);
+  return expState.startVal + (expState.endVal - expState.startVal) * t;
+}
+
+function expBeginTrial(idx){
+  expState.trialIdx = idx;
+  expState.time = 0;
+  expRestoreBackup();
+  const val = expCalcParamVal(idx);
+  expState.curParamVal = val;
+  const rd = list.find(x => x.type === 'robot');
+  if (rd) {
+    ensure(rd);
+    if (expState.param === 'volt') rd.volt = Math.max(1, val);
+    else if (expState.param === 'mu') rd.mu = Math.max(0.05, val);
+    else if (expState.param === 'dx') rd.pos[0] += val;
+    else if (expState.param === 'dz') rd.pos[2] += val;
+    else if (expState.param === 'dyaw') rd.rot[1] += val;
+  }
+  rebuild();
+  const ctx = expBuildCtx();
+  expState.startSnap = { x: ctx.robot.x, y: ctx.robot.y, z: ctx.robot.z, yaw: ctx.robot.yaw };
+  if (expState.runPython) {
+    runPy({ silent: true });
+  } else {
+    playing = true;
+    W.items.forEach(i => i.body?.wakeUp());
+  }
+  expUpdateStatus();
+}
+
+function expFinishTrial(){
+  const ctx = expBuildCtx();
+  let score = 0, pass = null, note = '';
+  try {
+    const out = expState.fn(ctx);
+    if (typeof out === 'number' && Number.isFinite(out)) {
+      score = out;
+    } else if (out && typeof out === 'object') {
+      score = Number(out.score) || 0;
+      pass = typeof out.pass === 'boolean' ? out.pass : null;
+      note = String(out.note ?? '');
+    }
+  } catch (err) {
+    note = `判定エラー: ${err?.message || err}`;
+  }
+  expState.results.push({
+    trial: expState.trialIdx + 1,
+    paramName: expState.param,
+    paramVal: expState.curParamVal,
+    time: expState.time,
+    score,
+    dist: Math.round(ctx.distFromStart),
+    pass,
+    note,
+  });
+  stopPy();
+  playing = false;
+  expRenderResults();
+
+  if (expState.running && expState.trialIdx + 1 < expState.trials) {
+    setTimeout(() => { if (expState.running) expBeginTrial(expState.trialIdx + 1); }, 120);
+  } else {
+    expStop(true);
+  }
+}
+
+function expTick(dt){
+  if (!expState.running) return;
+  expState.time += dt;
+  if (expState.time >= expState.duration) {
+    expFinishTrial();
+  }
+}
+
+function expStart(){
+  let fn;
+  try {
+    fn = new Function('ctx', expState.scorer);
+    // Dry check with sample ctx
+    fn(expBuildCtx());
+  } catch (err) {
+    showToast(`スコア判定コードにエラー: ${err?.message || err}`, 4000);
+    const st = $('expStatus'); if (st) st.textContent = `スコア判定エラー: ${err?.message || err}`;
+    return;
+  }
+  expState.fn = fn;
+  expState.results = [];
+  expState.backup = list.map(d => ({ id: d.id, pos: [...d.pos], rot: [...d.rot], volt: d.volt, mu: d.mu }));
+  expState.running = true;
+  expRenderResults();
+  expBeginTrial(0);
+  showToast(`自動実験を開始します（全 ${expState.trials} 回）`);
+}
+
+function expStop(completed = false){
+  expState.running = false;
+  stopPy();
+  playing = false;
+  expRestoreBackup();
+  rebuild();
+  expUpdateStatus(completed ? '完了' : '中断');
+  if (completed) showToast(`自動実験が完了しました（${expState.results.length} 回）`);
+}
+
+function expUpdateStatus(label){
+  const el = $('expStatus'); if (!el) return;
+  if (label) {
+    el.textContent = `状態: ${label}（${expState.results.length} / ${expState.trials} 回）`;
+    return;
+  }
+  if (!expState.running) {
+    el.textContent = '待機中';
+    return;
+  }
+  const pText = expState.param === 'none' ? '固定条件' : `${expState.param}=${expState.curParamVal.toFixed(2)}`;
+  el.textContent = `実行中: ${expState.trialIdx + 1} / ${expState.trials} 回（${pText}）\n経過: ${expState.time.toFixed(1)} / ${expState.duration} 秒`;
+}
+
+function expRenderResults(){
+  const sum = $('expSummary'), tb = $('expTbody');
+  if (!tb || !sum) return;
+  tb.replaceChildren();
+  const rs = expState.results;
+  if (!rs.length) { sum.textContent = '結果はまだありません。'; return; }
+  const scores = rs.map(r => r.score);
+  const avg = scores.reduce((a, b) => a + b, 0) / scores.length;
+  const max = Math.max(...scores), min = Math.min(...scores);
+  const std = Math.sqrt(scores.reduce((a, b) => a + (b - avg) ** 2, 0) / scores.length);
+  const passCount = rs.filter(r => r.pass === true).length;
+  const hasPass = rs.some(r => r.pass !== null);
+  sum.textContent = `平均 ${avg.toFixed(1)} ／ 最高 ${max.toFixed(1)} ／ 最低 ${min.toFixed(1)} ／ 標準偏差 ${std.toFixed(1)}` + (hasPass ? ` ／ 合格 ${passCount}/${rs.length}` : '');
+  for (const r of rs) {
+    const tr = document.createElement('tr');
+    const pTxt = r.paramName === 'none' ? '—' : r.paramVal.toFixed(2);
+    const passTxt = r.pass === true ? '○' : r.pass === false ? '×' : '—';
+    const passCls = r.pass === true ? 'pass' : r.pass === false ? 'fail' : '';
+    tr.innerHTML = `<td>${r.trial}</td><td>${pTxt}</td><td>${r.time.toFixed(1)}</td><td><b>${r.score.toFixed(1)}</b></td><td>${r.dist}</td><td class="${passCls}">${passTxt}</td><td style="text-align:left">${r.note}</td>`;
+    tb.append(tr);
+  }
+}
+
+function expExportCsv(){
+  if (!expState.results.length) { showToast('結果がありません'); return; }
+  const head = ['回','条件項目','条件値','秒','スコア','移動距離mm','判定','メモ'];
+  const rows = expState.results.map(r => [r.trial, r.paramName, r.paramVal.toFixed(3), r.time.toFixed(2), r.score.toFixed(2), r.dist, r.pass===true?'PASS':r.pass===false?'FAIL':'', `"${String(r.note).replace(/"/g,'""')}"`]);
+  const csv = [head.join(','), ...rows.map(x => x.join(','))].join('\n');
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(new Blob(['\uFEFF' + csv], { type: 'text/csv;charset=utf-8' }));
+  a.download = 'tracklab_experiment.csv';
+  a.click();
+  setTimeout(() => URL.revokeObjectURL(a.href), 1500);
+  showToast('CSV を書き出しました');
+}
+
+function expCopyMarkdown(){
+  if (!expState.results.length) { showToast('結果がありません'); return; }
+  const lines = [
+    '| 回 | 条件 | 秒 | スコア | 移動距離(mm) | 判定 | メモ |',
+    '|---:|---:|---:|---:|---:|:---:|:---|',
+    ...expState.results.map(r => `| ${r.trial} | ${r.paramName==='none'?'—':`${r.paramName}=${r.paramVal.toFixed(2)}`} | ${r.time.toFixed(1)} | ${r.score.toFixed(1)} | ${r.dist} | ${r.pass===true?'○':r.pass===false?'×':'—'} | ${r.note} |`)
+  ];
+  const text = lines.join('\n');
+  if (navigator.clipboard?.writeText) navigator.clipboard.writeText(text).then(() => showToast('Markdown 表をコピーしました'));
+  else { const x = document.createElement('textarea'); x.value = text; document.body.append(x); x.select(); document.execCommand('copy'); x.remove(); showToast('Markdown 表をコピーしました'); }
+}
+
+function renderExpSection(container){
+  const fs = document.createElement('fieldset');
+  fs.id = 'expBox';
+  fs.innerHTML = `
+    <legend>自動実験モード（バッチ実行）</legend>
+    <label>実験回数<input id="expTrials" type="number" min="1" max="50" value="${expState.trials}"></label>
+    <label>制限時間 (秒)<input id="expDur" type="number" min="1" max="120" value="${expState.duration}"></label>
+    <label>実行速度<select id="expSpeed"><option value="1">1× (等速)</option><option value="2">2×</option><option value="4">4×</option></select></label>
+    <label>条件変化<select id="expParam">
+      <option value="none">なし（同条件反復）</option>
+      <option value="volt">電圧 (V)</option>
+      <option value="mu">タイヤ摩擦 (μ)</option>
+      <option value="dx">初期Xズレ (mm)</option>
+      <option value="dz">初期Zズレ (mm)</option>
+      <option value="dyaw">初期角度ズレ (deg)</option>
+    </select></label>
+    <label>変化方式<select id="expMode"><option value="sweep">線形スイープ</option><option value="random">ランダム ±</option></select></label>
+    <div id="expRangeRow">
+      <label>開始値<input id="expStart" type="number" step="any" value="${expState.startVal}"></label>
+      <label>終了値<input id="expEnd" type="number" step="any" value="${expState.endVal}"></label>
+    </div>
+    <div id="expRandRow" hidden>
+      <label>変動幅 (±)<input id="expAmp" type="number" step="any" min="0" value="${expState.randAmp}"></label>
+    </div>
+    <label>各回でPython再実行<input id="expRunPy" type="checkbox" ${expState.runPython?'checked':''}></label>
+    <div style="font-weight:700;font-size:11.5px;margin-top:6px">スコア判定プログラム (JavaScript)</div>
+    <div class="exp-btns" id="expPresets"></div>
+    <textarea id="expScorer" spellcheck="false" aria-label="スコア判定コード"></textarea>
+    <div class="exp-btns">
+      <button id="expGoBtn" class="exp-run">▶ 自動実験を開始</button>
+      <button id="expStopBtn" class="exp-stop">■ 中断</button>
+    </div>
+    <div id="expStatus">待機中</div>
+    <div id="expSummary">結果はまだありません。</div>
+    <div class="exp-btns">
+      <button id="expCsvBtn">CSV 書出</button>
+      <button id="expCopyBtn">結果を表でコピー</button>
+    </div>
+    <div id="expTableWrap"><table id="expTable"><thead><tr><th>回</th><th>条件</th><th>秒</th><th>スコア</th><th>距離</th><th>判定</th><th>メモ</th></tr></thead><tbody id="expTbody"></tbody></table></div>
+  `;
+  container.append(fs);
+  $('expSpeed').value = String(expState.speed);
+  $('expParam').value = expState.param;
+  $('expMode').value = expState.mode;
+  $('expScorer').value = expState.scorer;
+  const syncModeRows = () => {
+    const isNone = $('expParam').value === 'none';
+    const isRand = $('expMode').value === 'random';
+    $('expRangeRow').hidden = isNone || isRand;
+    $('expRandRow').hidden = isNone || !isRand;
+  };
+  syncModeRows();
+  $('expTrials').onchange = e => expState.trials = Math.max(1, Math.min(50, +e.target.value || 1));
+  $('expDur').onchange = e => expState.duration = Math.max(1, Math.min(120, +e.target.value || 10));
+  $('expSpeed').onchange = e => expState.speed = +e.target.value || 1;
+  $('expParam').onchange = e => { expState.param = e.target.value; syncModeRows(); };
+  $('expMode').onchange = e => { expState.mode = e.target.value; syncModeRows(); };
+  $('expStart').onchange = e => expState.startVal = +e.target.value || 0;
+  $('expEnd').onchange = e => expState.endVal = +e.target.value || 0;
+  $('expAmp').onchange = e => expState.randAmp = Math.max(0, +e.target.value || 0);
+  $('expRunPy').onchange = e => expState.runPython = e.target.checked;
+  $('expScorer').oninput = e => expState.scorer = e.target.value;
+  for (const [name, code] of Object.entries(EXP_PRESETS)) {
+    const b = document.createElement('button'); b.textContent = name;
+    b.onclick = () => { expState.scorer = $('expScorer').value = code; showToast(`判定プリセット「${name}」を読み込みました`); };
+    $('expPresets').append(b);
+  }
+  $('expGoBtn').onclick = expStart;
+  $('expStopBtn').onclick = () => expStop(false);
+  $('expCsvBtn').onclick = expExportCsv;
+  $('expCopyBtn').onclick = expCopyMarkdown;
+  expUpdateStatus();
+  expRenderResults();
+}
+
 const fieldInputs=()=>$('field').querySelectorAll('input:not([type=file]),select');
 function setImage(img){
   W.floorTexture?.dispose(); let t=null;
@@ -2541,7 +2920,7 @@ function syncLibSourceUI(){
   const isBrowser=getLibSource()==='browser';
   $('libSave').disabled=!isBrowser;
   $('libClear').disabled=!isBrowser;
-  if($('libExport')) $('libExport').disabled=!isBrowser;
+  if($('libExport')) $('libExport').disabled=false;
 }
 function keyFromPath(p){
   const rel=p.toLowerCase().replace(/\\/g,'/');
@@ -2635,6 +3014,9 @@ function initModels(){
   syncLibSourceUI();
   refreshLibCount();
   refreshLocalCount();
+  if(location.protocol==='file:'){
+    $('mstat').textContent='※ file:// で直接開いているため、ブラウザの制限で保存・フォルダ記憶が消える場合があります。通常は「ローカルフォルダのみ」で「フォルダ選択(互換)」を使うか、localhost で開くのが確実です。';
+  }
   metaGet('dirHandle').then(h=>{ savedDirHandle=h||null; refreshHandleUI(); });
 
   $('libSource').onchange=()=>{
@@ -2727,9 +3109,22 @@ function initModels(){
     const btn=$('libExport'); btn.disabled=true;
     try{
       $('mstat').textContent='バックアップ ZIP を作成中…';
-      const files=await dbGetAll();
+      let files={};
+      if(getLibSource()==='browser'){
+        try{ files=await dbGetAll(); }catch{}
+      }
+      // IndexedDB が空または制限されている場合は、メモリ上のローカル参照から直接作成
+      if(!Object.keys(files).length && library.size){
+        let i=0, total=library.size;
+        for(const [k,f] of library.entries()){
+          const buf=new Uint8Array(await f.arrayBuffer());
+          files[`parts/${k}`]=buf;
+          i++;
+          if(i%300===0){ $('mstat').textContent=`バックアップ準備中… ${i.toLocaleString()} / ${total.toLocaleString()} 個`; await new Promise(r=>setTimeout(r,0)); }
+        }
+      }
       const n=Object.keys(files).length;
-      if(!n){ showToast('保存済みパーツがありません'); $('mstat').textContent='保存済みパーツがありません'; return; }
+      if(!n){ showToast('先にフォルダまたは .dat / .zip を読み込んでください'); $('mstat').textContent='書き出せるパーツがありません。先に「フォルダ選択(互換)」等で読み込んでください。'; return; }
       const zipped=zipSync(files,{level:6});
       const blob=new Blob([zipped],{type:'application/zip'});
       const a=document.createElement('a');
