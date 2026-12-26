@@ -1497,7 +1497,7 @@ function loop(now) {
   }
 }
 // ===== 配線・駆動・アーム・テレメトリ (ステップ2) =====
-const PORTS=[...'ABCDEF'], ROLES=['left','right','aux','color','distance','force','vision'];
+const PORTS=[...'ABCDEF'], ROLES=['left','right','aux','color','distance','force','vision','none'];
 const MOTORS={L:[.20,175],M:[.12,135],S:[.05,110]};
 const AXES={'+X':[1,0,0],'-X':[-1,0,0],'+Y':[0,1,0],'-Y':[0,-1,0],'+Z':[0,0,1],'-Z':[0,0,-1]};
 const vec=a=>new CANNON.Vec3(...a), keys=new Set(), zero=new CANNON.Material({friction:0,restitution:0});
@@ -1524,6 +1524,7 @@ function motorSpec(d,c){
   return {ratio, stall:t*v*eff/Math.abs(ratio), free:rpm*v*Math.PI/30*Math.abs(ratio)};
 }
 const byRole=(d,r)=>PORTS.find(p=>d.ports[p].role===r);
+const allByRole=(d,r)=>PORTS.filter(p=>d.ports[p].role===r);
 
 function setup(){
   stopPy();
@@ -1618,7 +1619,7 @@ function drive(h){
     if(rt.py) control(item,h);
     else if(d===selected){
       const k=c=>keys.has(c)?1:0, f=k('w')-k('s'), t=k('d')-k('a');
-      for(const [role,v] of [['left',f+t],['right',f-t]]){ const p=byRole(d,role); if(p) rt.cmd[p]=Math.max(-1,Math.min(1,v))*.6; }
+      for(const [role,v] of [['left',f+t],['right',f-t]])for(const p of allByRole(d,role)) rt.cmd[p]=Math.max(-1,Math.min(1,v))*.6;
       for(const p in rt.arms) rt.cmd[p]=(k('q')-k('e'))*.6;
     }
     const lw=b.angularVelocity, inv=b.quaternion.inverse(), av=inv.vmult(lw);
@@ -1634,15 +1635,15 @@ function drive(h){
       fwd.y=side.y=0; fwd.normalize(); side.normalize();
       const v=b.getVelocityAtWorldPoint(b.position.vadd(rel),new CANNON.Vec3());
       const vf=v.dot(fwd), k=b.mass/h*.25, max=d.mu*rt.load[i];
-      const q=byRole(d,role); if(q&&rt.pos) rt.pos[q]=(rt.pos[q]??0)+vf/r/motorSpec(d,d.ports[q]).ratio*h*180/Math.PI;
-      const p=byRole(d,role);
-      let F=-vf*k;
-      if(p){
-        const s=motorSpec(d,d.ports[p]), target=(rt.cmd[p]??0)*s.free*Math.sign(s.ratio)*r;
-        F=(target-vf)*k;
-        const curve=F*vf>0?Math.max(0,1-Math.abs(vf/r)/s.free):1;
-        const lim=s.stall*100/r*curve;
-        F=Math.max(-lim,Math.min(lim,F));
+      const ps=allByRole(d,role);
+      let F=ps.length?0:-vf*k;
+      for(const p of ps){ // 同じ側のモーターは駆動力を合算
+        const m=motorSpec(d,d.ports[p]);
+        if(rt.pos) rt.pos[p]=(rt.pos[p]??0)+vf/r/m.ratio*h*180/Math.PI;
+        const target=(rt.cmd[p]??0)*m.free*Math.sign(m.ratio)*r;
+        const want=(target-vf)*k/ps.length;
+        const lim=m.stall*100/r*(want*vf>0?Math.max(0,1-Math.abs(vf/r)/m.free):1);
+        F+=Math.max(-lim,Math.min(lim,want));
       }
       if(Math.abs(F)>max) F=Math.sign(F)*max*.82;
       F-=Math.max(-.02*rt.load[i],Math.min(.02*rt.load[i],vf*k));
@@ -1688,7 +1689,7 @@ function wire(){
     i.onchange=()=>{ obj[key]=type==='checkbox'?i.checked:type==='number'?Math.max(key.length===1?-9999:0,+i.value):i.value; redo(); }; row(label,i); };
   box.append(`対象: 機体 #${d.id}`);
   sel('ポート',PORTS,port,v=>port=v);
-  sel('役割',ROLES,c.role,v=>{ const other=byRole(d,v); if(other) d.ports[other].role=c.role; c.role=v; });
+  sel('役割',ROLES,c.role,v=>c.role=v);
   ['X','Y','Z'].forEach((a,k)=>field(`位置 ${a} (mm)`,c.pos,String(k)));
   sel('向き',Object.keys(AXES),c.dir,v=>c.dir=v);
   if(c.role==='vision'){
@@ -1950,7 +1951,7 @@ function send(r){
   const s={done:r.done,btn:buttons.map(t=>t?Math.round(now-t):0),
     tilt:[deg(Math.atan2(-f.z,f.x)),deg(Math.asin(Math.max(-1,Math.min(1,f.y)))),deg(Math.asin(Math.max(-1,Math.min(1,-side.y))))],
     acc:[la.x,la.y,la.z].map(v=>Math.round(v/98.1*1000)),gyro:[w.x,w.y,w.z].map(deg),
-    vision:{[byRole(d,'vision')??'-']:rt.vision??[]},
+    vision:Object.fromEntries(allByRole(d,'vision').map(q=>[q,rt.visionBy?.[q]??[]])),
     stable:b.velocity.length()<.05&&b.angularVelocity.length()<.05,motors:{},color:{},dist:{},force:{},arms:{},com:r.com??[0,0,0]};
   for(const p of PORTS){
     const c=d.ports[p];
@@ -2062,7 +2063,7 @@ function updateSpMonitor(d, rt){
     const dg=a=>Math.round(a*180/Math.PI);
     tr.textContent=`Yaw ${dg(Math.atan2(-f.z,f.x))}° / Pitch ${dg(Math.asin(Math.max(-1,Math.min(1,f.y))))}° / Roll ${dg(Math.asin(Math.max(-1,Math.min(1,-sd.y))))}°`;
   }
-  const roleJp={left:'左モーター',right:'右モーター',aux:'補助モーター',color:'カラー',distance:'距離',force:'力',vision:'HUSKYLENS'};
+  const roleJp={left:'左モーター',right:'右モーター',aux:'補助モーター',color:'カラー',distance:'距離',force:'力',vision:'HUSKYLENS',none:'未接続'};
   const strip=$('spPortStrip'), grid=$('spPortGrid');
   if(strip){
     strip.replaceChildren(...PORTS.map(p=>{
@@ -2218,11 +2219,15 @@ function vision(now){
   const shown=W.items.find(i=>i.rt&&i.data===(tab==='py'?robot():selected))??W.items.find(i=>i.rt);
   let drawn=false;
   for(const item of W.items.filter(i=>i.rt)){
-    const d=item.data, p=byRole(d,'vision'), view_=huskyOn&&item===(shown?.rt?shown:null);
+    const d=item.data, ps=allByRole(d,'vision'), p=ps.includes(port)?port:ps[0], view_=huskyOn&&item===(shown?.rt?shown:null);
     if(!p||!(item.rt.py||view_)) continue;
-    capture(item,d.ports[p]);
     const learned=d.learned??[];
-    item.rt.vision=learned.length?[...objectBlocks(item,learned),...colorBlocks(learned)]:[];
+    item.rt.visionBy={};
+    for(const q of [...ps.filter(x=>x!==p),p]){ // プレビュー対象を最後に撮る
+      capture(item,d.ports[q]);
+      item.rt.visionBy[q]=learned.length?[...objectBlocks(item,learned),...colorBlocks(learned)]:[];
+    }
+    item.rt.vision=item.rt.visionBy[p];
     if(view_){
       drawn=true;
       const g=$('huskyView').getContext('2d');
@@ -3095,6 +3100,20 @@ function split(text,files){
   if(!first) files.set(first='__main',text.split(/\r?\n/));
   return first;
 }
+// 出力軸: 半径4〜20mmの同心円が最も多く重なる軸線の、外側の端
+function findShaft(circles,center){
+  const list=circles.filter(x=>x.r>=4&&x.r<=20);
+  let best=null, score=0;
+  for(const x of list){
+    const line=list.filter(y=>Math.abs(x.a.dot(y.a))>.99&&y.c.clone().sub(x.c).cross(x.a).length()<1);
+    const v=line.reduce((t,y)=>t+y.r,0);
+    if(v>score){ score=v; best={x,line}; }
+  }
+  if(!best) return null;
+  const off=y=>y.c.clone().sub(center).dot(best.x.a);
+  const end=best.line.reduce((m,y)=>Math.abs(off(y))>Math.abs(off(m))?y:m);
+  return {pos:end.c.clone(),dir:best.x.a.clone().multiplyScalar(Math.sign(off(end))||1)};
+}
 async function readLDraw(text){
   const files=new Map(), main=split(text,files), out={p:[],c:[],marks:[],parts:[],missing:new Set()};
   async function walk(name,mat,color,depth,marked){
@@ -3112,13 +3131,17 @@ async function readLDraw(text){
         const [x,y,z,A,B,C,D,E,F,G,H,I]=a.slice(2,14).map(Number);
         const child=mat.clone().multiply(new THREE.Matrix4().set(A,B,C,x,D,E,F,y,G,H,I,z,0,0,0,1));
         const ref=norm(a.slice(14).join(' ')), base=ref.split('/').pop().match(/^\d+/)?.[0], kind=!marked&&PARTS[base];
-        const start=out.p.length;
+        if(/^4-4(edge|cyli|disc)\.dat$/.test(ref.split('/').pop())){
+          const e=child.elements, len=Math.hypot(e[4],e[5],e[6]);
+          if(len) (out.circ??=[]).push({c:new THREE.Vector3(e[12],e[13],e[14]),a:new THREE.Vector3(e[4],e[5],e[6]).divideScalar(len),r:Math.hypot(e[0],e[1],e[2])});
+        }
+        const start=out.p.length, cs=(out.circ??=[]).length;
         await walk(ref,child,col,depth+1,marked||!!kind);
         if(kind){
           const box=new THREE.Box3();
           for(let i=start;i<out.p.length;i+=3) box.expandByPoint(new THREE.Vector3(...out.p.slice(i,i+3)));
           if(box.isEmpty()) box.expandByPoint(new THREE.Vector3().applyMatrix4(child));
-          out.marks.push({kind,center:box.getCenter(new THREE.Vector3()),size:box.getSize(new THREE.Vector3()),mat:child.clone(),ref});
+          out.marks.push({kind,center:box.getCenter(new THREE.Vector3()),size:box.getSize(new THREE.Vector3()),mat:child.clone(),ref,shaft:kind.startsWith('motor')?findShaft(out.circ.slice(cs),box.getCenter(new THREE.Vector3())):null});
         } else if(depth===0 && !marked && out.p.length>start){
           const box=new THREE.Box3();
           for(let i=start;i<out.p.length;i+=3) box.expandByPoint(new THREE.Vector3(...out.p.slice(i,i+3)));
@@ -3163,7 +3186,7 @@ async function importModel(file){
       m=await readLDraw(strFromU8(zip[key]).replace(/^\uFEFF/,''));
     } else m=await readLDraw(await file.text());
     if(!m.p.length) throw new Error('形状がありません。parts / p フォルダを指定してください');
-    m.p=m.p.map(v=>v*scale); m.marks.forEach(k=>{ k.center.multiplyScalar(scale); k.size.multiplyScalar(scale); }); (m.parts||[]).forEach(pt=>{ pt.center.multiplyScalar(scale); pt.size.multiplyScalar(scale); pt.min.multiplyScalar(scale); pt.max.multiplyScalar(scale); });
+    m.p=m.p.map(v=>v*scale); m.marks.forEach(k=>{ k.center.multiplyScalar(scale); k.size.multiplyScalar(scale); k.shaft?.pos.multiplyScalar(scale); }); (m.parts||[]).forEach(pt=>{ pt.center.multiplyScalar(scale); pt.size.multiplyScalar(scale); pt.min.multiplyScalar(scale); pt.max.multiplyScalar(scale); });
     const asRobot=$('mtarget').value==='robot';
     const robotData=selected?.type==='robot'?selected:list.find(d=>d.type==='robot');
     if(asRobot&&!robotData) throw new Error('機体がありません');
@@ -3176,7 +3199,7 @@ async function importModel(file){
       const q=new THREE.Vector3();
       for(let i=0;i<m.p.length;i+=3){ q.set(m.p[i],m.p[i+1],m.p[i+2]).applyAxisAngle(Y,yaw); m.p[i]=q.x; m.p[i+1]=q.y; m.p[i+2]=q.z; }
       const yawM=new THREE.Matrix4().makeRotationY(yaw);
-      m.marks.forEach(k=>{ k.center.applyAxisAngle(Y,yaw); if(k.mat) k.mat.premultiply(yawM); });
+      m.marks.forEach(k=>{ k.center.applyAxisAngle(Y,yaw); k.shaft?.pos.applyAxisAngle(Y,yaw); k.shaft?.dir.applyAxisAngle(Y,yaw); if(k.mat) k.mat.premultiply(yawM); });
       (m.parts||[]).forEach(pt=>{
         const b=new THREE.Box3();
         for(let k=0;k<8;k++){
@@ -3245,6 +3268,7 @@ async function importModel(file){
             const mk=availM.shift();
             d.ports[p].motor=mk.kind.slice(5);
             d.ports[p].dir=detectPartDir(mk);
+            if(mk.shaft){ d.ports[p].pos=rel(mk.shaft.pos).map(n=>Math.round(n*100)); d.ports[p].dir=nearestAxisName(mk.shaft.dir); }
             mk._assigned=true;
             detectedNotes.push(`${p}=${role==='left'?'左モーター':'右モーター'}(${d.ports[p].motor}/${d.ports[p].dir})`);
           }
@@ -3361,9 +3385,9 @@ async function importModel(file){
         usedPorts.add(p);
         d.ports[p].role='aux';
         d.ports[p].motor=mk.kind.slice(5);
-        d.ports[p].pos=rel(mk.center).map(n=>Math.round(n*100));
-        d.ports[p].dir=detectPartDir(mk);
-        const armEst=estimateArm(mk.center,d.ports[p].dir);
+        d.ports[p].pos=rel(mk.shaft?.pos??mk.center).map(n=>Math.round(n*100));
+        d.ports[p].dir=mk.shaft?nearestAxisName(mk.shaft.dir):detectPartDir(mk);
+        const armEst=estimateArm(mk.shaft?.pos??mk.center,d.ports[p].dir);
         if(armEst){
           d.ports[p].arm=true;
           d.ports[p].adir=armEst.adir;
