@@ -460,7 +460,7 @@ body{height:100vh;height:100dvh;padding-top:env(safe-area-inset-top);padding-bot
   </div>
 </div><div id="score" hidden></div><div id="husky"><button id="huskyToggle">HUSKYLENS を隠す</button><div id="huskyBody">
 <button id="attach" hidden>ポートFに HUSKYLENS を取り付ける</button>
-<div id="huskyMain" hidden><canvas id="huskyView" width="320" height="240"></canvas><div id="huskyInfo"></div><div class="husky-angles"><label>上下<input id="huskyPitch" type="range" min="-90" max="90" step="1" value="0"><span id="huskyPitchV" class="hv">0°</span></label><label>左右<input id="huskyYaw" type="range" min="-180" max="180" step="1" value="0"><span id="huskyYawV" class="hv">0°</span></label></div><button id="learn">中央の色を学習</button> <button id="forget">学習を消去</button> <button id="huskyAngReset">角度0°</button><div class="husky-note">※ HUSKYLENS は SPIKE App 2系 Python 専用</div></div></div></div></main>
+<div id="huskyMain" hidden><canvas id="huskyView" width="320" height="240"></canvas><div id="huskyInfo"></div><div class="husky-angles"><label>上下<input id="huskyPitch" type="range" min="-90" max="90" step="1" value="0"><span id="huskyPitchV" class="hv">0°</span></label><label>左右<input id="huskyYaw" type="range" min="-180" max="180" step="1" value="0"><span id="huskyYawV" class="hv">0°</span></label></div><button id="learn">中央の色を学習</button> <button id="forget">学習を消去</button> <button id="huskyAngReset">角度0°</button><div class="husky-note">※ 3系・2系 Python / 拡張ブロック対応</div></div></div></div></main>
 <footer id="status"></footer><div id="panelBackdrop"></div><div id="toastMsg"></div>
 <script type="text/python" id="spike">
 import sys, types, json, asyncio, time, js, ast, inspect, re, math
@@ -614,13 +614,8 @@ _mod('device',
     ready=lambda p: any(P[_pidx(p)] in _s()[k] for k in ('motors', 'color', 'dist', 'force', 'vision')),
     device_id=lambda p: 61 if P[_pidx(p)] in _s()['color'] else 62 if P[_pidx(p)] in _s()['dist'] else 63 if P[_pidx(p)] in _s()['force'] else 100 if P[_pidx(p)] in _s()['vision'] else 49)
 
-# ===================== huskylens (2系 Python 専用) =====================
-def _require_v2():
-    if _mode[0] != 'v2':
-        raise RuntimeError('HUSKYLENS は SPIKE App 2系 Python 専用です。2系コード（from spike import ...）で使用してください。')
-
+# ===================== huskylens (3系 / 2系 Python 対応) =====================
 def _hl_blocks(p):
-    _require_v2()
     return [types.SimpleNamespace(**b) for b in _get('vision', p)]
 
 def _hl_count(p):
@@ -632,7 +627,6 @@ def _hl_get_block(p, i=0):
 
 class HuskyLens:
     def __init__(s, port='F'):
-        _require_v2()
         s.p = _pidx(port)
     def blocks(s): return _hl_blocks(s.p)
     def count(s): return _hl_count(s.p)
@@ -975,9 +969,7 @@ async def _run(src):
         print('SPIKE App 2系として実行します（HUSKYLENS 利用可）')
         tree = _Await().visit(tree)
     else:
-        print('SPIKE App 3系として実行します')
-        if re.search(r'^\s*(from|import)\s+huskylens\b', src, re.M):
-            raise RuntimeError('HUSKYLENS は SPIKE App 2系 Python 専用です。2系コード（from spike import ...）で使用してください。')
+        print('SPIKE App 3系として実行します（HUSKYLENS 利用可）')
     tree = _Yield().visit(tree)
     c = eval(compile(tree, 'program.py', 'exec', flags=ast.PyCF_ALLOW_TOP_LEVEL_AWAIT), {'__name__': '__main__', '_aw_': _aw})
     if inspect.iscoroutine(c):
@@ -2239,12 +2231,30 @@ while True:
     else:
         pair.stop()
 `;
+  TEMPLATE['追跡(3系・HL)']=`from hub import port
+import motor_pair, runloop, huskylens
+
+motor_pair.pair(motor_pair.PAIR_1, port.A, port.B)
+
+async def main():
+    while True:
+        b = huskylens.get_block(port.F, 0)
+        if b and b.width < 120:
+            motor_pair.move(motor_pair.PAIR_1, max(-100, min(100, (b.x - 160) // 2)), velocity=250)
+        else:
+            motor_pair.stop(motor_pair.PAIR_1)
+        await runloop.sleep_ms(20)
+
+runloop.run(main())
+`;
   API.push(
-    {cat:'2系専用: HUSKYLENS', v2only:true},
-    "import huskylens; huskylens.blocks('F')",
-    "huskylens.count('F')",
-    "huskylens.get_block('F', 0)",
-    "hl = huskylens.HuskyLens('F'); hl.get_block(0)"
+    {cat:'HUSKYLENS (3系・2系)'},
+    "import huskylens; huskylens.blocks(port.F)",
+    "huskylens.count(port.F)",
+    "huskylens.get_block(port.F, 0)",
+    "hl = huskylens.HuskyLens(port.F); hl.get_block(0)",
+    "huskylens.blocks('F')",
+    "huskylens.get_block('F', 0)"
   );
 }
 // ===== 競技ルール・保存読込 (ステップ5前半) =====
@@ -3585,6 +3595,20 @@ const EXTENSIONS = {
       ['tl_arm_trq', 'アーム {d:P:C=C,A=A,B=B,D=D,E=E,F=F} のトルク(Nm)', 'n', "tracklab.arm(port.$P)['torque']"],
       ['tl_arm_load', 'アーム {d:P:C=C,A=A,B=B,D=D,E=E,F=F} の負荷率(%)', 'n', "tracklab.arm(port.$P)['load']"]
     ]
+  },
+  huskylens_ext: {
+    name: 'HUSKYLENS', color: '#ea580c',
+    desc: '学習した色・物体の検出数・ID・座標・サイズ・距離を取得（3系・2系対応）',
+    blocks: [
+      ['hl_count', 'HUSKYLENS {d:P:F=F,A=A,B=B,C=C,D=D,E=E} の検出数', 'n', 'huskylens.count(port.$P)'],
+      ['hl_found', 'HUSKYLENS {d:P:F=F,A=A,B=B,C=C,D=D,E=E} が検出している', 'b', 'huskylens.count(port.$P) > 0'],
+      ['hl_id', 'HUSKYLENS {d:P:F=F,A=A,B=B,C=C,D=D,E=E} の {n:I:0} 番目のID', 'n', '(huskylens.get_block(port.$P, int($I)).id if huskylens.get_block(port.$P, int($I)) else 0)'],
+      ['hl_x', 'HUSKYLENS {d:P:F=F,A=A,B=B,C=C,D=D,E=E} の {n:I:0} 番目のX座標', 'n', '(huskylens.get_block(port.$P, int($I)).x if huskylens.get_block(port.$P, int($I)) else 0)'],
+      ['hl_y', 'HUSKYLENS {d:P:F=F,A=A,B=B,C=C,D=D,E=E} の {n:I:0} 番目のY座標', 'n', '(huskylens.get_block(port.$P, int($I)).y if huskylens.get_block(port.$P, int($I)) else 0)'],
+      ['hl_w', 'HUSKYLENS {d:P:F=F,A=A,B=B,C=C,D=D,E=E} の {n:I:0} 番目の幅', 'n', '(huskylens.get_block(port.$P, int($I)).width if huskylens.get_block(port.$P, int($I)) else 0)'],
+      ['hl_h', 'HUSKYLENS {d:P:F=F,A=A,B=B,C=C,D=D,E=E} の {n:I:0} 番目の高さ', 'n', '(huskylens.get_block(port.$P, int($I)).height if huskylens.get_block(port.$P, int($I)) else 0)'],
+      ['hl_dist', 'HUSKYLENS {d:P:F=F,A=A,B=B,C=C,D=D,E=E} の {n:I:0} 番目の距離(mm)', 'n', '(huskylens.get_block(port.$P, int($I)).distance if huskylens.get_block(port.$P, int($I)) else 0)']
+    ]
   }
 };
 
@@ -3853,7 +3877,7 @@ function blocksToPython(){
   if(!hats.length) return null;
   let code=defsCode+hats.map((h,i)=>`async def stack${i}():\n  global ${vars.join(', ')}\n${G.prefixLines(G.blockToCode(h)||'pass\n','  ')}`).join('\n');
   code+=`\nrunloop.run(${hats.map((_,i)=>`stack${i}()`).join(', ')})\n`;
-  return `import hub, motor, motor_pair, runloop, color_sensor, color, distance_sensor, force_sensor, time, tracklab
+  return `import hub, motor, motor_pair, runloop, color_sensor, color, distance_sensor, force_sensor, time, tracklab, huskylens
 from hub import port, light_matrix, motion_sensor, button, sound
 from app import linegraph
 
