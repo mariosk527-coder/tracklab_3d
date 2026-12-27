@@ -3417,11 +3417,22 @@ async function importModel(file){
           // 十字穴が軸芯にしっかり合っていて、丸穴がそれより近くない場合のみ fixed
           return isFinite(dAx)&&dAx<=dRd+0.3*scale?'fixed':'free';
         };
+        const mBox=curMotor?new THREE.Box3().setFromCenterAndSize(curMotor.center,curMotor.size).expandByScalar(1.5*scale):null;
+        const isMotorMount=pt=>{
+          if(!mBox||pt.teeth) return false;
+          const b=(pt.ref||'').split('/').pop().match(/^(\d+)/)?.[1]||'';
+          const isFixPart=!/^(32062|4519|3704|3705|32073|3706|44294|3707|60485|3737|23948|3708|15462|6587|87083|24316|55013)$/.test(b);
+          if(!isFixPart) return false;
+          const mp=curMotor.shaft?.pos??curMotor.center, md=curMotor.shaft?.dir??out;
+          const off=pt.center.clone().sub(mp); off.addScaledVector(md,-off.dot(md));
+          return off.length()>6*scale&&new THREE.Box3(pt.min,pt.max).intersectsBox(mBox);
+        };
         const free=all.filter(p=>{
           if(isHubRef(p.ref)) return false;
           const sr=shaftRole(p);
           if(sr==='free') return false;
           if(sr==='fixed') return true;
+          if(isMotorMount(p)) return false;
           return p.center.clone().sub(pivot).dot(out)>-3*scale||radialDist(p)>30*scale;
         });
         const ptDistToPivot=pt=>{
