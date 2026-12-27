@@ -3164,7 +3164,12 @@ async function readLDraw(text){
           if(len) out.roundPrim.push({c:new THREE.Vector3(e[12],e[13],e[14]),a:new THREE.Vector3(e[4],e[5],e[6]).divideScalar(len),r:Math.hypot(e[0],e[1],e[2])});
         } else if(/^(axlehol\w*|axleh\w*|axle)\.dat$/.test(fname)){
           const e=child.elements, len=Math.hypot(e[4],e[5],e[6]);
-          if(len) out.axleHoles.push({c:new THREE.Vector3(e[12],e[13],e[14]),a:new THREE.Vector3(e[4],e[5],e[6]).divideScalar(len)});
+          const rx=Math.hypot(e[0],e[1],e[2]), rz=Math.hypot(e[8],e[9],e[10]);
+          const ratio=rz>1e-6?rx/rz:0;
+          // 実際のLEGO十字穴/軸サイズ(半径1.6〜3.4mm程度・断面比がほぼ正方形)のみを採用
+          if(len&&rx>=1.6&&rx<=3.4&&ratio>=0.7&&ratio<=1.4){
+            out.axleHoles.push({c:new THREE.Vector3(e[12],e[13],e[14]),a:new THREE.Vector3(e[4],e[5],e[6]).divideScalar(len),r:rx});
+          }
         }
         const start=out.p.length, cStart=out.c.length, cs=out.circ.length, ah=out.axleHoles.length, rh=out.roundPrim.length;
         await walk(ref,child,col,depth+1,marked||!!kind);
@@ -3397,18 +3402,20 @@ async function importModel(file){
         const out=new THREE.Vector3(...AXES[axisName]).normalize();
         const radialDist=p=>{ const r=p.center.clone().sub(pivot); return r.addScaledVector(out,-r.dot(out)).length(); };
         // シャフトに接する穴の形状を認識: 十字穴(axlehol*/axle)=固定で一緒に回る、丸穴(4-4cyli等)=低摩擦で一緒に回らない
-        const holeMatch=h=>Math.abs(h.a.dot(out))>.94&&lineDist(h.c,pivot,out)<1.8*scale&&Math.abs(h.c.clone().sub(pivot).dot(out))<36*scale;
-        const minHoleDist=list=>{
+        const roundHoleMatch=h=>Math.abs(h.a.dot(out))>.94&&lineDist(h.c,pivot,out)<1.8*scale&&Math.abs(h.c.clone().sub(pivot).dot(out))<36*scale;
+        // 十字穴はより厳密に同軸(dot>0.97)・軸芯一致(<1.2mm)・近距離(<28mm)を要求する
+        const axleHoleMatch=h=>Math.abs(h.a.dot(out))>.97&&lineDist(h.c,pivot,out)<1.2*scale&&Math.abs(h.c.clone().sub(pivot).dot(out))<28*scale;
+        const minHoleDist=(list,fn)=>{
           let best=Infinity;
-          for(const h of (list||[])) if(holeMatch(h)){ const d=Math.abs(h.c.clone().sub(pivot).dot(out)); if(d<best) best=d; }
+          for(const h of (list||[])) if(fn(h)){ const d=Math.abs(h.c.clone().sub(pivot).dot(out)); if(d<best) best=d; }
           return best;
         };
         const shaftRole=p=>{
           if(p.teeth) return lineDist(p.center,pivot,out)<3.5*scale?'fixed':'free';
-          const dAx=minHoleDist(p.axleHoles), dRd=minHoleDist(p.roundHoles);
+          const dAx=minHoleDist(p.axleHoles,axleHoleMatch), dRd=minHoleDist(p.roundHoles,roundHoleMatch);
           if(!isFinite(dAx)&&!isFinite(dRd)) return 'other';
-          // 同じ軸上に丸穴と十字穴の両方がある場合は、軸(pivot)により近い穴の形状を優先する
-          return dRd<dAx-0.5*scale?'free':'fixed';
+          // 十字穴が軸芯にしっかり合っていて、丸穴がそれより近くない場合のみ fixed
+          return isFinite(dAx)&&dAx<=dRd+0.3*scale?'fixed':'free';
         };
         const free=all.filter(p=>{
           if(isHubRef(p.ref)) return false;
