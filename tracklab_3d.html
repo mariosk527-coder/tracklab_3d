@@ -3349,12 +3349,9 @@ async function importModel(file){
         const touch=(a,b,t=2.2*scale)=>['x','y','z'].every(k=>a.min[k]<=b.max[k]+t&&b.min[k]<=a.max[k]+t);
         const out=new THREE.Vector3(...AXES[axisName]).normalize();
         const radialDist=p=>{ const r=p.center.clone().sub(pivot); return r.addScaledVector(out,-r.dot(out)).length(); };
-        // 出力面より奥の部品(固定側)はたどらないが、半径方向に離れた先端の横バー(32278等)は許可する
-        // ギア出力では、他の軸のギアと、2本以上の軸を支える部品(フレーム・軸受け)を固定側にする
-        const bears=(p,g)=>{ const o=g.center.clone().addScaledVector(g.axis,-24*scale), hit=new THREE.Ray(o,g.axis).intersectBox(new THREE.Box3(p.min,p.max),new THREE.Vector3()); return !!hit&&hit.distanceTo(o)<=48*scale; };
-        const lines=(shafts||[]).filter((g,i,l)=>l.findIndex(h=>lineDist(g.center,h.center,h.axis)<2.5*scale&&Math.abs(g.axis.dot(h.axis))>.95)===i);
-        const free=shafts?all.filter(p=>!isHubRef(p.ref)&&(p.teeth?lineDist(p.center,pivot,out)<3.5*scale:lines.filter(g=>bears(p,g)).length<2))
-          :all.filter(p=>!isHubRef(p.ref)&&(p.center.clone().sub(pivot).dot(out)>-22*scale||radialDist(p)>30*scale));
+        // ギア出力・直結とも同じ判定(保持アームと同じ): 出力面より奥の部品(固定側)はたどらないが、半径方向に離れた先端バーは許可する
+        // ギア同士の噛み合いから別軸へ飛び移らないよう、別軸のギアだけは除外する
+        const free=all.filter(p=>!isHubRef(p.ref)&&(!p.teeth||lineDist(p.center,pivot,out)<3.5*scale)&&(p.center.clone().sub(pivot).dot(out)>-22*scale||radialDist(p)>30*scale));
         const parts=free.filter(p=>new THREE.Box3(p.min,p.max).distanceToPoint(pivot)<=16*scale);
         const seen=new Set(parts);
         for(let i=0;i<parts.length;i++) for(const p of free) if(!seen.has(p)&&touch(parts[i],p)){ seen.add(p); parts.push(p); }
