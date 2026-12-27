@@ -3309,24 +3309,24 @@ async function importModel(file){
       const lineDist=(p,c,a)=>p.clone().sub(c).cross(a).length();
       const gearTrain=shaft=>{
         const a0=shaft.dir.clone().normalize(), seen=new Set(), queue=[];
-        for(const g of gears) if(lineDist(g.center,shaft.pos,a0)<1.5*scale&&g.center.distanceTo(shaft.pos)<40*scale){
+        for(const g of gears) if(Math.abs(g.axis.dot(a0))>.9&&lineDist(g.center,shaft.pos,a0)<2.2*scale&&g.center.distanceTo(shaft.pos)<64*scale){
           seen.add(g); queue.push({g,w:Math.sign(g.axis.dot(a0))||1,stages:[]});
         }
         for(let i=0;i<queue.length;i++){
           const {g,w,stages}=queue[i];
           for(const h of gears){
             if(seen.has(h)) continue;
-            const d=h.center.clone().sub(g.center), dot=g.axis.dot(h.axis), r1=g.teeth*scale/2, r2=h.teeth*scale/2, tol=1.6*scale;
+            const d=h.center.clone().sub(g.center), dot=g.axis.dot(h.axis), r1=g.teeth*scale/2, r2=h.teeth*scale/2, tol=2.4*scale;
             let next=null;
-            if(Math.abs(dot)>.98&&lineDist(h.center,g.center,g.axis)<1.5*scale&&d.length()<60*scale) next={g:h,w:w*Math.sign(dot),stages};
+            if(Math.abs(dot)>.95&&lineDist(h.center,g.center,g.axis)<2.5*scale&&d.length()<96*scale) next={g:h,w:w*Math.sign(dot),stages};
             else {
               let u1=null, u2=null;
-              if(Math.abs(dot)>.98){ // 平行な平歯車
+              if(Math.abs(dot)>.95){ // 平行な平歯車
                 const along=d.dot(g.axis), radial=d.clone().addScaledVector(g.axis,-along);
-                if(Math.abs(along)<5*scale&&Math.abs(radial.length()-r1-r2)<tol){ u1=radial.normalize(); u2=u1.clone().negate(); }
-              } else if(Math.abs(dot)<.2){ // 直交する傘歯車
+                if(Math.abs(along)<8*scale&&Math.abs(radial.length()-r1-r2)<tol){ u1=radial.normalize(); u2=u1.clone().negate(); }
+              } else if(Math.abs(dot)<.25){ // 直交する傘歯車
                 const x=d.dot(h.axis), y=-d.dot(g.axis);
-                if(Math.abs(Math.abs(x)-r1)<tol*2&&Math.abs(Math.abs(y)-r2)<tol*2&&Math.abs(d.dot(g.axis.clone().cross(h.axis)))<tol){
+                if(Math.abs(Math.abs(x)-r1)<tol*2.5&&Math.abs(Math.abs(y)-r2)<tol*2.5&&Math.abs(d.dot(g.axis.clone().cross(h.axis)))<tol*2){
                   u1=h.axis.clone().multiplyScalar(Math.sign(x)); u2=g.axis.clone().multiplyScalar(Math.sign(y));
                 }
               }
@@ -3343,15 +3343,15 @@ async function importModel(file){
       };
       const estimateArm=(pivot,axisName,shafts)=>{
         const all=m.parts||[];
-        const touch=(a,b,t=2.0)=>['x','y','z'].every(k=>a.min[k]<=b.max[k]+t&&b.min[k]<=a.max[k]+t);
+        const touch=(a,b,t=3.2*scale)=>['x','y','z'].every(k=>a.min[k]<=b.max[k]+t&&b.min[k]<=a.max[k]+t);
         const out=new THREE.Vector3(...AXES[axisName]).normalize();
-        // 出力面より奥の部品(固定側)はたどらない（やや緩めの許容で接続部品を拾う）
-        // ギア出力では、他の軸のギアと、2本以上の軸を支える部品(フレーム)を固定側にする
-        const bears=(p,g)=>{ const o=g.center.clone().addScaledVector(g.axis,-32*scale), hit=new THREE.Ray(o,g.axis).intersectBox(new THREE.Box3(p.min,p.max),new THREE.Vector3()); return !!hit&&hit.distanceTo(o)<=64*scale; };
-        const lines=(shafts||[]).filter((g,i,l)=>l.findIndex(h=>lineDist(g.center,h.center,h.axis)<2.5*scale&&Math.abs(g.axis.dot(h.axis))>.96)===i);
-        const free=shafts?all.filter(p=>p.teeth?lineDist(p.center,pivot,out)<3.0*scale:lines.filter(g=>bears(p,g)).length<2)
-          :all.filter(p=>p.center.clone().sub(pivot).dot(out)>-18);
-        const parts=free.filter(p=>new THREE.Box3(p.min,p.max).distanceToPoint(pivot)<=12);
+        // 出力面より奥の部品(固定側)はたどらない（先端バーや接続ピンを拾いやすくする）
+        // ギア出力では、他の軸のギアと、2本以上の軸のハブ付近(±16mm)を支える部品(フレーム)だけを固定側にする
+        const bears=(p,g)=>{ const o=g.center.clone().addScaledVector(g.axis,-16*scale), hit=new THREE.Ray(o,g.axis).intersectBox(new THREE.Box3(p.min,p.max),new THREE.Vector3()); return !!hit&&hit.distanceTo(o)<=32*scale; };
+        const lines=(shafts||[]).filter((g,i,l)=>l.findIndex(h=>lineDist(g.center,h.center,h.axis)<2.5*scale&&Math.abs(g.axis.dot(h.axis))>.95)===i);
+        const free=shafts?all.filter(p=>p.teeth?lineDist(p.center,pivot,out)<3.5*scale:lines.filter(g=>bears(p,g)).length<2)
+          :all.filter(p=>p.center.clone().sub(pivot).dot(out)>-24*scale);
+        const parts=free.filter(p=>new THREE.Box3(p.min,p.max).distanceToPoint(pivot)<=16*scale);
         const seen=new Set(parts);
         for(let i=0;i<parts.length;i++) for(const p of free) if(!seen.has(p)&&touch(parts[i],p)){ seen.add(p); parts.push(p); }
         const tyreHit=tyres.some(t=>parts.some(p=>new THREE.Box3(p.min,p.max).distanceToPoint(t.center)<=2));
@@ -3409,7 +3409,7 @@ async function importModel(file){
           return Math.hypot(dx,dy,dz);
         };
         let boxes=cands
-          .filter(c=>c.relP.dot(dirV)>=-25)
+          .filter(c=>c.relP.dot(dirV)>=-35*scale)
           .map(c=>({
             min:[c.pt.min.x-pivot.x,c.pt.min.y-pivot.y,c.pt.min.z-pivot.z],
             max:[c.pt.max.x-pivot.x,c.pt.max.y-pivot.y,c.pt.max.z-pivot.z]
@@ -3468,7 +3468,11 @@ async function importModel(file){
           const e=estimateArm(n.g.center,nearestAxisName(n.g.axis),n.shafts);
           if(e){ pick=n; armEst=e; break; }
         }
-        pick??=train[0];
+        if(!armEst&&train.length&&mk.shaft){
+          const directEst=estimateArm(mk.shaft.pos,nearestAxisName(mk.shaft.dir),train[0].shafts);
+          if(directEst) armEst=directEst;
+        }
+        if(!armEst) pick??=train[0];
         d.ports[p].gears='';
         if(pick){ // 出力側の軸に位置と向きを移し、ギア段を設定
           const axis=nearestAxisName(pick.g.axis);
