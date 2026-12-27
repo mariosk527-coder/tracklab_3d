@@ -3442,14 +3442,26 @@ async function importModel(file){
         const seen=new Set(parts);
         const isPegOrAxle=pt=>{
           const b=(pt.ref||'').split('/').pop().match(/^(\d+)/)?.[1]||'';
-          return /^(2780|6558|3673|32556|43093|11214|32054|3749|6628|18651|15100|4274|89678|32138|32002|61332|62462|32062|4519|3704|3705|32073|3706|44294|3707|60485|3737|23948|3708|15462|6587|87083|24316|55013|3713|4265|32123|32126|59443|6538|6562|18654|22961)$/.test(b);
+          // 摩擦ありピン(ペグ)と軸・ブッシュのみ(低摩擦の3673/32556/3749は除外)
+          return /^(2780|6558|43093|11214|32054|18651|15100|4274|89678|32138|32002|61332|62462|32062|4519|3704|3705|32073|3706|44294|3707|60485|3737|23948|3708|15462|6587|87083|24316|55013|3713|4265|32123|32126|59443|6538|6562|18654|22961)$/.test(b);
+        };
+        // ギアの歯先ではなく、ギアの穴/ハブ内側(ピッチ半径より内側)にペグ・軸が刺さっているかを確認
+        const inGearBody=(gear,pt)=>{
+          const rad=pt.center.clone().sub(gear.center);
+          rad.addScaledVector(out,-rad.dot(out));
+          const maxR=Math.max(3*scale,(gear.teeth*0.5-1.5)*scale);
+          return rad.length()<=maxR;
         };
         for(let i=0;i<parts.length;i++){
           const a=parts[i];
           for(const p of free){
             if(seen.has(p)) continue;
-            // ギアからはペグ・ピン・軸で固定された部品（または軸上の十字穴部品）のみへ伝播する
-            if(a.teeth&&!isPegOrAxle(p)&&shaftRole(p)!=='fixed') continue;
+            // ギア↔通常ブロックは直接接触では絶対に連動させない
+            if(a.teeth){
+              if(!isPegOrAxle(p)&&shaftRole(p)!=='fixed') continue;
+              if(!inGearBody(a,p)) continue;
+            }
+            if(p.teeth&&!isPegOrAxle(a)&&shaftRole(a)!=='fixed') continue;
             if(touch(a,p)){ seen.add(p); parts.push(p); }
           }
         }
