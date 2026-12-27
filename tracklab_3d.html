@@ -3351,8 +3351,23 @@ async function importModel(file){
         if(pt._vs) return pt._vs;
         const vs=[], s=pt.pStart, e=pt.pEnd;
         if(s===undefined||e===undefined||e<=s) return pt._vs=vs;
-        const cnt=(e-s)/3, step=Math.max(1,Math.floor(cnt/120));
-        for(let i=s;i<e;i+=3*step) vs.push([m.p[i],m.p[i+1],m.p[i+2]]);
+        const triCnt=(e-s)/9, triStep=Math.max(1,Math.floor(triCnt/80)), segLen=5*scale;
+        for(let t=0;t<triCnt;t+=triStep){
+          const i=s+t*9;
+          const v0=[m.p[i],m.p[i+1],m.p[i+2]], v1=[m.p[i+3],m.p[i+4],m.p[i+5]], v2=[m.p[i+6],m.p[i+7],m.p[i+8]];
+          vs.push(v0,v1,v2);
+          // 長い軸(60485等)や長いビームの中腹で接続できるよう、長い辺に中間点を補間
+          for(const [a,b] of [[v0,v1],[v1,v2],[v2,v0]]){
+            const d=Math.hypot(a[0]-b[0],a[1]-b[1],a[2]-b[2]);
+            if(d>segLen){
+              const n=Math.min(8,Math.floor(d/segLen));
+              for(let k=1;k<n;k++){
+                const u=k/n;
+                vs.push([a[0]+(b[0]-a[0])*u,a[1]+(b[1]-a[1])*u,a[2]+(b[2]-a[2])*u]);
+              }
+            }
+          }
+        }
         return pt._vs=vs;
       };
       const estimateArm=(pivot,axisName,shafts,curMotor)=>{
@@ -3507,13 +3522,15 @@ async function importModel(file){
         d.ports[p].dir=mk.shaft?nearestAxisName(mk.shaft.dir):detectPartDir(mk);
         let armEst=null, pick=null;
         const train=mk.shaft?gearTrain(mk.shaft):[];
-        for(const n of train){
-          const e=estimateArm(n.g.center,nearestAxisName(n.g.axis),n.shafts,mk);
-          if(e){ pick=n; armEst=e; break; }
-        }
-        if(!armEst&&train.length&&mk.shaft){
-          const directEst=estimateArm(mk.shaft.pos,nearestAxisName(mk.shaft.dir),train[0].shafts,mk);
+        if(mk.shaft){
+          const directEst=estimateArm(mk.shaft.pos,nearestAxisName(mk.shaft.dir),train[0]?.shafts,mk);
           if(directEst) armEst=directEst;
+        }
+        if(!armEst){
+          for(const n of train){
+            const e=estimateArm(n.g.center,nearestAxisName(n.g.axis),n.shafts,mk);
+            if(e){ pick=n; armEst=e; break; }
+          }
         }
         if(!armEst) pick??=train[0];
         d.ports[p].gears='';
