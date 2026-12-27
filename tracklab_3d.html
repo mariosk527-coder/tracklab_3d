@@ -3426,7 +3426,19 @@ async function importModel(file){
           return ptDistToPivot(p)<2.0*scale;
         });
         const seen=new Set(parts);
-        for(let i=0;i<parts.length;i++) for(const p of free) if(!seen.has(p)&&touch(parts[i],p)){ seen.add(p); parts.push(p); }
+        const isPegOrAxle=pt=>{
+          const b=(pt.ref||'').split('/').pop().match(/^(\d+)/)?.[1]||'';
+          return /^(2780|6558|3673|32556|43093|11214|32054|3749|6628|18651|15100|4274|89678|32138|32002|61332|62462|32062|4519|3704|3705|32073|3706|44294|3707|60485|3737|23948|3708|15462|6587|87083|24316|55013)$/.test(b);
+        };
+        for(let i=0;i<parts.length;i++){
+          const a=parts[i];
+          for(const p of free){
+            if(seen.has(p)) continue;
+            // ギアからはペグ・ピン・軸で固定された部品（または軸上の十字穴部品）のみへ伝播する
+            if(a.teeth&&!isPegOrAxle(p)&&shaftRole(p)!=='fixed') continue;
+            if(touch(a,p)){ seen.add(p); parts.push(p); }
+          }
+        }
         const tyreHit=bodyMarks.some(t=>parts.some(p=>new THREE.Box3(p.min,p.max).distanceToPoint(t.center)<=2*scale));
         const hubCoreHit=hubParts.some(hp=>{
           const core=new THREE.Box3(hp.min,hp.max).expandByScalar(-4*scale);
