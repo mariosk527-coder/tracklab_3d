@@ -3351,7 +3351,7 @@ async function importModel(file){
         const radialDist=p=>{ const r=p.center.clone().sub(pivot); return r.addScaledVector(out,-r.dot(out)).length(); };
         // ギア出力・直結とも同じ判定(保持アームと同じ): 出力面より奥の部品(固定側)はたどらないが、半径方向に離れた先端バーは許可する
         // ギア同士の噛み合いから別軸へ飛び移らないよう、別軸のギアだけは除外する
-        const free=all.filter(p=>!isHubRef(p.ref)&&(!p.teeth||lineDist(p.center,pivot,out)<3.5*scale)&&(p.center.clone().sub(pivot).dot(out)>-22*scale||radialDist(p)>30*scale));
+        const free=all.filter(p=>!isHubRef(p.ref)&&(!p.teeth||lineDist(p.center,pivot,out)<3.5*scale)&&(p.center.clone().sub(pivot).dot(out)>-3*scale||radialDist(p)>30*scale));
         const parts=free.filter(p=>new THREE.Box3(p.min,p.max).distanceToPoint(pivot)<=16*scale);
         const seen=new Set(parts);
         for(let i=0;i<parts.length;i++) for(const p of free) if(!seen.has(p)&&touch(parts[i],p)){ seen.add(p); parts.push(p); }
