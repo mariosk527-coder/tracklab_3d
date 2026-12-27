@@ -3351,7 +3351,7 @@ async function importModel(file){
         if(pt._vs) return pt._vs;
         const vs=[], s=pt.pStart, e=pt.pEnd;
         if(s===undefined||e===undefined||e<=s) return pt._vs=vs;
-        const triCnt=(e-s)/9, triStep=Math.max(1,Math.floor(triCnt/80)), segLen=5*scale;
+        const triCnt=(e-s)/9, triStep=Math.max(1,Math.floor(triCnt/80)), segLen=3*scale;
         for(let t=0;t<triCnt;t+=triStep){
           const i=s+t*9;
           const v0=[m.p[i],m.p[i+1],m.p[i+2]], v1=[m.p[i+3],m.p[i+4],m.p[i+5]], v2=[m.p[i+6],m.p[i+7],m.p[i+8]];
@@ -3372,17 +3372,17 @@ async function importModel(file){
       };
       const estimateArm=(pivot,axisName,shafts,curMotor)=>{
         const all=m.parts||[];
-        const aabbTouch=(a,b,t=1.6*scale)=>['x','y','z'].every(k=>a.min[k]<=b.max[k]+t&&b.min[k]<=a.max[k]+t);
-        const touch=(a,b,t=1.6*scale)=>{
+        const aabbTouch=(a,b,t=2.0*scale)=>['x','y','z'].every(k=>a.min[k]<b.max[k]+t&&b.min[k]<a.max[k]+t);
+        const touch=(a,b,t=2.0*scale)=>{
           if(!aabbTouch(a,b,t)) return false;
           const va=partVerts(a), vb=partVerts(b);
           if(!va.length||!vb.length) return true;
-          const maxD2=(3.2*scale)**2;
+          const maxD2=(2.0*scale)**2;
           for(let i=0;i<va.length;i++){
             const ax=va[i][0], ay=va[i][1], az=va[i][2];
             for(let j=0;j<vb.length;j++){
               const dx=ax-vb[j][0], dy=ay-vb[j][1], dz=az-vb[j][2];
-              if(dx*dx+dy*dy+dz*dz<=maxD2) return true;
+              if(dx*dx+dy*dy+dz*dz<maxD2) return true;
             }
           }
           return false;
