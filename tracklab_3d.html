@@ -3341,21 +3341,26 @@ async function importModel(file){
         const shafts=queue.map(n=>n.g);
         return queue.filter(n=>n.stages.length).sort((a,b)=>b.stages.length-a.stages.length).map(n=>({...n,shafts}));
       };
-      const estimateArm=(pivot,axisName,shafts)=>{
+      const isHubRef=ref=>/^(55422|bb1142|67718|67719|51492|45601)/.test((ref||'').split('/').pop());
+      const hubParts=(m.parts||[]).filter(p=>isHubRef(p.ref));
+      const bodyMarks=[...tyres,...casters];
+      const estimateArm=(pivot,axisName,shafts,curMotor)=>{
         const all=m.parts||[];
-        const touch=(a,b,t=3.2*scale)=>['x','y','z'].every(k=>a.min[k]<=b.max[k]+t&&b.min[k]<=a.max[k]+t);
+        const touch=(a,b,t=2.0*scale)=>['x','y','z'].every(k=>a.min[k]<=b.max[k]+t&&b.min[k]<=a.max[k]+t);
         const out=new THREE.Vector3(...AXES[axisName]).normalize();
-        // 出力面より奥の部品(固定側)はたどらない（先端バーや接続ピンを拾いやすくする）
-        // ギア出力では、他の軸のギアと、2本以上の軸のハブ付近(±16mm)を支える部品(フレーム)だけを固定側にする
-        const bears=(p,g)=>{ const o=g.center.clone().addScaledVector(g.axis,-16*scale), hit=new THREE.Ray(o,g.axis).intersectBox(new THREE.Box3(p.min,p.max),new THREE.Vector3()); return !!hit&&hit.distanceTo(o)<=32*scale; };
+        // 出力面より奥の部品(固定側)はたどらない
+        // ギア出力では、他の軸のギアと、2本以上の軸を支える部品(フレーム・軸受け)を固定側にする
+        const bears=(p,g)=>{ const o=g.center.clone().addScaledVector(g.axis,-24*scale), hit=new THREE.Ray(o,g.axis).intersectBox(new THREE.Box3(p.min,p.max),new THREE.Vector3()); return !!hit&&hit.distanceTo(o)<=48*scale; };
         const lines=(shafts||[]).filter((g,i,l)=>l.findIndex(h=>lineDist(g.center,h.center,h.axis)<2.5*scale&&Math.abs(g.axis.dot(h.axis))>.95)===i);
-        const free=shafts?all.filter(p=>p.teeth?lineDist(p.center,pivot,out)<3.5*scale:lines.filter(g=>bears(p,g)).length<2)
-          :all.filter(p=>p.center.clone().sub(pivot).dot(out)>-24*scale);
-        const parts=free.filter(p=>new THREE.Box3(p.min,p.max).distanceToPoint(pivot)<=16*scale);
+        const free=shafts?all.filter(p=>!isHubRef(p.ref)&&(p.teeth?lineDist(p.center,pivot,out)<3.5*scale:lines.filter(g=>bears(p,g)).length<2))
+          :all.filter(p=>!isHubRef(p.ref)&&p.center.clone().sub(pivot).dot(out)>-22*scale);
+        const parts=free.filter(p=>new THREE.Box3(p.min,p.max).distanceToPoint(pivot)<=14*scale);
         const seen=new Set(parts);
         for(let i=0;i<parts.length;i++) for(const p of free) if(!seen.has(p)&&touch(parts[i],p)){ seen.add(p); parts.push(p); }
-        const tyreHit=tyres.some(t=>parts.some(p=>new THREE.Box3(p.min,p.max).distanceToPoint(t.center)<=2));
-        if(!parts.length||tyreHit) return null; // 接触なし、または車体側まで達した
+        const tyreHit=bodyMarks.some(t=>parts.some(p=>new THREE.Box3(p.min,p.max).distanceToPoint(t.center)<=2*scale));
+        const hubHit=hubParts.some(hp=>parts.some(p=>touch(hp,p,2.0*scale)));
+        const otherMotorHit=motors.some(om=>om!==curMotor&&parts.some(p=>new THREE.Box3(p.min,p.max).distanceToPoint(om.center)<=4*scale));
+        if(!parts.length||tyreHit||hubHit||otherMotorHit) return null; // 接触なし、または本体(ハブ/車輪/他モーター)側まで達した
         const axis=new THREE.Vector3(...AXES[axisName]).normalize();
         const cands=[];
         for(const pt of parts){
@@ -3465,11 +3470,11 @@ async function importModel(file){
         let armEst=null, pick=null;
         const train=mk.shaft?gearTrain(mk.shaft):[];
         for(const n of train){
-          const e=estimateArm(n.g.center,nearestAxisName(n.g.axis),n.shafts);
+          const e=estimateArm(n.g.center,nearestAxisName(n.g.axis),n.shafts,mk);
           if(e){ pick=n; armEst=e; break; }
         }
         if(!armEst&&train.length&&mk.shaft){
-          const directEst=estimateArm(mk.shaft.pos,nearestAxisName(mk.shaft.dir),train[0].shafts);
+          const directEst=estimateArm(mk.shaft.pos,nearestAxisName(mk.shaft.dir),train[0].shafts,mk);
           if(directEst) armEst=directEst;
         }
         if(!armEst) pick??=train[0];
@@ -3482,7 +3487,7 @@ async function importModel(file){
           d.ports[p].dir=axis; d.ports[p].rev=false;
           d.ports[p].gears=st.map(([a,b],i)=>`${a}:${b}:0.9:${i?1:sign}`).join(', ');
           detectedNotes.push(`${p}のギア ${d.ports[p].gears}`);
-        } else armEst=estimateArm(mk.shaft?.pos??mk.center,d.ports[p].dir);
+        } else if(!armEst) armEst=estimateArm(mk.shaft?.pos??mk.center,d.ports[p].dir,null,mk);
         if(armEst){
           d.ports[p].arm=true;
           d.ports[p].adir=armEst.adir;
