@@ -3166,8 +3166,8 @@ async function readLDraw(text){
           const e=child.elements, len=Math.hypot(e[4],e[5],e[6]);
           const rx=Math.hypot(e[0],e[1],e[2]), rz=Math.hypot(e[8],e[9],e[10]);
           const ratio=rz>1e-6?rx/rz:0;
-          // 実際のLEGO十字穴/軸サイズ(半径1.6〜3.4mm程度・断面比がほぼ正方形)のみを採用
-          if(len&&rx>=1.6&&rx<=3.4&&ratio>=0.7&&ratio<=1.4){
+          // axlehol*/axle.dat は実寸をファイル内に持つ(行列スケールは約0.4)ため、断面比(ほぼ正方形)のみ検証
+          if(len&&rx>0.2&&ratio>=0.7&&ratio<=1.4){
             out.axleHoles.push({c:new THREE.Vector3(e[12],e[13],e[14]),a:new THREE.Vector3(e[4],e[5],e[6]).divideScalar(len),r:rx});
           }
         }
@@ -3404,7 +3404,7 @@ async function importModel(file){
         // シャフトに接する穴の形状を認識: 十字穴(axlehol*/axle)=固定で一緒に回る、丸穴(4-4cyli等)=低摩擦で一緒に回らない
         const roundHoleMatch=h=>Math.abs(h.a.dot(out))>.94&&lineDist(h.c,pivot,out)<1.8*scale&&Math.abs(h.c.clone().sub(pivot).dot(out))<36*scale;
         // 十字穴はより厳密に同軸(dot>0.97)・軸芯一致(<1.2mm)・近距離(<28mm)を要求する
-        const axleHoleMatch=h=>Math.abs(h.a.dot(out))>.97&&lineDist(h.c,pivot,out)<1.2*scale&&Math.abs(h.c.clone().sub(pivot).dot(out))<28*scale;
+        const axleHoleMatch=h=>Math.abs(h.a.dot(out))>.96&&lineDist(h.c,pivot,out)<1.4*scale&&Math.abs(h.c.clone().sub(pivot).dot(out))<30*scale;
         const minHoleDist=(list,fn)=>{
           let best=Infinity;
           for(const h of (list||[])) if(fn(h)){ const d=Math.abs(h.c.clone().sub(pivot).dot(out)); if(d<best) best=d; }
