@@ -3403,7 +3403,21 @@ async function importModel(file){
           if(sr==='fixed') return true;
           return p.center.clone().sub(pivot).dot(out)>-3*scale||radialDist(p)>30*scale;
         });
-        const parts=free.filter(p=>new THREE.Box3(p.min,p.max).distanceToPoint(pivot)<=16*scale);
+        const ptDistToPivot=pt=>{
+          const vs=partVerts(pt), px=pivot.x, py=pivot.y, pz=pivot.z;
+          if(!vs.length) return new THREE.Box3(pt.min,pt.max).distanceToPoint(pivot);
+          let bd2=Infinity;
+          for(let i=0;i<vs.length;i++){
+            const dx=vs[i][0]-px, dy=vs[i][1]-py, dz=vs[i][2]-pz;
+            const d2=dx*dx+dy*dy+dz*dz;
+            if(d2<bd2) bd2=d2;
+          }
+          return Math.sqrt(bd2);
+        };
+        const parts=free.filter(p=>{
+          if(shaftRole(p)==='fixed'&&new THREE.Box3(p.min,p.max).distanceToPoint(pivot)<2.0*scale) return true;
+          return ptDistToPivot(p)<2.0*scale;
+        });
         const seen=new Set(parts);
         for(let i=0;i<parts.length;i++) for(const p of free) if(!seen.has(p)&&touch(parts[i],p)){ seen.add(p); parts.push(p); }
         const tyreHit=bodyMarks.some(t=>parts.some(p=>new THREE.Box3(p.min,p.max).distanceToPoint(t.center)<=2*scale));
