@@ -3397,7 +3397,7 @@ async function importModel(file){
         const out=new THREE.Vector3(...AXES[axisName]).normalize();
         const radialDist=p=>{ const r=p.center.clone().sub(pivot); return r.addScaledVector(out,-r.dot(out)).length(); };
         // シャフトに接する穴の形状を認識: 十字穴(axlehol*/axle)=固定で一緒に回る、丸穴(4-4cyli等)=低摩擦で一緒に回らない
-        const holeMatch=h=>Math.abs(h.a.dot(out))>.92&&lineDist(h.c,pivot,out)<2.5*scale&&Math.abs(h.c.clone().sub(pivot).dot(out))<40*scale;
+        const holeMatch=h=>Math.abs(h.a.dot(out))>.94&&lineDist(h.c,pivot,out)<1.8*scale&&Math.abs(h.c.clone().sub(pivot).dot(out))<36*scale;
         const shaftRole=p=>{
           if(p.teeth) return lineDist(p.center,pivot,out)<3.5*scale?'fixed':'free';
           const ax=(p.axleHoles||[]).some(holeMatch), rd=(p.roundHoles||[]).some(holeMatch);
@@ -3422,13 +3422,13 @@ async function importModel(file){
           return Math.sqrt(bd2);
         };
         const parts=free.filter(p=>{
-          if(shaftRole(p)==='fixed'&&new THREE.Box3(p.min,p.max).distanceToPoint(pivot)<2.0*scale) return true;
+          if(shaftRole(p)==='fixed'&&new THREE.Box3(p.min,p.max).distanceToPoint(pivot)<2.8*scale) return true;
           return ptDistToPivot(p)<2.0*scale;
         });
         const seen=new Set(parts);
         const isPegOrAxle=pt=>{
           const b=(pt.ref||'').split('/').pop().match(/^(\d+)/)?.[1]||'';
-          return /^(2780|6558|3673|32556|43093|11214|32054|3749|6628|18651|15100|4274|89678|32138|32002|61332|62462|32062|4519|3704|3705|32073|3706|44294|3707|60485|3737|23948|3708|15462|6587|87083|24316|55013)$/.test(b);
+          return /^(2780|6558|3673|32556|43093|11214|32054|3749|6628|18651|15100|4274|89678|32138|32002|61332|62462|32062|4519|3704|3705|32073|3706|44294|3707|60485|3737|23948|3708|15462|6587|87083|24316|55013|3713|4265|32123|32126|59443|6538|6562|18654|22961)$/.test(b);
         };
         for(let i=0;i<parts.length;i++){
           const a=parts[i];
