@@ -3407,7 +3407,8 @@ async function importModel(file){
           if(isHubRef(p.ref)) return false;
           const sr=shaftRole(p);
           if(sr==='free') return false;
-          if(sr==='fixed') return true;
+          // 十字穴があっても出力面より奥(-3mm以内・半径30mm以内)の固定用ブラケット/ピンは除外する
+          if(p.teeth&&sr!=='fixed') return false;
           return p.center.clone().sub(pivot).dot(out)>-3*scale||radialDist(p)>30*scale;
         });
         const ptDistToPivot=pt=>{
