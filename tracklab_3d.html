@@ -3136,7 +3136,7 @@ function findShaft(circles,center){
   return {pos:end.c.clone(),dir:best.x.a.clone().multiplyScalar(Math.sign(off(end))||1)};
 }
 async function readLDraw(text){
-  const files=new Map(), main=split(text,files), out={p:[],c:[],marks:[],parts:[],axleHoles:[],circ:[],missing:new Set()};
+  const files=new Map(), main=split(text,files), out={p:[],c:[],marks:[],parts:[],axleHoles:[],roundPrim:[],circ:[],missing:new Set()};
   async function walk(name,mat,color,depth,marked){
     if(depth>20) return;
     if(!files.has(name)){
@@ -3152,14 +3152,21 @@ async function readLDraw(text){
         const [x,y,z,A,B,C,D,E,F,G,H,I]=a.slice(2,14).map(Number);
         const child=mat.clone().multiply(new THREE.Matrix4().set(A,B,C,x,D,E,F,y,G,H,I,z,0,0,0,1));
         const ref=norm(a.slice(14).join(' ')), fname=ref.split('/').pop().toLowerCase(), base=fname.match(/^\d+/)?.[0], kind=!marked&&(PARTS[base]||(GEARS[base]?'gear':undefined));
-        if(/^4-4(edge|cyli|disc)\.dat$/.test(fname)){
+        if(/^4-4(edge|cyli|disc|ndis|ring\d*)\.dat$/.test(fname)){
           const e=child.elements, len=Math.hypot(e[4],e[5],e[6]);
-          if(len) out.circ.push({c:new THREE.Vector3(e[12],e[13],e[14]),a:new THREE.Vector3(e[4],e[5],e[6]).divideScalar(len),r:Math.hypot(e[0],e[1],e[2])});
-        } else if(/^(axlehol\w*|axleh\w*|axle)\.dat$/.test(fname)){
+          if(len){
+            const h={c:new THREE.Vector3(e[12],e[13],e[14]),a:new THREE.Vector3(e[4],e[5],e[6]).divideScalar(len),r:Math.hypot(e[0],e[1],e[2])};
+            if(/^4-4(edge|cyli|disc)\.dat$/.test(fname)) out.circ.push(h);
+            if(h.r>=1.5&&h.r<=4.0) out.roundPrim.push(h);
+          }
+        } else if(/^(peghole\w*|connhole\w*|pinhol\w*)\.dat$/.test(fname)){
+          const e=child.elements, len=Math.hypot(e[4],e[5],e[6]);
+          if(len) out.roundPrim.push({c:new THREE.Vector3(e[12],e[13],e[14]),a:new THREE.Vector3(e[4],e[5],e[6]).divideScalar(len),r:Math.hypot(e[0],e[1],e[2])});
+        } else if(/^(axlehol\w*|axleh\w*|axle\w*|axl\d+)\.dat$/.test(fname)){
           const e=child.elements, len=Math.hypot(e[4],e[5],e[6]);
           if(len) out.axleHoles.push({c:new THREE.Vector3(e[12],e[13],e[14]),a:new THREE.Vector3(e[4],e[5],e[6]).divideScalar(len)});
         }
-        const start=out.p.length, cStart=out.c.length, cs=out.circ.length, ah=out.axleHoles.length;
+        const start=out.p.length, cStart=out.c.length, cs=out.circ.length, ah=out.axleHoles.length, rh=out.roundPrim.length;
         await walk(ref,child,col,depth+1,marked||!!kind);
         if(kind){
           const box=new THREE.Box3();
@@ -3173,12 +3180,12 @@ async function readLDraw(text){
             const n=[0,1,2].reduce((m,i)=>Math.abs(z[(i+1)%3]-z[(i+2)%3])<Math.abs(z[(m+1)%3]-z[(m+2)%3])?i:m,0);
             const g=out.marks[out.marks.length-1];
             g.teeth=GEARS[base]; g.axis=new THREE.Vector3().setFromMatrixColumn(child,n).normalize();
-            out.parts.push({center:g.center.clone(),size:g.size.clone(),min:box.min.clone(),max:box.max.clone(),ref,teeth:g.teeth,pStart:start,pEnd:out.p.length,cStart,cEnd:out.c.length,axleHoles:out.axleHoles.slice(ah),roundHoles:out.circ.slice(cs).filter(h=>h.r>=1.8&&h.r<=3.6)});
+            out.parts.push({center:g.center.clone(),size:g.size.clone(),min:box.min.clone(),max:box.max.clone(),ref,teeth:g.teeth,pStart:start,pEnd:out.p.length,cStart,cEnd:out.c.length,axleHoles:out.axleHoles.slice(ah),roundHoles:out.roundPrim.slice(rh)});
           }
         } else if(!marked && ref.endsWith('.dat') && !name.endsWith('.dat') && out.p.length>start){
           const box=new THREE.Box3();
           for(let i=start;i<out.p.length;i+=3) box.expandByPoint(new THREE.Vector3(...out.p.slice(i,i+3)));
-          if(!box.isEmpty()) out.parts.push({center:box.getCenter(new THREE.Vector3()),size:box.getSize(new THREE.Vector3()),min:box.min.clone(),max:box.max.clone(),ref,pStart:start,pEnd:out.p.length,cStart,cEnd:out.c.length,axleHoles:out.axleHoles.slice(ah),roundHoles:out.circ.slice(cs).filter(h=>h.r>=1.8&&h.r<=3.6)});
+          if(!box.isEmpty()) out.parts.push({center:box.getCenter(new THREE.Vector3()),size:box.getSize(new THREE.Vector3()),min:box.min.clone(),max:box.max.clone(),ref,pStart:start,pEnd:out.p.length,cStart,cEnd:out.c.length,axleHoles:out.axleHoles.slice(ah),roundHoles:out.roundPrim.slice(rh)});
         }
       } else for(const tri of type==='3'?[[0,1,2]]:[[0,1,2],[0,2,3]]){
         for(const k of tri) out.p.push(...new THREE.Vector3(...a.slice(2+k*3,5+k*3).map(Number)).applyMatrix4(mat).toArray());
@@ -3390,7 +3397,7 @@ async function importModel(file){
         const out=new THREE.Vector3(...AXES[axisName]).normalize();
         const radialDist=p=>{ const r=p.center.clone().sub(pivot); return r.addScaledVector(out,-r.dot(out)).length(); };
         // シャフトに接する穴の形状を認識: 十字穴(axlehol*/axle)=固定で一緒に回る、丸穴(4-4cyli等)=低摩擦で一緒に回らない
-        const holeMatch=h=>Math.abs(h.a.dot(out))>.92&&lineDist(h.c,pivot,out)<2.2*scale&&Math.abs(h.c.clone().sub(pivot).dot(out))<40*scale;
+        const holeMatch=h=>Math.abs(h.a.dot(out))>.92&&lineDist(h.c,pivot,out)<2.5*scale&&Math.abs(h.c.clone().sub(pivot).dot(out))<40*scale;
         const shaftRole=p=>{
           if(p.teeth) return lineDist(p.center,pivot,out)<3.5*scale?'fixed':'free';
           const ax=(p.axleHoles||[]).some(holeMatch), rd=(p.roundHoles||[]).some(holeMatch);
@@ -3520,6 +3527,7 @@ async function importModel(file){
         const len=Math.max(30,Math.min(350,Math.round(maxProj/5)*5));
         const width=Math.max(10,Math.min(120,Math.round((maxSide-minSide)/5)*5));
         const mass=Math.max(15,Math.min(200,Math.round(count*8)));
+        console.info('[TrackLab arm]',{axisName,pivot:pivot.toArray().map(n=>+n.toFixed(1)),parts:parts.map(pt=>pt.ref.split('/').pop()+':'+shaftRole(pt))});
         return {adir,len,width,mass,armBoxes,parts,pivot:pivot.clone()};
       };
       // Assign remaining motors to aux port(s)
