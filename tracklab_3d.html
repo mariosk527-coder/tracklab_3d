@@ -3152,7 +3152,7 @@ async function readLDraw(text){
         const [x,y,z,A,B,C,D,E,F,G,H,I]=a.slice(2,14).map(Number);
         const child=mat.clone().multiply(new THREE.Matrix4().set(A,B,C,x,D,E,F,y,G,H,I,z,0,0,0,1));
         const ref=norm(a.slice(14).join(' ')), fname=ref.split('/').pop().toLowerCase(), base=fname.match(/^\d+/)?.[0], kind=!marked&&(PARTS[base]||(GEARS[base]?'gear':undefined));
-        if(/^[1-4]-4(edge|cyli|cylo|cylc|disc|ndis|ring\d*)\.dat$/.test(fname)){
+        if(/^4-4(edge|cyli|disc|ndis|ring\d*)\.dat$/.test(fname)){
           const e=child.elements, len=Math.hypot(e[4],e[5],e[6]);
           if(len){
             const h={c:new THREE.Vector3(e[12],e[13],e[14]),a:new THREE.Vector3(e[4],e[5],e[6]).divideScalar(len),r:Math.hypot(e[0],e[1],e[2])};
