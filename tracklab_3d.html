@@ -4285,7 +4285,17 @@ function registerMyBlockDef(mb){
     }
   };
   G.forBlock[callType] = (b) => {
-    const vals = args.map((a, i) => G.valueToCode(b, `ARG${i}`, 99) || (a.kind === 'bool' ? 'False' : '0'));
+    const vals = args.map((a, i) => {
+      let v = G.valueToCode(b, `ARG${i}`, 99);
+      if (!v) return a.kind === 'bool' ? 'False' : '0';
+      // 既存のテキストシャドウに入った数値文字列('100', '-3.5', '')を数値リテラルに変換
+      if (a.kind === 'num') {
+        const m = v.trim().match(/^(['"])(-?\d+(?:\.\d+)?)\1$/);
+        if (m) v = m[2];
+        else if (v.trim() === "''" || v.trim() === '""') v = '0';
+      }
+      return v;
+    });
     return `await ${fnName}(${vals.join(', ')})\n`;
   };
 }
@@ -4305,7 +4315,7 @@ function buildMyBlocksFlyout(){
     let ai = 0;
     for (const p of mb.parts) {
       if (p.kind === 'num') {
-        inputs[`ARG${ai}`] = { shadow: { type: 'text', fields: { TEXT: '' } } };
+        inputs[`ARG${ai}`] = { shadow: { type: 'math_number', fields: { NUM: 0 } } };
         ai++;
       } else if (p.kind === 'bool') {
         ai++;
