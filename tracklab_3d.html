@@ -3347,13 +3347,35 @@ async function importModel(file){
       const isHubRef=ref=>/^(55422|bb1142|67718|67719|51492|45601)/.test((ref||'').split('/').pop());
       const hubParts=(m.parts||[]).filter(p=>isHubRef(p.ref));
       const bodyMarks=[...tyres,...casters];
+      const partVerts=pt=>{
+        if(pt._vs) return pt._vs;
+        const vs=[], s=pt.pStart, e=pt.pEnd;
+        if(s===undefined||e===undefined||e<=s) return pt._vs=vs;
+        const cnt=(e-s)/3, step=Math.max(1,Math.floor(cnt/120));
+        for(let i=s;i<e;i+=3*step) vs.push([m.p[i],m.p[i+1],m.p[i+2]]);
+        return pt._vs=vs;
+      };
       const estimateArm=(pivot,axisName,shafts,curMotor)=>{
         const all=m.parts||[];
-        const touch=(a,b,t=2.2*scale)=>['x','y','z'].every(k=>a.min[k]<=b.max[k]+t&&b.min[k]<=a.max[k]+t);
+        const aabbTouch=(a,b,t=1.6*scale)=>['x','y','z'].every(k=>a.min[k]<=b.max[k]+t&&b.min[k]<=a.max[k]+t);
+        const touch=(a,b,t=1.6*scale)=>{
+          if(!aabbTouch(a,b,t)) return false;
+          const va=partVerts(a), vb=partVerts(b);
+          if(!va.length||!vb.length) return true;
+          const maxD2=(3.2*scale)**2;
+          for(let i=0;i<va.length;i++){
+            const ax=va[i][0], ay=va[i][1], az=va[i][2];
+            for(let j=0;j<vb.length;j++){
+              const dx=ax-vb[j][0], dy=ay-vb[j][1], dz=az-vb[j][2];
+              if(dx*dx+dy*dy+dz*dz<=maxD2) return true;
+            }
+          }
+          return false;
+        };
         const out=new THREE.Vector3(...AXES[axisName]).normalize();
         const radialDist=p=>{ const r=p.center.clone().sub(pivot); return r.addScaledVector(out,-r.dot(out)).length(); };
         // シャフトに接する穴の形状を認識: 十字穴(axlehol*/axle)=固定で一緒に回る、丸穴(4-4cyli等)=低摩擦で一緒に回らない
-        const holeMatch=h=>Math.abs(h.a.dot(out))>.92&&lineDist(h.c,pivot,out)<2.2*scale;
+        const holeMatch=h=>Math.abs(h.a.dot(out))>.92&&lineDist(h.c,pivot,out)<2.2*scale&&Math.abs(h.c.clone().sub(pivot).dot(out))<40*scale;
         const shaftRole=p=>{
           if(p.teeth) return lineDist(p.center,pivot,out)<3.5*scale?'fixed':'free';
           const ax=(p.axleHoles||[]).some(holeMatch), rd=(p.roundHoles||[]).some(holeMatch);
