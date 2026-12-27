@@ -3152,14 +3152,14 @@ async function readLDraw(text){
         const [x,y,z,A,B,C,D,E,F,G,H,I]=a.slice(2,14).map(Number);
         const child=mat.clone().multiply(new THREE.Matrix4().set(A,B,C,x,D,E,F,y,G,H,I,z,0,0,0,1));
         const ref=norm(a.slice(14).join(' ')), fname=ref.split('/').pop().toLowerCase(), base=fname.match(/^\d+/)?.[0], kind=!marked&&(PARTS[base]||(GEARS[base]?'gear':undefined));
-        if(/^4-4(edge|cyli|disc|ndis|ring\d*)\.dat$/.test(fname)){
+        if(/^[1-4]-4(edge|cyli|cylo|cylc|disc|ndis|ring\d*)\.dat$/.test(fname)){
           const e=child.elements, len=Math.hypot(e[4],e[5],e[6]);
           if(len){
             const h={c:new THREE.Vector3(e[12],e[13],e[14]),a:new THREE.Vector3(e[4],e[5],e[6]).divideScalar(len),r:Math.hypot(e[0],e[1],e[2])};
             if(/^4-4(edge|cyli|disc)\.dat$/.test(fname)) out.circ.push(h);
             if(h.r>=1.5&&h.r<=4.0) out.roundPrim.push(h);
           }
-        } else if(/^(peghole\w*|connhole\w*|pinhol\w*)\.dat$/.test(fname)){
+        } else if(/^(peghol\w*|connhol\w*|pinhol\w*|phole\w*|chole\w*)\.dat$/.test(fname)){
           const e=child.elements, len=Math.hypot(e[4],e[5],e[6]);
           if(len) out.roundPrim.push({c:new THREE.Vector3(e[12],e[13],e[14]),a:new THREE.Vector3(e[4],e[5],e[6]).divideScalar(len),r:Math.hypot(e[0],e[1],e[2])});
         } else if(/^(axlehol\w*|axleh\w*|axle)\.dat$/.test(fname)){
@@ -3565,7 +3565,7 @@ async function importModel(file){
         const len=Math.max(30,Math.min(350,Math.round(maxProj/5)*5));
         const width=Math.max(10,Math.min(120,Math.round((maxSide-minSide)/5)*5));
         const mass=Math.max(15,Math.min(200,Math.round(count*8)));
-        console.info('[TrackLab arm]',{axisName,pivot:pivot.toArray().map(n=>+n.toFixed(1)),parts:parts.map(pt=>pt.ref.split('/').pop()+':'+shaftRole(pt))});
+        console.info('[TrackLab arm]',{axisName,pivot:pivot.toArray().map(n=>+n.toFixed(1)),holes:{axle:all.reduce((t,pt)=>t+(pt.axleHoles?.length||0),0),round:all.reduce((t,pt)=>t+(pt.roundHoles?.length||0),0)},parts:parts.map(pt=>`${pt.ref.split('/').pop()}:${shaftRole(pt)}(a${pt.axleHoles?.length||0}/r${pt.roundHoles?.length||0})`)});
         return {adir,len,width,mass,armBoxes,parts,pivot:pivot.clone()};
       };
       // Assign remaining motors to aux port(s)
