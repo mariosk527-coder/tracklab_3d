@@ -228,6 +228,53 @@ body{height:100vh;height:100dvh;padding-top:env(safe-area-inset-top);padding-bot
 #expTable th{background:#f1f5f9;position:sticky;top:0;text-align:center;color:#334155}
 #expTable td.pass{color:#15803d;font-weight:700;text-align:center}
 #expTable td.fail{color:#b91c1c;font-weight:700;text-align:center}
+
+/* === 簡易ビルダー (TrackLab Builder) === */
+#msOverlay{position:fixed;inset:0;z-index:9200;background:#0f172a;color:#f1f5f9;display:flex;flex-direction:column;font-family:system-ui,-apple-system,sans-serif;overscroll-behavior:none;user-select:none;-webkit-user-select:none}
+#msCycle[hidden]{display:none!important}
+#msSnap[aria-pressed="true"]{background:#076550;color:#e7fff7;border-color:#20b991}
+#msJoint[hidden],#msEnd[hidden]{display:none!important}
+#msTip{position:absolute;bottom:10px;left:50%;transform:translateX(-50%);width:max-content;max-width:94%;font-size:12px;border-radius:20px;padding:6px 13px;background:#142337e8;color:white;pointer-events:none;text-align:center}
+#msTip.fit{background:#05654f}
+#msDepth{font:600 12px monospace;color:#86efce;margin:0 5px;white-space:nowrap}
+#msRelease{color:#fed7aa}
+#msOverlay[hidden]{display:none!important}
+.ms-top{display:flex;align-items:center;gap:6px;padding:6px 8px;background:#1e293b;border-bottom:1px solid #334155;flex-wrap:wrap;flex-shrink:0}
+.ms-title{font-weight:700;font-size:13px;color:#e2e8f0;margin-right:4px;white-space:nowrap}
+.ms-spacer{flex:1}
+.ms-btn{background:#334155;color:#f1f5f9;border:1px solid #475569;border-radius:7px;padding:6px 10px;font-size:12px;font-weight:600;min-height:36px;cursor:pointer;white-space:nowrap;touch-action:manipulation}
+.ms-btn:active{background:#475569;transform:scale(.97)}
+.ms-btn.primary{background:#0284c7;border-color:#0369a1;color:#fff}
+.ms-btn.primary:active{background:#0369a1}
+.ms-btn.warn{background:#b91c1c;border-color:#991b1b;color:#fff}
+.ms-btn.accent{background:#059669;border-color:#047857;color:#fff}
+.ms-btn:disabled{opacity:.4;cursor:default;transform:none}
+.ms-stage{flex:1;min-height:0;position:relative;overflow:hidden;touch-action:none}
+#msCanvas{width:100%;height:100%;display:block;touch-action:none}
+.ms-hud{position:absolute;left:8px;top:8px;background:#0f172acc;border:1px solid #334155;border-radius:8px;padding:4px 9px;font-size:11px;color:#cbd5e1;pointer-events:none;max-width:75vw;line-height:1.35}
+.ms-bottom{background:#1e293b;border-top:1px solid #334155;display:flex;flex-direction:column;flex-shrink:0;padding-bottom:env(safe-area-inset-bottom,0px)}
+.ms-xform{display:flex;align-items:center;gap:4px;padding:6px 8px;background:#162032;border-bottom:1px solid #334155;overflow-x:auto;-webkit-overflow-scrolling:touch;scrollbar-width:none}
+.ms-xform::-webkit-scrollbar{display:none}
+.ms-xform .ms-grp{display:flex;gap:3px;align-items:center;padding-right:6px;margin-right:2px;border-right:1px solid #334155;flex-shrink:0}
+.ms-xform .ms-grp:last-child{border-right:none;padding-right:0}
+.ms-xform .ms-lbl{font-size:10px;color:#94a3b8;font-weight:700;padding:0 2px}
+.ms-xform .ms-btn{min-height:36px;padding:5px 9px;font-size:12px}
+.ms-tabs{display:flex;gap:4px;padding:6px 8px 4px;overflow-x:auto;-webkit-overflow-scrolling:touch;scrollbar-width:none}
+.ms-tabs::-webkit-scrollbar{display:none}
+.ms-tab{background:#0f172a;color:#94a3b8;border:1px solid #334155;border-radius:16px;padding:5px 12px;font-size:12px;font-weight:700;min-height:32px;cursor:pointer;white-space:nowrap;flex-shrink:0;touch-action:manipulation}
+.ms-tab.active{background:#0284c7;border-color:#38bdf8;color:#fff}
+.ms-palette{display:flex;gap:6px;padding:4px 8px 8px;overflow-x:auto;-webkit-overflow-scrolling:touch;scrollbar-width:none}
+.ms-palette::-webkit-scrollbar{display:none}
+.ms-part{background:#0f172a;border:1px solid #334155;border-radius:8px;padding:6px 10px;min-height:48px;min-width:74px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;color:#f1f5f9;cursor:pointer;flex-shrink:0;touch-action:manipulation}
+.ms-preview{width:92px;height:56px;border-radius:5px;object-fit:contain;background:#e8edf3}.ms-part{flex:none;padding:5px}.ms-part:hover{border-color:#38bdf8}@media(max-height:540px){.ms-preview{width:60px;height:36px}.ms-part .ms-pid{display:none}}.ms-part:active{background:#1e3a5f;border-color:#38bdf8;transform:scale(.96)}
+.ms-part .ms-sw{width:18px;height:10px;border-radius:3px;border:1px solid #64748b}
+.ms-part .ms-pn{font-size:11px;font-weight:600;white-space:nowrap}
+.ms-part .ms-pid{font-size:9px;color:#a7b6cd;font-family:monospace}
+.ms-col-dot{width:22px;height:22px;border-radius:50%;border:2px solid #cbd5e1;display:inline-block;vertical-align:middle}
+@media (max-width:600px){
+  .ms-btn{padding:6px 8px;font-size:11px}
+  .ms-title{display:none}
+}
 </style>
 <script src="https://cdn.jsdelivr.net/npm/blockly@11.2.2/blockly_compressed.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/blockly@11.2.2/blocks_compressed.js"></script>
@@ -241,7 +288,7 @@ body{height:100vh;height:100dvh;padding-top:env(safe-area-inset-top);padding-bot
 </head><body>
 <header>
 <button id="panelToggle">☰ パネル</button><button id="new">新規</button><button id="open">開く</button><button id="save">保存</button><button id="pack">競技パック保存</button><input type="file" id="file" accept=".lab3d,.arena3d" hidden>
-<button id="play">物理再生</button><button id="stop">停止</button><button id="reset">初期位置</button><button id="run">Python実行</button>
+<button id="play">物理再生</button><button id="stop">停止</button><button id="reset">初期位置</button><button id="run">Python実行</button><button id="bMiniStudioTop" title="簡易ビルダー（テクニック/SPIKE/タイヤ/ホイール）">簡易ビルダー</button>
 <select id="fps" aria-label="FPS上限"><option>30</option><option>45</option><option selected>60</option></select>
 </header>
 <aside>
@@ -296,12 +343,14 @@ body{height:100vh;height:100dvh;padding-top:env(safe-area-inset-top);padding-bot
 <label>ローカル参照数<span id="localCount" style="font-weight:700">0 個</span></label>
 <div class="lib-btns">
   <button id="libSave">ブラウザに保存</button>
+  <button id="libFetchOnline" title="足りない .dat パーツだけ LDraw 公式から取得してブラウザに保存">オンライン取得</button>
   <button id="libExport" title="保存済みパーツをZIPで書き出し（移行・バックアップ用）">バックアップ書出</button>
   <button id="libClear">保存済みを消去</button>
   <button id="libUnlink" hidden>フォルダ記憶を解除</button>
 </div>
+<label style="font-size:11px;display:flex;align-items:center;gap:4px;margin:2px 0"><input type="checkbox" id="libAutoGen" checked> ライブラリ無し時に簡易形状を自動生成（スマホ向け）</label>
 <div style="font-size:10px;color:#475569;line-height:1.35;margin:2px 0">※ 同じURLの更新なら保存済みパーツは自動で残ります。別PC・別ファイルへの移行は「バックアップ書出」→「.dat / .zip 選択」で復元できます。</div>
-<button id="mreset">機体を標準の見た目に戻す</button><div id="mstat" style="white-space:pre-wrap"></div></fieldset>
+<button id="mreset">機体を標準の見た目に戻す</button> <button id="bMiniStudio" title="軽量・スマホ対応の簡易ビルダーを開く">簡易ビルダーを開く</button><div id="mstat" style="white-space:pre-wrap"></div></fieldset>
 <fieldset><legend>シーン一覧</legend><div id="list"></div></fieldset>
 <fieldset><legend>選択中の物体</legend><div id="props"></div><button id="focus">選択に寄る</button> <button id="floorAlign">底面を床に合わせる</button> <button id="dup" title="選択中の物体を複製 (Ctrl+D)">複製</button> <button id="del">削除</button></fieldset>
 <fieldset id="field"><legend>フィールド</legend>
@@ -462,6 +511,91 @@ body{height:100vh;height:100dvh;padding-top:env(safe-area-inset-top);padding-bot
 <button id="attach" hidden>ポートFに HUSKYLENS を取り付ける</button>
 <div id="huskyMain" hidden><canvas id="huskyView" width="320" height="240"></canvas><div id="huskyInfo"></div><div class="husky-angles"><label>上下<input id="huskyPitch" type="range" min="-90" max="90" step="1" value="0"><span id="huskyPitchV" class="hv">0°</span></label><label>左右<input id="huskyYaw" type="range" min="-180" max="180" step="1" value="0"><span id="huskyYawV" class="hv">0°</span></label></div><button id="learn">中央の色を学習</button> <button id="forget">学習を消去</button> <button id="huskyAngReset">角度0°</button><div class="husky-note">※ 3系・2系 Python / 拡張ブロック対応</div></div></div></div></main>
 <footer id="status"></footer><div id="panelBackdrop"></div><div id="toastMsg"></div>
+
+<div id="msOverlay" hidden role="dialog" aria-label="簡易ビルダー">
+  <div class="ms-top">
+    <span class="ms-title">簡易ビルダー（Technic / SPIKE）</span>
+    <button id="msSnap" class="ms-btn" aria-pressed="true" title="ピンや軸を接続。Altを押したままドラッグで一時解除">スナップ ON</button>
+    <button id="msGridBtn"  class="ms-btn" title="移動スナップ切替">8mm</button>
+    <button id="msUndo" class="ms-btn" title="元に戻す">↶ 戻す</button>
+    <button id="msRealBtn" class="ms-btn primary" title="セット別の収録数を確認">収録情報</button>
+    <button id="msThemeBtn" class="ms-btn" title="Studio背景の明暗を切替">暗背景</button>
+    <button id="msStarter" class="ms-btn" title="基本シャーシを読み込む">基本形</button>
+    <button id="msClear" class="ms-btn" title="すべてのパーツを消去">全消去</button>
+    <div class="ms-spacer"></div>
+    <button id="msExport" class="ms-btn" title="LDraw形式で保存">.ldr書出</button>
+    <button id="msApply" class="ms-btn accent" title="作った機体をシミュレーターに反映">機体に反映</button>
+    <button id="msClose" class="ms-btn">閉じる</button>
+  </div>
+  <div class="ms-xform" style="flex:none;white-space:nowrap;color:#9fead7;font-size:12px;gap:7px">
+    <select id="msMotor" aria-label="試運転するモーター" style="width:auto;flex:none"></select>
+    <button id="msRun" class="ms-btn primary">▶ 回す</button>
+    <button id="msReverse" class="ms-btn">逆転</button>
+    <input id="msRPM" type="range" min="-120" max="120" step="5" value="30" aria-label="回転速度 rpm" style="width:108px;flex:none">
+    <button class="ms-btn" id="msChain" title="二組のリンクを連動させる作例。戻すで復元">六節リンク</button>
+    <button class="ms-btn" id="msArm" title="走行用モーター2個とアーム用モーター1個。戻すで復元">アーム作例</button>
+    <button class="ms-btn" id="msBevel" title="直角伝達の作例に切替。戻すで復元できます">直角ギア作例</button>
+    <span id="msDriveInfo" aria-live="off"></span><button id="msExample" class="ms-btn" style="margin-left:auto" title="ギアの作例に切替。戻すで復元できます">ギア作例</button>
+  </div>
+  <div class="ms-xform" style="flex:none;color:#cbd5e1;white-space:nowrap;font-size:12px;gap:8px;padding-block:3px">
+    <label for="msLoad" title="全モーター共通。各伝達系の出力に加える抵抗トルク">出力負荷（共通）</label>
+    <input id="msLoad" type="range" min="0" max="40" step=".5" value="0" style="flex:none;width:115px">
+    <output id="msNm" style="min-width:66px"></output>
+    <label for="msFric">軸・ギア摩擦</label>
+    <input id="msFric" type="range" min="0" max="30" step=".25" value="1" style="flex:none;width:95px">
+    <output id="msFactor"></output><strong id="msTorque"></strong>
+  </div>
+  <div class="ms-xform" style="flex:none;white-space:nowrap;color:#cbd5e1;font-size:12px;gap:8px;padding-block:3px">
+    <label for="msGrip">タイヤ摩擦 μ</label>
+    <input type="range" id="msGrip" min="0" max="1.6" step=".05" value=".9" style="width:100px;flex:none">
+    <output id="msGripVal">0.90</output><button id="msGround" class="ms-btn" title="リンクの支点を持つビームを選択。機体に対して固定します">固定支点</button>
+    <button id="msClosePins" class="ms-btn" title="2Lピン(滑) の空き端と位置が合った丸穴を閉じます">関節を接続</button>
+    <span id="msWeight" title="ビルダー原点基準。ハブは電池込み、部品重量は推定値"></span>
+  </div>
+  <div class="ms-stage">
+    <canvas id="msCanvas"></canvas><div id="msTip" role="status"></div>
+    <div id="msHud" class="ms-hud">タップで選択 / 1本指で回転 / 2本指でズーム・移動</div>
+  </div>
+  <div class="ms-bottom">
+    <div id="msXform" class="ms-xform">
+      <button class="ms-btn" id="msEnd" hidden title="使う端を切り替える">両端</button>
+      <div class="ms-grp" id="msJoint" hidden>
+        <button class="ms-btn" id="msCycle" hidden></button><span id="msDepth"></span>
+        <button class="ms-btn" id="msIn">押し込む</button>
+        <button class="ms-btn" id="msOut">引き出す</button>
+        <button class="ms-btn" id="msRelease">外す</button>
+      </div>
+      <div class="ms-grp"><span class="ms-lbl">移動</span>
+        <button class="ms-btn" data-msmove="-1,0,0">-X</button>
+        <button class="ms-btn" data-msmove="1,0,0">+X</button>
+        <button class="ms-btn" data-msmove="0,-1,0">-Y</button>
+        <button class="ms-btn" data-msmove="0,1,0">+Y</button>
+        <button class="ms-btn" data-msmove="0,0,-1">-Z</button>
+        <button class="ms-btn" data-msmove="0,0,1">+Z</button>
+      </div>
+      <div class="ms-grp"><span class="ms-lbl">回転</span>
+        <button class="ms-btn" data-msrot="x">回X</button>
+        <button class="ms-btn" data-msrot="y">回Y</button>
+        <button class="ms-btn" data-msrot="z">回Z</button>
+      </div>
+      <div class="ms-grp">
+        <button id="msColorBtn" class="ms-btn" title="色を変更"><span id="msColorDot" class="ms-col-dot"></span></button>
+        <button id="msDup" class="ms-btn">複製</button>
+        <button id="msDel" class="ms-btn warn">削除</button>
+      </div>
+    </div>
+    <div id="msTabs" class="ms-tabs"><select id="msSet" aria-label="セット選択" class="ms-btn"><option value="">両セット</option><option value="45678">基本 45678</option><option value="45681">拡張 45681</option></select>
+      <button class="ms-tab active" data-mscat="spike">SPIKE</button>
+      <button class="ms-tab" data-mscat="wheel">タイヤ/ベルト</button>
+      <button class="ms-tab" data-mscat="gear">ギア</button>
+      <button class="ms-tab" data-mscat="beam">ビーム/板</button>
+      <button class="ms-tab" data-mscat="axle">軸/ピン</button>
+      <button class="ms-tab" data-mscat="conn">コネクタ</button>
+      <button class="ms-tab" data-mscat="other">その他</button>
+    </div>
+    <div id="msPalette" class="ms-palette"></div>
+  </div>
+</div>
 <script type="text/python" id="spike">
 import sys, types, json, asyncio, time, js, ast, inspect, re, math
 import operator as _op
@@ -1121,7 +1255,32 @@ function modelMesh(model, size) {
 function makeRobot(body, data) {
   const g = new THREE.Group();
   const k = data.chassis;
-  if (data.model) g.add(modelMesh(data.model));
+  if (data.model){
+    const skin=modelMesh(data.model);g.add(skin);
+    if(data.model.motion?.length){
+      const {position,normal}=skin.geometry.attributes,base=position.array.slice(),norm=normal.array.slice();
+      const v=new THREE.Vector3(),q=new THREE.Quaternion();
+      const tracks=data.model.motion.map(n=>({...n,p:new THREE.Vector3(...n.pivot),a:new THREE.Vector3(...n.axis),last:0}));
+      skin.frustumCulled=false;
+      g.syncDrive=pos=>{
+        let changed=false;
+        for(const t of tracks){
+          const deg=pos?.[t.port]||0;if(deg===t.last)continue;
+          t.last=deg;changed=true;
+          const f=followPath(t.path,deg*Math.PI/180,t.ratio),shift=new THREE.Vector3(...f.slice(1));
+          q.setFromAxisAngle(t.a,f[0]);
+          for(const [start,count] of t.ranges){
+            for(let i=start*3;i<(start+count)*3;i+=3){
+              v.fromArray(base,i).sub(t.p).applyQuaternion(q).add(t.p).add(shift).toArray(position.array,i);
+              v.fromArray(norm,i).applyQuaternion(q).toArray(normal.array,i);
+            }
+            position.addUpdateRange(start*3,count*3);normal.addUpdateRange(start*3,count*3);
+          }
+        }
+        if(changed)position.needsUpdate=normal.needsUpdate=true;
+      };
+    }
+  }
   if (k) {
     body.addShape(new CANNON.Box(V(...k.box.slice(3))), V(...k.box.slice(0, 3)));
     for (const [x, y, z, r] of [...k.wheels, ...k.casters]) body.addShape(new CANNON.Sphere(r), V(x, y, z));
@@ -1484,6 +1643,7 @@ function loop(now) {
   if (item) helper.setFromObject(item.mesh);
   const draw = dirty || viewChanged || playing || tab === 'wire'; // 変化がなければ描き直さない
   renderer.shadowMap.needsUpdate = dirty; dirty = false;
+  if(draw)for(const it of W.items)it.mesh.syncDrive?.(it.rt?.pos);
   if (draw) renderer.render(W.scene, camera);
   viewChanged = false;
   frames++;
@@ -1514,6 +1674,16 @@ function ensure(d){
   return d;
 }
 // ギア: "駆動:従動:効率:方向" をカンマ区切り(最大6段)
+// Torque is measured at the motor, in N m. Speed commands are regulated
+// up to the linear torque/speed envelope, with breakaway friction at rest.
+function loadedDrive(load,stall,free,command,omega,h){
+  const drag=load.external+load.friction*(Math.abs(omega)<.005?1.25:1);
+  const limit=Math.max(0,free*(1-drag/stall));
+  const target=Math.sign(command)*Math.min(Math.abs(command),limit);
+  const next=target+(omega-target)*Math.exp(-h/load.time);
+  const speed=Math.abs(next)<.005&&target===0?0:next;
+  return {speed,drag,stuck:!!command&&!speed&&!limit};
+}
 function motorSpec(d,c){
   let ratio=c.rev?-1:1, eff=1;
   for(const s of c.gears.split(',').slice(0,6)){
@@ -1534,7 +1704,15 @@ function setup(){
     const d=ensure(item.data), b=item.body;
     b.allowSleep=false; b.collisionFilterGroup=2;
     b.shapes.slice(1).forEach(s=>s.material=zero);
-    const rt=item.rt={cmd:{},load:[0,0],contact:[0,0],arms:{}};
+    const rt=item.rt={pos:{},cmd:{},load:[0,0],contact:[0,0],arms:{}};
+    rt.links=(d.model?.linkages||[]).map(l=>{
+      const body=new CANNON.Body({type:CANNON.Body.KINEMATIC,material:zero,collisionFilterGroup:2,collisionFilterMask:~2});
+      const yaw=new CANNON.Quaternion();yaw.setFromAxisAngle(vec([0,1,0]),l.yaw);
+      for(const bx of l.boxes)body.addShape(new CANNON.Box(vec(bx.s).scale(.5)),vec(bx.p),yaw);
+      W.physics.addBody(body);arms.push(body);
+      return {...l,body,axis:vec(l.axis),pivot:vec(l.pivot),center:vec(l.center)};
+    });
+    for(const l of rt.links)poseLink(item,l,0,0);
     for(const p of PORTS){
       const c=d.ports[p];
       if(c.role!=='aux'||!c.arm) continue;
@@ -1577,6 +1755,35 @@ function setup(){
       moveArm(item,p,0);
     }
   }
+}
+function followPath(path,angle,ratio){
+  if(!path)return [angle*ratio,0,0,0];
+  const points=angle<0?path.minus:path.plus;
+  const x=Math.min(points.length-1,Math.abs(angle)/path.step),i=Math.floor(x);
+  const a=points[i],b=points[i+1]||a;
+  return a.map((v,j)=>v+(b[j]-v)*(x-i));
+}
+function poseLink(item,l,angle,speed){
+  const b=item.body,q=new CANNON.Quaternion(),body=l.body;
+  const f=followPath(l.path,angle,l.ratio),g=followPath(l.path,angle+speed*.001,l.ratio);
+  q.setFromAxisAngle(l.axis,f[0]);
+  const pos=b.pointToWorldFrame(l.pivot.vadd(vec(f.slice(1))));
+  body.position.copy(pos);b.quaternion.mult(q,body.quaternion);body.aabbNeedsUpdate=true;
+  b.getVelocityAtWorldPoint(pos,body.velocity);
+  body.velocity.vadd(b.vectorToWorldFrame(vec(g.slice(1).map((v,i)=>(v-f[i+1])*1000))),body.velocity);
+  b.angularVelocity.vadd(b.vectorToWorldFrame(l.axis).scale((g[0]-f[0])*1000),body.angularVelocity);
+}
+function linkTorque(item,links,angle){
+  let torque=0;
+  for(const l of links){
+    const b=item.body,q=new CANNON.Quaternion();
+    const at=t=>{const f=followPath(l.path,t,l.ratio);q.setFromAxisAngle(l.axis,f[0]);return b.vectorToWorldFrame(q.vmult(l.center).vadd(vec(f.slice(1))))};
+    const offset=at(angle),gravity=vec([0,-.0981*l.grams,0]);
+    torque+=at(angle+.001).vsub(at(angle-.001)).dot(gravity)/.2;
+    // The assembled mass already includes the beam at angle zero.
+    b.applyTorque(offset.vsub(b.vectorToWorldFrame(l.center)).cross(gravity));
+  }
+  return torque;
 }
 function moveArm(item,p,h){
   const c=item.data.ports[p], a=item.rt.arms[p], b=item.body, spec=motorSpec(item.data,c);
@@ -1627,6 +1834,63 @@ function moveArm(item,p,h){
     a.body.position.copy(pos); b.quaternion.mult(lq,a.body.quaternion);
   }
 }
+// Wheel dynamics in SI. Cannon uses decimetres, hence the factors of ten.
+// Solve the longitudinal contact impulse for a rolling wheel, then cap
+// the combined longitudinal and lateral forces by available road grip.
+function tread(item,role,i,h,shape,o,n){
+  const {data:d,rt,body:b}=item;
+  const row=rt.traction??=[0,1].map(()=>({speed:0,pct:0}));
+  const a=row[i],r=shape.radius*.1;
+  const rel=b.vectorToWorldFrame(vec([o.x,o.y-shape.radius,o.z]));
+  const x=b.vectorToWorldFrame(vec([1,0,0])),z=b.vectorToWorldFrame(vec([0,0,1]));
+  x.y=z.y=0;x.normalize();z.normalize();
+  const v=b.getVelocityAtWorldPoint(b.position.vadd(rel),new CANNON.Vec3());
+  const road=v.dot(x)*.1,side=v.dot(z)*.1;
+  if(!i){
+    const speed=b.velocity.dot(x)*.1;
+    rt.accel=(rt.accel||0)*.9+.1*(speed-(rt.lastV??speed))/h;rt.lastV=speed;
+  }
+  let ground=.8;
+  for(const c of W.physics.contacts)if(c.si===shape||c.sj===shape){
+    const surface=(c.si===shape?c.bj:c.bi).material?.friction;
+    if(surface>=0)ground=surface;
+  }
+  const normal=n?rt.load[i]*.1:0,grip=Math.max(0,d.mu)*ground*normal;
+  const ports=allByRole(d,role).filter(p=>d.model.connected?.[p]);
+  a.connected=!!ports.length;
+  const motors=ports.map(p=>({p,m:motorSpec(d,d.ports[p])}));
+  // Wheel and reflected motor inertia, expressed as equivalent tread mass.
+  const inertia=(r>.035?.024:.012)+motors.reduce((s,{m})=>s+.000018/(r*m.ratio)**2,0);
+  let driveForce=0; a.pct=0;a.blocked=false;
+  for(const {p,m} of motors){
+    const load=d.model.loads?.[p],cmd=(rt.cmd[p]||0)*Math.sign(m.ratio);
+    const target=cmd*m.free;
+    const drag=load?(load.external+load.friction*(Math.abs(a.speed)<.05?1.25:1))/Math.max(.0001,(MOTORS[d.ports[p].motor]?.[0]||.12)*d.volt/7.3):0;
+    const capacity=Math.max(0,1-Math.max(0,Math.sign(target-a.speed)*a.speed/Math.max(.001,m.free)));
+    const gain=m.stall/r/Math.max(.001,m.free*r);
+    const pull=(target-a.speed)*r*gain/(1+gain*h/inertia);
+    const opposing=pull*target>0?drag:0;
+    const force=Math.sign(pull)*Math.min(Math.abs(pull),m.stall/r*Math.max(0,capacity-opposing));
+    driveForce+=force;
+    a.pct=Math.max(a.pct,100*Math.min(1,Math.abs(force)*r/Math.max(.0001,m.stall)+(cmd?drag:0)));
+    if(cmd&&Math.abs(a.speed)<.05&&a.pct>98)a.blocked=true;
+  }
+  const roll=Math.min(grip,.018*normal)*Math.max(-1,Math.min(1,road/.025));
+  const predicted=a.speed*r+h*(driveForce-roll)/inertia;
+  const needed=(predicted-road)/(h*(1/inertia+2/b.mass));
+  const lateral=Math.max(-grip,Math.min(grip,-side*b.mass*.20/h));
+  const limit=Math.sqrt(Math.max(0,grip**2-lateral**2));
+  const F=Math.max(-limit,Math.min(limit,needed));
+  a.speed=(predicted-h*F/inertia)/r;
+  a.slip=Math.abs(a.speed*r-road)>.04;
+  for(const {p,m} of motors){
+    (rt.speeds??={})[p]=a.speed/m.ratio;
+    rt.pos[p]=(rt.pos[p]||0)+rt.speeds[p]*h*180/Math.PI;
+  }
+  if(n)b.applyForce(x.scale(F*10).vadd(z.scale(lateral*10)),rel);
+}
+
+
 function drive(h){
   for(const item of W.items.filter(i=>i.rt)){
     const d=item.data, b=item.body, rt=item.rt;
@@ -1636,6 +1900,32 @@ function drive(h){
       for(const [role,v] of [['left',f+t],['right',f-t]])for(const p of allByRole(d,role)) rt.cmd[p]=Math.max(-1,Math.min(1,v))*.6;
       for(const p in rt.arms) rt.cmd[p]=(k('q')-k('e'))*.6;
     }
+    for(const [p,load] of Object.entries(d.model?.loads||{})){
+      const c=d.ports[p];
+      if(c.role!=='aux'||rt.arms[p])continue;
+      if(!rt.py)rt.cmd[p]=d===selected?((+keys.has('q'))-(+keys.has('e')))*(rt.links.some(l=>l.port===p)?.14:.6):0;
+      const spec=motorSpec(d,c),free=spec.free/Math.abs(spec.ratio);
+      const speeds=rt.speeds??={};rt.pos??={};
+      const links=rt.links.filter(l=>l.port===p),angle=(rt.pos[p]||0)*Math.PI/180,cmd=rt.cmd[p]||0;
+      const tau=linkTorque(item,links,angle);
+      const state=loadedDrive({...load,external:load.external+Math.max(0,-Math.sign(cmd)*tau)},spec.stall*Math.abs(spec.ratio),free,cmd*free,speeds[p]||0,h);
+      if(links.length&&!cmd)state.speed=0;
+      let next=angle+state.speed*h;
+      const limits=links[0]?.limits;
+      if(limits&&(next<limits[0]||next>limits[1])){
+        next=Math.max(limits[0],Math.min(limits[1],next));state.speed=0;
+      }
+      for(const l of links){
+        poseLink(item,l,next,state.speed);
+        l.body.updateAABB();
+        if(l.body.aabb.lowerBound.y<0){
+          const low=l.body.aabb.lowerBound.y;poseLink(item,l,angle,0);l.body.updateAABB();
+          if(low<l.body.aabb.lowerBound.y){next=angle;state.speed=0;break}
+        }
+      }
+      for(const l of links)poseLink(item,l,next,state.speed);
+      speeds[p]=state.speed;rt.pos[p]=next*180/Math.PI;
+    }
     const lw=b.angularVelocity, inv=b.quaternion.inverse(), av=inv.vmult(lw);
     av.x=Math.max(-2,Math.min(2,av.x)); av.z=Math.max(-2,Math.min(2,av.z)); b.quaternion.vmult(av,lw);
     ['left','right'].forEach((role,i)=>{
@@ -1643,6 +1933,9 @@ function drive(h){
       let N=0, n=0;
       for(const c of W.physics.contacts) if(c.si===shape||c.sj===shape){ N+=c.multiplier; n++; }
       rt.load[i]+=(Math.max(0,N)-rt.load[i])*.3; rt.contact[i]=n;
+      if(d.model?.balance&&d.chassis){
+        tread(item,role,i,h,shape,o,n);return;
+      }
       if(!n) return;
       const rel=b.vectorToWorldFrame(vec([o.x,o.y-r,o.z]));
       const fwd=b.vectorToWorldFrame(vec([1,0,0])), side=b.vectorToWorldFrame(vec([0,0,1]));
@@ -1656,7 +1949,10 @@ function drive(h){
         if(rt.pos) rt.pos[p]=(rt.pos[p]??0)+vf/r/m.ratio*h*180/Math.PI;
         const target=(rt.cmd[p]??0)*m.free*Math.sign(m.ratio)*r;
         const want=(target-vf)*k/ps.length;
-        const lim=m.stall*100/r*(want*vf>0?Math.max(0,1-Math.abs(vf/r)/m.free):1);
+        const load=d.model?.loads?.[p];
+        const remaining=want*vf>0?Math.max(0,1-Math.abs(vf/r)/m.free):1;
+        const drag=load?(load.external+load.friction*(Math.abs(vf)<.001?1.25:1))/(MOTORS[d.ports[p].motor]?.[0]*d.volt/7.3||.12):0;
+        const lim=m.stall*100/r*Math.max(0,remaining-(target*want>0?drag:0));
         F+=Math.max(-lim,Math.min(lim,want));
       }
       if(Math.abs(F)>max) F=Math.sign(F)*max*.82;
@@ -1677,7 +1973,7 @@ function telemetry(){
     arrow.position.copy(item.mesh.localToWorld(new THREE.Vector3(...c.pos).divideScalar(100)));
     arrow.setDirection((c.role==='vision'?huskyBasis(c).dir:new THREE.Vector3(...AXES[c.dir])).applyQuaternion(item.mesh.quaternion));
   }
-  let M=d.mass; const s=[0,0,0];
+  let M=d.mass; const s=(d.model?.balance?.center||[0,0,0]).map(x=>x*M);
   for(const p in item.rt.arms){
     const c=d.ports[p], a=item.rt.arms[p], m=c.mass+c.load; M+=m;
     const u=new THREE.Vector3(...AXES[c.adir]).applyAxisAngle(new THREE.Vector3(...AXES[c.dir]),a.angle).toArray();
@@ -1688,6 +1984,23 @@ function telemetry(){
   const fwd=b.vectorToWorldFrame(vec([1,0,0]));
   t+=`\n前方速度 ${(b.velocity.dot(fwd)*100).toFixed(0)} mm/s`;
   ['左','右'].forEach((n,i)=>t+=`\n${n}タイヤ  接地${item.rt.contact[i]}点  ${(item.rt.load[i]*.1).toFixed(2)} N`);
+  if(d.model?.balance){t='組立時の重心 XYZ  '+d.model.balance.builderCenter.map(x=>x.toFixed(1)).join(' / ')+' mm'+t.slice(t.indexOf(String.fromCharCode(10)))}
+  if(item.rt.traction){
+    t+=String.fromCharCode(10)+'質量 '+M.toFixed(1)+' g　加速度 '+(item.rt.accel||0).toFixed(2)+' m/s²';
+    item.rt.traction.forEach((a,i)=>{
+      t+=String.fromCharCode(10)+(i?'右':'左')+' '+Math.round(a.speed*30/Math.PI)+' rpm　負荷 '+Math.round(a.pct)+'%　'+(a.slip?'空転':a.blocked?'停止':a.connected?'駆動':'自由輪');
+    });
+  }
+  for(const p of new Set(item.rt.links.map(l=>l.port))){
+    const l=item.rt.links.find(x=>x.port===p);
+    const bars=item.rt.links.filter(x=>x.port===p&&x.path);
+    if(bars.length){
+      const rad=(item.rt.pos[p]||0)*Math.PI/180;
+      t+=String.fromCharCode(10)+'リンク '+p+'　入力 '+Math.round(rad*180/Math.PI)+'°　各節 '+bars.map(x=>Math.round(followPath(x.path,rad,x.ratio)[0]*180/Math.PI)+'°').join(' / ');
+      continue;
+    }
+    t+=String.fromCharCode(10)+'アーム '+p+'  '+((item.rt.pos[p]||0)*l.ratio).toFixed(1)+'°　Q / E';
+  }
   $('tele').textContent=t;
 }
 function wire(){
@@ -1729,7 +2042,9 @@ function wire(){
     field('ギア段',c,'gears','text');
     box.append('書式 駆動:従動:効率:方向 例 12:36:0.9:1, 8:24');
   }
-  if(c.role==='aux'){
+  if(c.role==='aux'&&d.model?.linkages?.some(l=>l.port===port)){
+    const note=document.createElement('div');note.textContent='組立アーム連動中　Q / E で操作';box.append(note);
+  }else if(c.role==='aux'){
     field('簡易アーム',c,'arm','checkbox');
     if(c.arm){ field('長さ mm',c,'len'); sel('アーム方向',Object.keys(AXES),c.adir,v=>c.adir=v);
       field('幅 mm',c,'width'); field('質量 g',c,'mass'); field('先端の荷物 g',c,'load');
@@ -1766,6 +2081,16 @@ for(const [id,name] of [['tabEdit','edit'],['tabWire','wire'],['tabPy','py'],['t
 
 // ===== Python 実行 (ステップ3) =====
 const TEMPLATE={
+  '六節リンク(3系)':`from hub import port
+import motor, runloop
+
+async def main():
+    await motor.run_for_degrees(port.C, 25, 60)
+    await runloop.sleep_ms(500)
+    await motor.run_for_degrees(port.C, -25, 60)
+
+runloop.run(main())
+`,
 '直進(3系)':`from hub import port
 import motor_pair, runloop
 
@@ -1916,6 +2241,10 @@ function control(item,h){
       const sign=Math.sign(j.v);
       let speed=Math.abs(j.v), stop=!sign;
       if(j.goal!==null){
+        const stopAt=rt.links.find(l=>l.port===p)?.limits;
+        if(stopAt&&sign&&sign*(stopAt[sign>0?1:0]*180/Math.PI-rt.pos[p])<.001){
+          print('ポート '+p+' は可動範囲の端で停止しました');stop=true;
+        }
         const moved=(rt.pos[p]-j.start)*sign, rem=j.goal-moved;
         speed=Math.min(speed,Math.max(30,Math.sqrt(1200*Math.max(0,rem))));
         const fr=Math.min(...j.g.list.map(([q,k])=>r.jobs[q]===k&&k.goal?(rt.pos[q]-k.start)*Math.sign(k.v)/k.goal:1));
@@ -1928,7 +2257,7 @@ function control(item,h){
     }
     rt.cmd[p]=Math.max(-1,Math.min(1,v*Math.PI/180/(spec.free/Math.abs(spec.ratio))));
     if(rt.arms[p]) rt.pos[p]=rt.arms[p].angle/spec.ratio*180/Math.PI;
-    else if(c.role==='aux') rt.pos[p]+=v*h;
+    else if(c.role==='aux'&&!d.model?.loads?.[p]) rt.pos[p]+=v*h;
   }
 }
 const rc=new THREE.Raycaster(); let pix={};
@@ -1975,13 +2304,13 @@ function send(r){
     stable:b.velocity.length()<.05&&b.angularVelocity.length()<.05,motors:{},color:{},dist:{},force:{},arms:{},com:r.com??[0,0,0]};
   for(const p of PORTS){
     const c=d.ports[p];
-    if(['left','right','aux'].includes(c.role)) s.motors[p]=[rt.pos[p]??0,(rt.cmd[p]??0)*motorSpec(d,c).free/Math.abs(motorSpec(d,c).ratio)*180/Math.PI];
+    if(['left','right','aux'].includes(c.role)) s.motors[p]=[rt.pos[p]??0,rt.speeds?.[p]!=null?rt.speeds[p]*180/Math.PI:(rt.cmd[p]??0)*motorSpec(d,c).free/Math.abs(motorSpec(d,c).ratio)*180/Math.PI];
     if(c.role==='color') s.color[p]=colorAt(probe(item,c,.4));
     if(c.role==='distance'){ const h=probe(item,c,20); s.dist[p]=h?Math.round(h.distance*100):-1; }
     if(c.role==='force'){ const h=probe(item,c,.1); s.force[p]=h?Math.round((1-h.distance/.1)*100):0; }
     if(rt.arms[p]){ const a=rt.arms[p]; s.arms[p]=[a.angle*180/Math.PI,a.torque,a.pct]; }
   }
-  let M=d.mass; const sum=[0,0,0];
+  let M=d.mass; const sum=(d.model?.balance?.center||[0,0,0]).map(x=>x*M);
   for(const p in rt.arms){
     const c=d.ports[p], m=c.mass+c.load; M+=m;
     const u=new THREE.Vector3(...AXES[c.adir]).applyAxisAngle(new THREE.Vector3(...AXES[c.dir]),rt.arms[p].angle).toArray();
@@ -3008,7 +3337,7 @@ function initFiles(){
 }
 // ===== OBJ / LDraw 読込 =====
 const GEARS={'3647':8,'10928':8,'32270':12,'6589':12,'94925':16,'4019':16,'32269':20,'32198':20,'18575':20,'3648':24,'46372':28,'32498':36,'3649':40};
-const PARTS={'39367':'tyre','99948':'caster','54675':'motorL','54696':'motorM','68488':'motorS','37308':'color','37316':'distance','37312':'force'};
+const PARTS={'49295':'tyre','52629':'caster','39367':'tyre','99948':'caster','54675':'motorL','54696':'motorM','68488':'motorS','37308':'color','37316':'distance','37312':'force'};
 const LCOL={0:0x1b2a34,1:0x1e5aa8,2:0x00852b,3:0x069d9f,4:0xb40000,5:0xd3359d,6:0x543324,7:0x9ba19d,8:0x6d6e5c,10:0x58ab41,14:0xfac80a,15:0xf4f4f4,19:0xd7ba8c,25:0xd67923,27:0xa5ca18,71:0xa0a5a9,72:0x646767,322:0x68c3e2};
 let library=new Map(), dbp;
 let metaDbp=null;
@@ -3135,13 +3464,72 @@ function findShaft(circles,center){
   const end=best.line.reduce((m,y)=>Math.abs(off(y))>Math.abs(off(m))?y:m);
   return {pos:end.c.clone(),dir:best.x.a.clone().multiplyScalar(Math.sign(off(end))||1)};
 }
-async function readLDraw(text){
-  const files=new Map(), main=split(text,files), out={p:[],c:[],marks:[],parts:[],axleHoles:[],roundPrim:[],circ:[],missing:new Set()};
+let lastMissingParts=[], lastModelFile=null;
+function pushBoxTris(out,mat,col,sx,sy,sz,ox=0,oy=0,oz=0){
+  const hx=sx/2, hy=sy/2, hz=sz/2;
+  const v=[
+    [ox-hx,oy-hy,oz-hz],[ox+hx,oy-hy,oz-hz],[ox+hx,oy+hy,oz-hz],[ox-hx,oy+hy,oz-hz],
+    [ox-hx,oy-hy,oz+hz],[ox+hx,oy-hy,oz+hz],[ox+hx,oy+hy,oz+hz],[ox-hx,oy+hy,oz+hz]
+  ].map(a=>new THREE.Vector3(...a).applyMatrix4(mat).toArray());
+  const f=[[0,1,2,3],[5,4,7,6],[4,0,3,7],[1,5,6,2],[3,2,6,7],[4,5,1,0]];
+  for(const [a,b,c,d] of f){
+    out.p.push(...v[a],...v[b],...v[c],...v[a],...v[c],...v[d]);
+    out.c.push(col,col);
+  }
+}
+function pushCylTris(out,mat,col,r,len,axis='x',seg=10){
+  const hl=len/2;
+  const pt=(ang,s)=>{
+    const u=Math.cos(ang)*r, w=Math.sin(ang)*r;
+    const raw=axis==='x'?[s,u,w]:axis==='y'?[u,s,w]:[u,w,s];
+    return new THREE.Vector3(...raw).applyMatrix4(mat).toArray();
+  };
+  const c0=new THREE.Vector3(...(axis==='x'?[-hl,0,0]:axis==='y'?[0,-hl,0]:[0,0,-hl])).applyMatrix4(mat).toArray();
+  const c1=new THREE.Vector3(...(axis==='x'?[hl,0,0]:axis==='y'?[0,hl,0]:[0,0,hl])).applyMatrix4(mat).toArray();
+  for(let i=0;i<seg;i++){
+    const a0=i/seg*Math.PI*2, a1=(i+1)/seg*Math.PI*2;
+    const p0=pt(a0,-hl), p1=pt(a1,-hl), q0=pt(a0,hl), q1=pt(a1,hl);
+    out.p.push(...p0,...p1,...q1,...p0,...q1,...q0,...c0,...p1,...p0,...c1,...q0,...q1);
+    out.c.push(col,col,col,col);
+  }
+}
+function addFallbackGeom(out,mat,col,fname,kind,teeth){
+  const b=fname.match(/^(\d+)/)?.[1]||'';
+  if(kind==='tyre'||b==='39367'){ pushCylTris(out,mat,col,70,35,'x',14); return; }
+  if(kind==='caster'||b==='99948'){ pushCylTris(out,mat,col,22,22,'y',10); return; }
+  if(kind==='gear'||teeth){ pushCylTris(out,mat,col,Math.max(10,(teeth||12)*1.25),16,'y',14); return; }
+  if(b==='54675'){ pushBoxTris(out,mat,col,80,80,180); return; }
+  if(b==='54696'){ pushBoxTris(out,mat,col,60,80,140); return; }
+  if(b==='68488'){ pushBoxTris(out,mat,col,60,60,100); return; }
+  if(/^(55422|bb1142|67718|67719)/.test(b)){ pushBoxTris(out,mat,col,140,80,220); return; }
+  if(b==='37308'||b==='37316'||b==='37312'){ pushBoxTris(out,mat,col,60,60,80); return; }
+  const axLen={'32062':40,'4519':60,'3705':80,'32073':100,'3706':120,'44294':140,'3707':160,'60485':180,'3737':200,'23948':220,'3708':240,'15462':110,'6587':60,'87083':80}[b];
+  if(axLen){ pushCylTris(out,mat,col,6,axLen,'z',8); return; }
+  if(/^(2780|6558|11214|43093|3673|32556|32054|4274)$/.test(b)){ pushCylTris(out,mat,col,6,b==='6558'||b==='11214'||b==='32556'?60:40,'z',8); return; }
+  const beamL={'41677':40,'32523':60,'32449':80,'32524':140,'40490':180,'32525':220,'32278':300,'32271':140,'32009':160,'6629':120}[b];
+  if(beamL){ pushBoxTris(out,mat,col,20,20,beamL); return; }
+  if(b==='64179'){ pushBoxTris(out,mat,col,100,20,140); return; }
+  if(b==='55615'||b==='48989'||b==='32184'){ pushBoxTris(out,mat,col,60,20,60); return; }
+  pushBoxTris(out,mat,col,20,20,20);
+}
+const builderSources=new WeakMap();
+async function readLDraw(text,localParts){
+  let partIndex=0;
+  const files=new Map(), main=split(text,files), out={p:[],c:[],marks:[],parts:[],axleHoles:[],roundPrim:[],circ:[],missing:new Set(),fallbackCount:0};
   async function walk(name,mat,color,depth,marked){
     if(depth>20) return;
     if(!files.has(name)){
       const t=await partText(name);
-      if(t===undefined){ out.missing.add(name); return; }
+      if(t===undefined){
+        out.missing.add(name);
+        if(($('libAutoGen')?.checked!==false)&&name.endsWith('.dat')&&depth>0&&!marked){
+          const fname=name.split('/').pop().toLowerCase(), base=fname.match(/^\d+/)?.[0];
+          const k=PARTS[base]||(GEARS[base]?'gear':undefined);
+          addFallbackGeom(out,mat,col,fname,k,GEARS[base]);
+          out.fallbackCount++;
+        }
+        return;
+      }
       files.set(name,t.split(/\r?\n/));
     }
     for(const line of files.get(name)){
@@ -3172,12 +3560,30 @@ async function readLDraw(text){
           }
         }
         const start=out.p.length, cStart=out.c.length, cs=out.circ.length, ah=out.axleHoles.length, rh=out.roundPrim.length;
-        await walk(ref,child,col,depth+1,marked||!!kind);
+        if(localParts&&depth===0){
+          const model=localParts[partIndex++];
+          const drive=model.userData.drive;
+          const ranges=[];
+          if(drive)(out.motion??=[]).push({...drive,index:partIndex-1,ranges});
+          model.updateMatrixWorld(true);
+          const v=new THREE.Vector3();
+          model.traverse(m=>{
+            if(!m.isMesh)return;
+            const geo=m.geometry, pos=geo.attributes.position, idx=geo.index;
+            const color=m.material.color.getHex();
+            if(drive&&(!drive.rotor||m.userData.rotor))ranges.push([out.p.length/3,idx?idx.count:pos.count]);
+            for(let j=0;j<(idx?idx.count:pos.count);j++){
+              v.fromBufferAttribute(pos,idx?idx.getX(j):j).applyMatrix4(m.matrixWorld);
+              out.p.push(v.x,v.y,v.z);
+              if(j%3===2)out.c.push(color);
+            }
+          });
+        }else await walk(ref,child,col,depth+1,marked||!!kind);
         if(kind){
           const box=new THREE.Box3();
           for(let i=start;i<out.p.length;i+=3) box.expandByPoint(new THREE.Vector3(...out.p.slice(i,i+3)));
           if(box.isEmpty()) box.expandByPoint(new THREE.Vector3().applyMatrix4(child));
-          out.marks.push({kind,center:box.getCenter(new THREE.Vector3()),size:box.getSize(new THREE.Vector3()),mat:child.clone(),ref,shaft:kind.startsWith('motor')?findShaft(out.circ.slice(cs),box.getCenter(new THREE.Vector3())):null});
+          out.marks.push({index:partIndex-1,kind,center:box.getCenter(new THREE.Vector3()),size:box.getSize(new THREE.Vector3()),mat:child.clone(),ref,shaft:kind.startsWith('motor')?findShaft(out.circ.slice(cs),box.getCenter(new THREE.Vector3())):null});
           if(kind==='gear'&&!box.isEmpty()){
             const inv=child.clone().invert(), local=new THREE.Box3();
             for(let i=start;i<out.p.length;i+=3) local.expandByPoint(new THREE.Vector3(...out.p.slice(i,i+3)).applyMatrix4(inv));
@@ -3219,6 +3625,7 @@ function readOBJ(text){
 async function importModel(file){
   const msg=t=>$('mstat').textContent=t;
   try{
+    lastModelFile=file;
     msg('読込中…');
     const ext=file.name.split('.').pop().toLowerCase(), scale=+$('mscale').value||1;
     let m;
@@ -3229,10 +3636,10 @@ async function importModel(file){
       const key=Object.keys(zip).find(k=>/(^|\/)model\.ldr$/i.test(k))??Object.keys(zip).find(k=>/\.(ldr|mpd)$/i.test(k));
       if(!key) throw new Error('.io 内にモデルがありません');
       m=await readLDraw(strFromU8(zip[key]).replace(/^\uFEFF/,''));
-    } else m=await readLDraw(await file.text());
+    } else m=await readLDraw(await file.text(),builderSources.get(file));
     if(!m.p.length) throw new Error('形状がありません。parts / p フォルダを指定してください');
     m.p=m.p.map(v=>v*scale); m.marks.forEach(k=>{ k.center.multiplyScalar(scale); k.size.multiplyScalar(scale); k.shaft?.pos.multiplyScalar(scale); }); (m.parts||[]).forEach(pt=>{ pt.center.multiplyScalar(scale); pt.size.multiplyScalar(scale); pt.min.multiplyScalar(scale); pt.max.multiplyScalar(scale); pt.axleHoles?.forEach(h=>h.c.multiplyScalar(scale)); pt.roundHoles?.forEach(h=>h.c.multiplyScalar(scale)); });
-    const asRobot=$('mtarget').value==='robot';
+    const asRobot=!!builderSources.get(file)||$('mtarget').value==='robot';let spinYaw=0;
     const robotData=selected?.type==='robot'?selected:list.find(d=>d.type==='robot');
     if(asRobot&&!robotData) throw new Error('機体がありません');
     const tyres=m.marks.filter(k=>k.kind==='tyre').slice(0,2), casters=m.marks.filter(k=>k.kind==='caster');
@@ -3243,7 +3650,7 @@ async function importModel(file){
       if(casters.length&&mean(casters).applyAxisAngle(Y,yaw).x>mean(tyres).applyAxisAngle(Y,yaw).x) yaw+=Math.PI;
       const q=new THREE.Vector3();
       for(let i=0;i<m.p.length;i+=3){ q.set(m.p[i],m.p[i+1],m.p[i+2]).applyAxisAngle(Y,yaw); m.p[i]=q.x; m.p[i+1]=q.y; m.p[i+2]=q.z; }
-      const yawM=new THREE.Matrix4().makeRotationY(yaw);
+      spinYaw=yaw;const yawM=new THREE.Matrix4().makeRotationY(yaw);
       m.marks.forEach(k=>{ k.center.applyAxisAngle(Y,yaw); k.shaft?.pos.applyAxisAngle(Y,yaw); k.shaft?.dir.applyAxisAngle(Y,yaw); k.axis?.applyAxisAngle(Y,yaw); if(k.mat) k.mat.premultiply(yawM); });
       (m.parts||[]).forEach(pt=>{
         const b=new THREE.Box3();
@@ -3258,14 +3665,21 @@ async function importModel(file){
     for(let i=0;i<m.p.length;i+=3) box.expandByPoint(new THREE.Vector3(m.p[i],m.p[i+1],m.p[i+2]));
     const size=box.getSize(new THREE.Vector3()), origin=box.getCenter(new THREE.Vector3());
     const wheels=asRobot&&tyres.length===2;
+    const balance=builderSources.get(file)?.balance;
     if(wheels){
       const c=tyres[0].center.clone().add(tyres[1].center).multiplyScalar(.5), bottom=Math.min(box.min.y,c.y-tyres[0].size.y/2);
       origin.set(c.x-25,bottom+35,c.z);
     } else if(asRobot) origin.y=box.min.y+35;
+    const datum=origin.clone();
+    if(wheels&&balance)origin.fromArray(balance.center).multiplyScalar(scale).applyAxisAngle(new THREE.Vector3(0,1,0),spinYaw);
     const rel=v=>v.clone().sub(origin).toArray().map(n=>n/100);
     const model={p:m.p.map((v,i)=>Math.round((v-origin.getComponent(i%3))*10)),c:m.c,box:size.toArray().map(n=>Math.max(1,n))};
     if(asRobot){
       const d=ensure(robotData); d.model=model; delete d.chassis;
+      if(balance){
+        d.mass=Math.max(1,Math.round(balance.grams*10)/10);d.mu=balance.mu;
+        if(wheels)model.balance={center:origin.clone().sub(datum).toArray(),builderCenter:balance.center,grams:d.mass};
+      }
       const nearestAxisName=v=>{
         let best='+X', bd=-Infinity;
         for(const [name,arr] of Object.entries(AXES)){
@@ -3294,10 +3708,17 @@ async function importModel(file){
       const detectedNotes=[];
       const usedPorts=new Set();
       const motors=m.marks.filter(k=>k.kind.startsWith('motor'));
+      for(const mk of motors){
+        const shaft=m.motion?.find(n=>n.index===mk.index&&n.rotor);
+        if(shaft){
+          const v=a=>new THREE.Vector3(...a).applyAxisAngle(new THREE.Vector3(0,1,0),spinYaw);
+          mk.shaft={pos:v(shaft.pivot).multiplyScalar(scale),dir:v(shaft.axis)};
+        }
+      }
       if(wheels){
         const W3=tyres.map(k=>[...rel(k.center),k.size.y/200]), bottom=W3[0][1]-W3[0][3];
         let C=casters.map(k=>[rel(k.center)[0],bottom+.1,rel(k.center)[2],.1]);
-        if(!C.length) C=[[-.65,bottom+.1,-.3,.1],[-.65,bottom+.1,.3,.1]];
+        if(!C.length) C=[-.3,.3].map(z=>[W3[0][0]-.9,bottom+.1,z+(W3[0][2]+W3[1][2])/2,.1]);
         const a=rel(box.min), b=rel(box.max); a[1]=bottom+.1;
         d.chassis={wheels:W3,casters:C,box:[0,1,2].map(i=>(a[i]+b[i])/2).concat([0,1,2].map(i=>Math.max(.05,(b[i]-a[i])/2)))};
         // Assign nearest detected motor to each drive wheel (left/right)
@@ -3310,11 +3731,17 @@ async function importModel(file){
           d.ports[p].dir=i===0?'-Z':'+Z';
           if(availM.length){
             availM.sort((x,y)=>x.center.distanceTo(tyres[i].center)-y.center.distanceTo(tyres[i].center));
-            const mk=availM.shift();
+            const wheel=m.motion?.find(n=>n.index===tyres[i].index);
+            const order=wheel?availM.findIndex(x=>x.index===wheel.source):-1;
+            const mk=availM.splice(Math.max(0,order),1)[0];
+            if(m.motion){
+              d.ports[p].gears=order>=0&&wheel.stages?Math.abs(wheel.ratio)+':1:'+(.9**wheel.stages)+':'+Math.sign(wheel.ratio):'';
+              if(model.balance)(model.connected??={})[p]=order>=0;
+            }
             d.ports[p].motor=mk.kind.slice(5);
             d.ports[p].dir=detectPartDir(mk);
             if(mk.shaft){ d.ports[p].pos=rel(mk.shaft.pos).map(n=>Math.round(n*100)); d.ports[p].dir=nearestAxisName(mk.shaft.dir); }
-            mk._assigned=true;
+            mk._assigned=true;mk.port=p;
             detectedNotes.push(`${p}=${role==='left'?'左モーター':'右モーター'}(${d.ports[p].motor}/${d.ports[p].dir})`);
           }
         });
@@ -3587,10 +4014,11 @@ async function importModel(file){
         if(!p||usedPorts.has(p)) p=PORTS.find(x=>!usedPorts.has(x)&&d.ports[x].role!=='vision');
         if(!p) continue;
         usedPorts.add(p);
-        d.ports[p].role='aux';
+        mk.port=p;d.ports[p].role='aux';
         d.ports[p].motor=mk.kind.slice(5);
         d.ports[p].pos=rel(mk.shaft?.pos??mk.center).map(n=>Math.round(n*100));
         d.ports[p].dir=mk.shaft?nearestAxisName(mk.shaft.dir):detectPartDir(mk);
+        if(m.motion){d.ports[p].arm=false;delete d.ports[p].armModel;delete d.ports[p].armBoxes;d.ports[p].gears='';continue}
         let armEst=null, pick=null;
         const train=mk.shaft?gearTrain(mk.shaft):[];
         if(mk.shaft){
@@ -3653,6 +4081,50 @@ async function importModel(file){
         }
         if(bc.length) d.model={p:bp,c:bc,box:model.box};
       }
+      if(m.motion){
+        const spin=v=>new THREE.Vector3(...v).applyAxisAngle(new THREE.Vector3(0,1,0),spinYaw);
+        model.loads={};
+        const direction={};
+        for(const mk of motors){
+          if(!mk.port)continue;
+          const root=m.motion.find(n=>n.index===mk.index);
+          if(root?.load)model.loads[mk.port]=root.load;
+          const tyre=m.motion.find(n=>n.source===mk.index&&tyres.some(t=>t.index===n.index));
+          direction[mk.port]=tyre&&spin(tyre.axis).z>0?-1:1;
+        }
+        model.motion=m.motion.map(n=>{
+          const port=motors.find(k=>k.index===n.source)?.port;
+          const axis=spin(n.axis);
+          const wheel=port&&['left','right'].includes(d.ports[port].role);
+          let path;
+          if(n.path){
+            const map=rows=>rows.map(([a,...p])=>[a,...spin(p).multiplyScalar(scale*.01).toArray()]);
+            path={step:n.path.step,plus:map(n.path.plus),minus:map(n.path.minus)};
+          }
+          if(n.arm&&port&&!wheel){
+            const pivot=spin(n.pivot).multiplyScalar(scale);
+            const offset=v=>spin(v).multiplyScalar(scale).sub(pivot).multiplyScalar(.01).toArray();
+            const list=(model.linkages??=[]);
+            list.push({port,path,limits:n.limits,pivot:rel(pivot),axis:axis.toArray(),ratio:n.ratio,grams:n.arm.grams,center:offset(n.arm.center),
+              boxes:n.arm.boxes.map(b=>({p:offset(b.p),s:b.s.map(v=>v*scale*.01)})),yaw:spinYaw});
+          }
+          return {port,path,ranges:n.ranges,pivot:rel(spin(n.pivot).multiplyScalar(scale)),axis:axis.toArray(),ratio:n.ratio*(wheel?direction[port]:1)};
+        }).filter(n=>n.port);
+      }
+      if(model.linkages?.length){
+        detectedNotes.push('アーム '+[...new Set(model.linkages.map(l=>l.port))].join('・')+'（Q / E）');
+        // Keep the swinging tip out of the static chassis collision box.
+        if(d.chassis){
+          const fixed=new THREE.Box3(),skip=new Set();
+          for(const n of m.motion)if(n.arm)for(const [start,count] of n.ranges)for(let k=start;k<start+count;k++)skip.add(k);
+          const pt=new THREE.Vector3();
+          for(let k=0;k<m.p.length;k+=3)if(!skip.has(k/3))fixed.expandByPoint(pt.fromArray(m.p,k));
+          if(!fixed.isEmpty()){
+            const lo=rel(fixed.min),hi=rel(fixed.max);lo[1]=d.chassis.box[1]-d.chassis.box[4];
+            d.chassis.box=lo.map((v,k)=>(v+hi[k])/2).concat(lo.map((v,k)=>Math.max(.05,(hi[k]-v)/2)));
+          }
+        }
+      }
       // Assign sensors (color, distance, force) with auto position & orientation
       const roleLabel={color:'カラー',distance:'距離',force:'力'};
       for(const k of m.marks){
@@ -3667,12 +4139,14 @@ async function importModel(file){
         detectedNotes.push(`${p}=${roleLabel[k.kind]}(${d.ports[p].dir})`);
       }
       d._autoWireNote=detectedNotes.length?`\n自動配線反映: ${detectedNotes.join(', ')}`:'';
-      d.pos[1]=35; rebuild(); select(d);
+      d.pos[1]=model.balance?Math.max(...d.chassis.wheels.map(w=>(w[3]-w[1])*100)):35;
+      rebuild(); select(d);
     } else {
       const d={id:nextId++,type:'model',pos:[0,model.box[1]/2,0],rot:[0,0,0],size:[...model.box],mass:100,rest:.2,fric:1,fixed:false,model};
       list.push(d); rebuild(); select(d);
     }
-    msg(`読込完了。タイヤ${tyres.length}、キャスター${casters.length}を検出`+(asRobot&&!wheels?'（タイヤが2個未満なので車輪は標準の位置）':'')+(asRobot&&robotData._autoWireNote||'')+(m.missing.size?`\n見つからない部品 ${m.missing.size}: ${[...m.missing].slice(0,5).join(', ')}`:''));
+    lastMissingParts=[...(m.missing||[])];
+    msg(`読込完了。タイヤ${tyres.length}、キャスター${casters.length}を検出`+(asRobot&&!wheels?'（タイヤが2個未満なので車輪は標準の位置）':'')+(m.fallbackCount?`\n簡易形状で自動補完: ${m.fallbackCount}個（本物の形状が必要なら「オンライン取得」）`:'')+(asRobot&&robotData._autoWireNote||'')+(m.missing.size?`\n未取得の部品 ${m.missing.size}: ${[...m.missing].slice(0,5).join(', ')}`:''));
   }catch(e){ msg(`読み込めませんでした: ${e.message}`); }
 }
 async function saveLibraryToBrowser(){
@@ -3933,6 +4407,35 @@ function initModels(){
     });
   }
   $('libSave').onclick=saveLibraryToBrowser;
+async function fetchMissingOnline(){
+  const msg=t=>$('mstat').textContent=t;
+  const targets=[...new Set(lastMissingParts.filter(n=>n.endsWith('.dat')))].slice(0,120);
+  if(!targets.length){ showToast('先に .io / .ldr を読み込んでください（未取得パーツがありません）'); return; }
+  const base='https://library.ldraw.org/library/official/';
+  let saved=0, failed=0;
+  for(let i=0;i<targets.length;i++){
+    const name=targets[i];
+    msg(`オンライン取得中… (${i+1}/${targets.length}) ${name}`);
+    let text=null;
+    for(const dir of ['parts/','p/']){
+      try{
+        const r=await fetch(base+dir+name);
+        if(r.ok){ text=await r.text(); break; }
+      }catch{}
+    }
+    if(text){
+      try{ await db('readwrite',st=>st.put(text,name)); saved++; }catch{ failed++; }
+    } else failed++;
+  }
+  await updateLibCounts();
+  if(saved>0){
+    msg(`オンライン取得完了: ${saved}個を保存（失敗 ${failed}個）。モデルを再読み込みします…`);
+    if(lastModelFile) await importModel(lastModelFile);
+  } else {
+    msg(`オンライン取得できませんでした（失敗 ${failed}個）。オフラインまたはCORS制限の可能性があります。簡易形状自動生成のまま利用できます。`);
+  }
+}
+$('libFetchOnline').onclick=fetchMissingOnline;
   $('libExport').onclick=async()=>{
     const btn=$('libExport'); btn.disabled=true;
     try{
@@ -3977,7 +4480,7 @@ function initModels(){
       $('mstat').textContent=`消去に失敗しました: ${err?.message||err}`;
     }
   };
-  $('mreset').onclick=()=>{ if(selected?.type!=='robot') return; delete selected.model; delete selected.chassis; rebuild(); };
+  $('mreset').onclick=()=>{ if(selected?.type!=='robot') return; if(selected.model?.balance){selected.mass=650;selected.pos[1]=35}delete selected.model; delete selected.chassis; rebuild(); };
 }
 // ===== ビジュアル(ブロック)エディター + 拡張機能 =====
 let bws=null;
@@ -4661,5 +5164,2494 @@ for(const [name,fn] of [['Blocks',initBlocks],['Models',initModels],['Husky',ini
   try{ fn(); }catch(e){ console.error('Init failed:',name,e); showToast(`初期化エラー(${name}): ${e?.message||e}`,5000); }
 }
 requestAnimationFrame(loop);
+
+// === 簡易ビルダー (TrackLab Builder: Technic / SPIKE / Tyres / Wheels) ===
+(()=>{
+  const MS_COLORS=[14,322,26,0,15,71,72,4,1,2,19,70,179,41,47];
+  const MS_LCOL_EXTRA={26:0x923978,70:0x582a12,179:0x898788,41:0x7fd1ea,47:0xeaf4ff};
+  // LEGO SPIKE Prime 基本セット (45678-1) & 拡張セット (45681-1) のみ収録
+  const MS_PARTS=[
+    // === SPIKE (基本45678 / 拡張45681) ===
+    {id:'53444c01',name:'ラージハブ',cat:'spike',set:'45678',col:14,k:'hub',w:88,h:32,d:56},
+    {id:'55422c01',name:'バッテリー',cat:'spike',set:'45678',col:14,k:'box',w:72,h:18,d:48},
+    {id:'54675',name:'Lモーター',cat:'spike',set:'共通',col:322,k:'box',w:72,h:40,d:32},
+    {id:'54696',name:'Mモーター',cat:'spike',set:'45678',col:322,k:'box',w:72,h:24,d:32},
+    {id:'37308',name:'カラーS',cat:'spike',set:'共通',col:0,k:'box',w:32,h:24,d:24},
+    {id:'37316',name:'距離S',cat:'spike',set:'45678',col:0,k:'box',w:40,h:24,d:32},
+    {id:'37312',name:'力S',cat:'spike',set:'45678',col:0,k:'box',w:32,h:24,d:24},
+    {id:'39881c01',name:'USBケーブル',cat:'spike',set:'45678',col:15,k:'cyl',r:2,len:48,axis:'x'},
+
+    // === タイヤ / ホイール / キャスター / ゴムベルト ===
+    {id:'39367',name:'ホイール56×14',cat:'wheel',set:'45678',col:15,k:'tyre',r:28,len:14,axis:'z'},
+    {id:'49295',name:'大ホイール88×14',cat:'wheel',set:'45681',col:15,k:'tyre',r:44,len:14,axis:'z'},
+    {id:'56903',name:'小ホイール18×8',cat:'wheel',set:'45678',col:15,k:'wheel',r:9,len:8,axis:'z'},
+    {id:'61254',name:'タイヤ24×7',cat:'wheel',set:'45678',col:0,k:'wheel',r:12,len:7,axis:'z'},
+    {id:'4185',name:'プーリー',cat:'wheel',set:'45678',col:0,k:'wheel',r:12,len:6,axis:'z'},
+    {id:'2815',name:'プーリータイヤ',cat:'wheel',set:'45678',col:0,k:'wheel',r:13.5,len:5,axis:'z'},
+    {id:'39370',name:'キャスター枠',cat:'wheel',set:'共通',col:322,k:'box',w:24,h:16,d:24},
+    {id:'52629',name:'キャスター球19',cat:'wheel',set:'共通',col:15,k:'ball',r:9.5},
+    {id:'x90',name:'ベルト特大',cat:'wheel',set:'45678',col:14,k:'ring',r:16,tube:1.8},
+    {id:'x37',name:'ベルト中',cat:'wheel',set:'45681',col:4,k:'ring',r:12,tube:1.5},
+    {id:'x71',name:'ベルト小',cat:'wheel',set:'45681',col:15,k:'ring',r:8,tube:1.3},
+
+    // === ギア / ターンテーブル ===
+    {id:'32270',name:'12t両ベベル',cat:'gear',set:'共通',col:0,k:'gear',r:6.5,len:8,t:12},
+    {id:'6589',name:'12tベベル',cat:'gear',set:'45681',col:19,k:'gear',r:6.5,len:6,t:12},
+    {id:'32269',name:'20t両ベベル',cat:'gear',set:'共通',col:19,k:'gear',r:10.5,len:8,t:20},
+    {id:'32198',name:'20tベベル',cat:'gear',set:'45681',col:19,k:'gear',r:10.5,len:6,t:20},
+    {id:'35185',name:'20tクラッチ',cat:'gear',set:'45681',col:1,k:'gear',r:10.5,len:8,t:20},
+    {id:'46372',name:'28t両ベベル',cat:'gear',set:'共通',col:71,k:'gear',r:14.5,len:8,t:28},
+    {id:'32498',name:'36t両ベベル',cat:'gear',set:'共通',col:0,k:'gear',r:18.5,len:8,t:36},
+    {id:'64781',name:'ラック1×13',cat:'gear',set:'45678',col:0,k:'beam',w:104,h:8,d:8},
+    {id:'87761',name:'ラック1×7',cat:'gear',set:'45681',col:0,k:'beam',w:56,h:8,d:8},
+    {id:'24121',name:'曲面ラック11×11',cat:'gear',set:'45681',col:0,k:'ring',r:44,tube:4},
+    {id:'99010',name:'ターン28t上',cat:'gear',set:'45681',col:0,k:'gear',r:14.7,len:15.6,t:28},
+    {id:'99009',name:'ターン28t下',cat:'gear',set:'45681',col:71,k:'gear',r:14,len:4,t:24},
+    {id:'88738',name:'ターン60t上',cat:'gear',set:'45681',col:0,k:'gear',r:30.7,len:16,t:60},
+    {id:'18939',name:'ターン60t下',cat:'gear',set:'45681',col:71,k:'gear',r:30.7,len:16,t:60},
+
+    // === ビーム / フレーム / パネル ===
+    {id:'18654',name:'1×1スペーサ',cat:'beam',set:'45681',col:0,k:'cyl',r:3.8,len:8,axis:'z'},
+    {id:'60483',name:'1×2ビーム',cat:'beam',set:'45678',col:322,k:'beam',w:16,h:8,d:8},
+    {id:'32523',name:'1×3ビーム',cat:'beam',set:'共通',col:14,k:'beam',w:24,h:8,d:8},
+    {id:'32316',name:'1×5ビーム',cat:'beam',set:'共通',col:26,k:'beam',w:40,h:8,d:8},
+    {id:'32524',name:'1×7ビーム',cat:'beam',set:'共通',col:322,k:'beam',w:56,h:8,d:8},
+    {id:'40490',name:'1×9ビーム',cat:'beam',set:'共通',col:0,k:'beam',w:72,h:8,d:8},
+    {id:'32525',name:'1×11ビーム',cat:'beam',set:'共通',col:26,k:'beam',w:88,h:8,d:8},
+    {id:'41239',name:'1×13ビーム',cat:'beam',set:'共通',col:322,k:'beam',w:104,h:8,d:8},
+    {id:'32278',name:'1×15ビーム',cat:'beam',set:'共通',col:0,k:'beam',w:120,h:8,d:8},
+    {id:'32140',name:'L字2×4',cat:'beam',set:'共通',col:14,k:'lbeam',w:32,h:8,d:16},
+    {id:'32526',name:'L字3×5',cat:'beam',set:'共通',col:322,k:'lbeam',w:40,h:8,d:24},
+    {id:'32348',name:'屈曲1×7',cat:'beam',set:'共通',col:0,k:'lbeam',w:48,h:8,d:24},
+    {id:'32271',name:'屈曲1×9(7-3)',cat:'beam',set:'共通',col:14,k:'lbeam',w:56,h:8,d:24},
+    {id:'6629',name:'屈曲1×9(6-4)',cat:'beam',set:'45681',col:15,k:'lbeam',w:56,h:8,d:32},
+    {id:'32009',name:'二重屈曲11.5',cat:'beam',set:'共通',col:0,k:'beam',w:92,h:8,d:16},
+    {id:'60484',name:'T字3×3',cat:'beam',set:'共通',col:0,k:'tbeam',w:24,h:8,d:24},
+    {id:'14720',name:'H字3×5',cat:'beam',set:'共通',col:71,k:'frame',w:40,h:8,d:24},
+    {id:'99773',name:'三角3×5薄',cat:'beam',set:'45681',col:14,k:'beam',w:40,h:4,d:24},
+    {id:'64179',name:'フレーム5×7',cat:'beam',set:'共通',col:0,k:'frame',w:56,h:8,d:40},
+    {id:'39794',name:'フレーム7×11',cat:'beam',set:'共通',col:26,k:'frame',w:88,h:8,d:56},
+    {id:'39790',name:'フレーム11×15',cat:'beam',set:'共通',col:322,k:'frame',w:120,h:8,d:88},
+    {id:'65817',name:'メーカー板11×15',cat:'beam',set:'45681',col:26,k:'box',w:120,h:8,d:88},
+    {id:'15458',name:'パネル板3×11',cat:'beam',set:'45678',col:0,k:'box',w:88,h:8,d:24},
+    {id:'39369',name:'パネル板11×19',cat:'beam',set:'45678',col:14,k:'box',w:152,h:8,d:88},
+    {id:'11954',name:'曲面パネル11×3',cat:'beam',set:'45678',col:322,k:'box',w:88,h:12,d:24},
+    {id:'24119',name:'曲面パネル7×3',cat:'beam',set:'45681',col:0,k:'box',w:56,h:12,d:24},
+    {id:'2739a',name:'リンク1×6',cat:'beam',set:'45678',col:0,k:'beam',w:48,h:4,d:6},
+    {id:'39789',name:'ブロック2×4穴',cat:'beam',set:'共通',col:1,k:'box',w:32,h:9.6,d:16},
+    {id:'3738',name:'プレート2×8穴',cat:'beam',set:'45678',col:0,k:'box',w:64,h:3.2,d:16},
+
+    // === 軸 / ピン / ブッシュ ===
+    {id:'32062',name:'2L軸',cat:'axle',set:'共通',col:4,k:'cyl',r:2.4,len:16,axis:'z'},
+    {id:'4519',name:'3L軸',cat:'axle',set:'共通',col:14,k:'cyl',r:2.4,len:24,axis:'z'},
+    {id:'3705',name:'4L軸',cat:'axle',set:'共通',col:0,k:'cyl',r:2.4,len:32,axis:'z'},
+    {id:'87083',name:'4Lストップ軸',cat:'axle',set:'45681',col:72,k:'cyl',r:2.6,len:32,axis:'z'},
+    {id:'32073',name:'5L軸',cat:'axle',set:'共通',col:71,k:'cyl',r:2.4,len:40,axis:'z'},
+    {id:'15462',name:'5Lストップ軸',cat:'axle',set:'45681',col:70,k:'cyl',r:2.6,len:40,axis:'z'},
+    {id:'3706',name:'6L軸',cat:'axle',set:'45681',col:4,k:'cyl',r:2.4,len:48,axis:'z'},
+    {id:'44294',name:'7L軸',cat:'axle',set:'45678',col:14,k:'cyl',r:2.4,len:56,axis:'z'},
+    {id:'3707',name:'8L軸',cat:'axle',set:'45678',col:0,k:'cyl',r:2.4,len:64,axis:'z'},
+    {id:'55013',name:'8Lストップ軸',cat:'axle',set:'45681',col:72,k:'cyl',r:2.6,len:64,axis:'z'},
+    {id:'60485',name:'9L軸',cat:'axle',set:'45678',col:71,k:'cyl',r:2.4,len:72,axis:'z'},
+    {id:'23948',name:'11L軸',cat:'axle',set:'45678',col:14,k:'cyl',r:2.4,len:88,axis:'z'},
+    {id:'3708',name:'12L軸',cat:'axle',set:'45681',col:4,k:'cyl',r:2.4,len:96,axis:'z'},
+    {id:'50450',name:'32L軸',cat:'axle',set:'45681',col:0,k:'cyl',r:2.4,len:256,axis:'z'},
+    {id:'2780',name:'2Lピン(摩擦)',cat:'axle',set:'共通',col:0,k:'cyl',r:2.8,len:16,axis:'z'},
+    {id:'61332',name:'2Lピン(中央溝なし)',cat:'axle',set:'共通',col:0,k:'cyl',r:2.8,len:16,axis:'z'},
+    {id:'3673',name:'2Lピン(滑)',cat:'axle',set:'45681',col:71,k:'cyl',r:2.8,len:16,axis:'z'},
+    {id:'4274',name:'1/2ピン',cat:'axle',set:'45681',col:1,k:'cyl',r:2.8,len:8,axis:'z'},
+    {id:'6558',name:'3Lピン(摩擦)',cat:'axle',set:'共通',col:1,k:'cyl',r:2.8,len:24,axis:'z'},
+    {id:'32556',name:'3Lピン(滑)',cat:'axle',set:'45681',col:19,k:'cyl',r:2.8,len:24,axis:'z'},
+    {id:'32054',name:'3Lストッパー',cat:'axle',set:'共通',col:71,k:'cyl',r:3.2,len:24,axis:'z'},
+    {id:'87082',name:'3L中央穴',cat:'axle',set:'45678',col:71,k:'cyl',r:2.8,len:24,axis:'z'},
+    {id:'43093',name:'軸ピン(摩擦)',cat:'axle',set:'45681',col:1,k:'cyl',r:2.7,len:16,axis:'z'},
+    {id:'3749',name:'軸ピン(滑)',cat:'axle',set:'45678',col:19,k:'cyl',r:2.7,len:16,axis:'z'},
+    {id:'18651',name:'軸2+ピン',cat:'axle',set:'45678',col:0,k:'cyl',r:2.7,len:24,axis:'z'},
+    {id:'11214',name:'軸1+ピン2',cat:'axle',set:'45681',col:4,k:'cyl',r:2.7,len:24,axis:'z'},
+    {id:'6628a',name:'ボールピン',cat:'axle',set:'45678',col:0,k:'ball',r:5.2},
+    {id:'3713',name:'ブッシュ1L',cat:'axle',set:'共通',col:71,k:'cyl',r:4,len:8,axis:'z'},
+    {id:'4265c',name:'ブッシュ1/2',cat:'axle',set:'45681',col:14,k:'cyl',r:4,len:4,axis:'z'},
+
+    // === コネクタ ===
+    {id:'32013',name:'角度#1(180°)',cat:'conn',set:'45678',col:71,k:'box',w:20,h:8,d:8},
+    {id:'32034',name:'角度#2(180°)',cat:'conn',set:'45678',col:0,k:'box',w:20,h:8,d:8},
+    {id:'32016',name:'角度#3(157°)',cat:'conn',set:'45681',col:322,k:'box',w:20,h:8,d:8},
+    {id:'32192',name:'角度#4(135°)',cat:'conn',set:'45678',col:15,k:'box',w:20,h:8,d:8},
+    {id:'32015',name:'角度#5(112°)',cat:'conn',set:'45681',col:0,k:'box',w:20,h:8,d:8},
+    {id:'32014',name:'角度#6(90°)',cat:'conn',set:'共通',col:14,k:'lbeam',w:16,h:8,d:16},
+    {id:'6536',name:'垂直コネクタ',cat:'conn',set:'45681',col:0,k:'box',w:16,h:8,d:8},
+    {id:'32291',name:'二重垂直',cat:'conn',set:'45681',col:0,k:'box',w:16,h:12,d:8},
+    {id:'41678',name:'二重分割垂直',cat:'conn',set:'45681',col:4,k:'box',w:16,h:16,d:8},
+    {id:'63869',name:'三重垂直',cat:'conn',set:'45681',col:71,k:'box',w:24,h:12,d:8},
+    {id:'42003',name:'垂直3L(2穴)',cat:'conn',set:'45681',col:4,k:'beam',w:24,h:8,d:8},
+    {id:'32184',name:'垂直3L(中穴)',cat:'conn',set:'共通',col:15,k:'beam',w:24,h:8,d:8},
+    {id:'6538c',name:'軸コネクタ2L',cat:'conn',set:'共通',col:15,k:'cyl',r:4,len:16,axis:'z'},
+    {id:'62462',name:'丸コネクタ2L',cat:'conn',set:'共通',col:14,k:'cyl',r:4,len:16,axis:'z'},
+    {id:'6553',name:'レバー軸繋ぎ',cat:'conn',set:'45681',col:71,k:'box',w:16,h:8,d:8},
+    {id:'32039',name:'軸穴コネクタ',cat:'conn',set:'45681',col:0,k:'box',w:16,h:8,d:8},
+    {id:'22961',name:'1L軸付ハブ',cat:'conn',set:'45681',col:15,k:'box',w:16,h:8,d:8},
+    {id:'98585',name:'丸軸コネクタ',cat:'conn',set:'45681',col:0,k:'cyl',r:6,len:16,axis:'z'},
+    {id:'87408',name:'トグルジョイント',cat:'conn',set:'45681',col:0,k:'box',w:16,h:8,d:16},
+    {id:'45590',name:'ゴム軸繋ぎ',cat:'conn',set:'45678',col:0,k:'box',w:16,h:8,d:8},
+    {id:'49283',name:'配線クリップ',cat:'conn',set:'共通',col:1,k:'box',w:12,h:8,d:8},
+    {id:'39793',name:'ブロック1×3×3',cat:'conn',set:'共通',col:0,k:'box',w:24,h:8,d:24},
+    {id:'48989',name:'垂直3L+4ピン',cat:'conn',set:'共通',col:71,k:'box',w:24,h:8,d:16},
+    {id:'65489',name:'垂直3L+4ピン(角穴)',cat:'conn',set:'共通',col:71,k:'box',w:24,h:8,d:16},
+    {id:'55615',name:'L字+4ピン',cat:'conn',set:'共通',col:71,k:'lbeam',w:24,h:8,d:24},
+    {id:'49130',name:'L字+4ピン(縦リブ)',cat:'conn',set:'共通',col:71,k:'lbeam',w:24,h:8,d:24},
+
+    // === その他 (装飾・システム) ===
+    {id:'3003',name:'ブロック2×2',cat:'other',set:'45681',col:0,k:'box',w:16,h:9.6,d:16},
+    {id:'4282',name:'プレート2×16',cat:'other',set:'45678',col:26,k:'box',w:128,h:3.2,d:16},
+    {id:'3941',name:'丸ブロック2×2',cat:'other',set:'共通',col:15,k:'cyl',r:8,len:9.6,axis:'y'},
+    {id:'4032',name:'丸プレート2×2',cat:'other',set:'45678',col:322,k:'cyl',r:8,len:3.2,axis:'y'},
+    {id:'15535',name:'丸タイル2×2穴',cat:'other',set:'共通',col:0,k:'cyl',r:8,len:3.2,axis:'y'},
+    {id:'18674',name:'丸タイル2×2開',cat:'other',set:'共通',col:15,k:'cyl',r:8,len:3.2,axis:'y'},
+    {id:'14769pb0209',name:'渦巻タイル2×2',cat:'other',set:'45678',col:15,k:'cyl',r:8,len:3.2,axis:'y'},
+    {id:'98138pb074',name:'目タイル(黒)',cat:'other',set:'45678',col:0,k:'cyl',r:4,len:3.2,axis:'y'},
+    {id:'98138pb066',name:'目タイル(白)',cat:'other',set:'45678',col:15,k:'cyl',r:4,len:3.2,axis:'y'},
+    {id:'85984',name:'スロープ1×2',cat:'other',set:'45678',col:14,k:'box',w:16,h:6.4,d:8},
+    {id:'24309',name:'曲面スロープ3×2',cat:'other',set:'45678',col:14,k:'box',w:24,h:9.6,d:16},
+    {id:'44126',name:'曲面スロープ6×2',cat:'other',set:'45678',col:0,k:'box',w:48,h:9.6,d:16},
+    {id:'42022',name:'曲面スロープ6×1',cat:'other',set:'45681',col:14,k:'box',w:48,h:9.6,d:8},
+    {id:'11215',name:'ブラケット5×2',cat:'other',set:'45681',col:15,k:'box',w:40,h:12,d:16},
+    {id:'41750',name:'ウエッジ8×3左',cat:'other',set:'45678',col:322,k:'box',w:64,h:16,d:24},
+    {id:'41749',name:'ウエッジ8×3右',cat:'other',set:'45678',col:322,k:'box',w:64,h:16,d:24},
+    {id:'x224',name:'スクリーン8×6',cat:'other',set:'45678',col:322,k:'box',w:64,h:16,d:48},
+    {id:'44375b',name:'ディッシュ6×6',cat:'other',set:'45678',col:47,k:'cyl',r:24,len:6,axis:'y'},
+    {id:'x346',name:'歯パーツ1×3',cat:'other',set:'45678',col:15,k:'box',w:24,h:8,d:8},
+    {id:'57539',name:'柔軟ホース19L',cat:'other',set:'45678',col:179,k:'cyl',r:4,len:152,axis:'z'},
+    {id:'95342',name:'ニワトリ',cat:'other',set:'45681',col:15,k:'box',w:12,h:18,d:14}
+  ];
+  const inventory={"11954": {"322": {"45678": 2}}, "14720": {"71": {"45678": 4, "45681": 6}}, "14769pb0209": {"15": {"45678": 2}}, "15458": {"0": {"45678": 2}}, "15535": {"0": {"45678": 4, "45681": 4}, "4": {"45681": 2}}, "32269": {"19": {"45678": 3, "45681": 2}}, "18651": {"0": {"45678": 15}}, "18674": {"15": {"45678": 2}, "322": {"45681": 4}}, "23948": {"14": {"45678": 3}}, "24309": {"14": {"45678": 4}}, "2780": {"0": {"45678": 92}}, "2815": {"0": {"45678": 2}}, "2739a": {"0": {"45678": 3}}, "32009": {"0": {"45678": 5, "45681": 4}}, "32013": {"71": {"45678": 5}}, "32014": {"14": {"45678": 5, "45681": 12}}, "32034": {"0": {"45678": 5}}, "32054": {"71": {"45678": 10, "45681": 6}, "4": {"45681": 6}}, "32062": {"4": {"45678": 12, "45681": 8}}, "32073": {"71": {"45678": 6, "45681": 4}}, "32140": {"14": {"45678": 5, "45681": 8}}, "32184": {"15": {"45678": 4, "45681": 4}}, "32192": {"15": {"45678": 5}}, "32270": {"0": {"45678": 3, "45681": 2}}, "32271": {"14": {"45678": 4, "45681": 4}}, "32278": {"0": {"45678": 6, "45681": 6}}, "32316": {"26": {"45678": 5, "45681": 8}}, "32348": {"0": {"45678": 5, "45681": 4}}, "32498": {"0": {"45678": 3, "45681": 2}}, "32523": {"14": {"45678": 8, "45681": 6}, "15": {"45681": 4}}, "32524": {"322": {"45678": 7, "45681": 6}}, "32525": {"26": {"45678": 5, "45681": 6}}, "32526": {"322": {"45678": 5, "45681": 4}, "15": {"45681": 6}}, "3705": {"0": {"45678": 4, "45681": 4}}, "3707": {"0": {"45678": 6}}, "3713": {"71": {"45678": 10, "45681": 12}}, "37308": {"15": {"45678": 1, "45681": 1}}, "37312": {"15": {"45678": 1}}, "37316": {"15": {"45678": 1}}, "3738": {"0": {"45678": 4}}, "3749": {"19": {"45678": 30}}, "39367": {"0": {"45678": 4}}, "39369": {"14": {"45678": 2}}, "39370": {"322": {"45678": 1, "45681": 1}}, "3941": {"15": {"45678": 6}, "14": {"45681": 4}, "41": {"45681": 2}}, "39789": {"14": {"45678": 3, "45681": 2}, "2": {"45678": 3, "45681": 2}, "4": {"45678": 3, "45681": 2}, "26": {"45678": 3, "45681": 2}, "1": {"45678": 3, "45681": 2}}, "39790": {"322": {"45678": 2, "45681": 2}}, "39793": {"0": {"45678": 6}, "26": {"45678": 8, "45681": 4}}, "39794": {"26": {"45678": 2, "45681": 4}}, "39881c01": {"15": {"45678": 1}}, "4032": {"322": {"45678": 6}}, "40490": {"0": {"45678": 5, "45681": 8}}, "41239": {"322": {"45678": 4, "45681": 6}}, "41749": {"322": {"45678": 1}}, "41750": {"322": {"45678": 1}}, "x224": {"322": {"45678": 1}}, "4185": {"0": {"45678": 2}}, "4282": {"26": {"45678": 2}}, "44126": {"0": {"45678": 4}}, "44294": {"14": {"45678": 6}}, "44375b": {"47": {"45678": 2}}, "4519": {"14": {"45678": 10, "45681": 14}}, "45590": {"0": {"45678": 6}}, "53444c01": {"14": {"45678": 1}}, "46372": {"71": {"45678": 3, "45681": 2}}, "x346": {"15": {"45678": 2}}, "48989": {"71": {"45678": 12}}, "49283": {"322": {"45678": 2, "45681": 2}, "1": {"45678": 3}, "26": {"45678": 3}, "4": {"45678": 3, "45681": 2}, "2": {"45678": 3}, "14": {"45678": 3, "45681": 2}}, "52629": {"15": {"45678": 1, "45681": 1}}, "54675": {"322": {"45678": 1, "45681": 1}}, "54696": {"322": {"45678": 2}}, "55422c01": {"14": {"45678": 1}}, "55615": {"71": {"45678": 4}}, "56903": {"15": {"45678": 3}}, "57539": {"179": {"45678": 2}}, "6538c": {"15": {"45678": 3, "45681": 4}, "4": {"45681": 4}}, "60483": {"322": {"45678": 4}}, "60484": {"0": {"45678": 5}, "14": {"45681": 4}}, "60485": {"71": {"45678": 6}}, "61254": {"0": {"45678": 3}}, "62462": {"14": {"45678": 2, "45681": 6}}, "64179": {"0": {"45678": 2, "45681": 8}}, "64781": {"0": {"45678": 2}}, "6558": {"1": {"45678": 14, "45681": 36}}, "6628a": {"0": {"45678": 6}}, "x90": {"14": {"45678": 4}}, "85984": {"14": {"45678": 4}}, "87082": {"71": {"45678": 2}}, "98138pb066": {"15": {"45678": 4}}, "98138pb074": {"0": {"45678": 4}}, "11214": {"4": {"45681": 8}}, "11215": {"15": {"45681": 2}}, "15462": {"70": {"45681": 2}}, "18654": {"0": {"45681": 4}}, "88738": {"0": {"45681": 2}}, "18939": {"71": {"45681": 2}}, "22961": {"15": {"45681": 4}}, "24119": {"0": {"45681": 4}}, "24121": {"0": {"45681": 8}}, "3003": {"0": {"45681": 2}, "322": {"45681": 2}, "15": {"45681": 2}}, "32015": {"0": {"45681": 4}}, "32016": {"322": {"45681": 4}}, "4265c": {"14": {"45681": 16}}, "32198": {"19": {"45681": 2}}, "32291": {"0": {"45681": 4}}, "35185": {"1": {"45681": 2}}, "3673": {"71": {"45681": 12}}, "3706": {"4": {"45681": 4}}, "3708": {"4": {"45681": 2}}, "32556": {"19": {"45681": 8}}, "41678": {"4": {"45681": 4}}, "42003": {"4": {"45681": 12}}, "42022": {"14": {"45681": 4}}, "32039": {"0": {"45681": 6}}, "4274": {"1": {"45681": 16}}, "43093": {"1": {"45681": 24}}, "49130": {"71": {"45681": 6}}, "49295": {"0": {"45681": 4}}, "50450": {"0": {"45681": 2}}, "55013": {"72": {"45681": 2}}, "61332": {"0": {"45681": 80}}, "63869": {"71": {"45681": 8}}, "6536": {"0": {"45681": 16}}, "65489": {"71": {"45681": 10}}, "6553": {"71": {"45681": 6}}, "65817": {"26": {"45681": 1}}, "6589": {"19": {"45681": 4}}, "6629": {"15": {"45681": 2}}, "x71": {"15": {"45681": 2}}, "x37": {"4": {"45681": 2}}, "87083": {"72": {"45681": 4}}, "87408": {"0": {"45681": 2}}, "87761": {"0": {"45681": 2}}, "95342": {"15": {"45681": 1}}, "98585": {"0": {"45681": 4}}, "99009": {"71": {"45681": 2}}, "99010": {"0": {"45681": 2}}, "99773": {"14": {"45681": 4}}}, numbers={"32556": "39888", "53444c01": "45601", "4032": "4032a", "98138pb074": "98138pr0076", "98138pb066": "98138pr0062", "6628a": "66906", "32039": "42135", "14769pb0209": "14769pr0080", "2739a": "32005a", "32269": "18575", "x346": "48267", "4265c": "32123b", "55422c01": "55422", "6538c": "59443", "49295": "49295pat0001", "x90": "85546", "39881c01": "39881", "88738": "18938", "x71": "85543", "x37": "85544", "x224": "41751", "39367": "39367pat0001"}, labels={"53444c01": "ラージハブ", "55422c01": "バッテリー", "54675": "Lモーター", "54696": "Mモーター", "37308": "カラーS", "37316": "距離S", "37312": "力S", "39881c01": "USBケーブル 1m", "39367": "ホイール56×14", "49295": "大ホイール88×14", "56903": "小ホイール18×8", "61254": "タイヤ24×7", "4185": "プーリー", "2815": "プーリータイヤ", "39370": "キャスター枠", "52629": "キャスター球19", "x90": "ベルト大 33mm", "x37": "ベルト中 24mm", "x71": "ベルト小 15mm", "32270": "12t両ベベル", "6589": "12tベベル", "32269": "20t両ベベル", "32198": "20tベベル", "35185": "20tクラッチ", "46372": "28t両ベベル", "32498": "36t両ベベル", "64781": "ラック1×13", "87761": "ラック1×7", "24121": "曲面ラック11×11", "99010": "ターン28t上", "99009": "ターン28t下", "88738": "ターン60t上", "18939": "ターン60t下", "18654": "1×1スペーサ", "60483": "1×2ビーム", "32523": "1×3ビーム", "32316": "1×5ビーム", "32524": "1×7ビーム", "40490": "1×9ビーム", "32525": "1×11ビーム", "41239": "1×13ビーム", "32278": "1×15ビーム", "32140": "L字2×4", "32526": "L字3×5", "32348": "屈曲1×7", "32271": "屈曲1×9(7-3)", "6629": "屈曲1×9(6-4)", "32009": "二重屈曲11.5", "60484": "T字3×3", "14720": "H字3×5", "99773": "三角3×5薄", "64179": "フレーム5×7", "39794": "フレーム7×11", "39790": "フレーム11×15", "65817": "メーカー板11×15", "15458": "パネル板3×11", "39369": "パネル板11×19", "11954": "曲面パネル11×3", "24119": "曲面パネル7×3", "2739a": "リンク1×6", "39789": "ブロック2×4穴", "3738": "プレート2×8穴", "32062": "2L軸", "4519": "3L軸", "3705": "4L軸", "87083": "4Lストップ軸", "32073": "5L軸", "15462": "5Lストップ軸", "3706": "6L軸", "44294": "7L軸", "3707": "8L軸", "55013": "8Lストップ軸", "60485": "9L軸", "23948": "11L軸", "3708": "12L軸", "50450": "32L軸", "2780": "2Lピン(摩擦)", "61332": "2Lピン(中央溝なし)", "3673": "2Lピン(滑)", "4274": "1/2ピン", "6558": "3Lピン(摩擦)", "32556": "3Lピン(滑・切欠き)", "32054": "3Lストッパー", "87082": "3L中央穴", "43093": "軸ピン(摩擦)", "3749": "軸ピン(滑)", "18651": "軸2+ピン", "11214": "軸1+ピン2", "6628a": "ボールピン", "3713": "ブッシュ1L", "4265c": "ブッシュ1/2", "32013": "角度#1(180°)", "32034": "角度#2(180°)", "32016": "角度#3(157°)", "32192": "角度#4(135°)", "32015": "角度#5(112°)", "32014": "角度#6(90°)", "6536": "垂直コネクタ", "32291": "二重垂直", "41678": "二重分割垂直", "63869": "三重垂直", "42003": "垂直3L(2穴)", "32184": "垂直3L(中穴)", "6538c": "軸コネクタ2L", "62462": "丸コネクタ2L", "6553": "レバー軸繋ぎ", "32039": "軸穴コネクタ(補強)", "22961": "1L軸付ハブ", "98585": "丸軸コネクタ", "87408": "トグルジョイント", "45590": "ゴム軸繋ぎ", "49283": "配線クリップ", "39793": "ブロック1×3×3", "48989": "垂直3L+4ピン", "65489": "垂直3L+4ピン(角穴)", "55615": "L字+4ピン", "49130": "L字+4ピン(縦リブ)", "3003": "ブロック2×2", "4282": "プレート2×16", "3941": "丸ブロック2×2", "4032": "丸プレート2×2", "15535": "丸タイル2×2穴", "18674": "丸タイル2×2開", "14769pb0209": "渦巻タイル2×2", "98138pb074": "黒タイル・白丸", "98138pb066": "白タイル・細目", "85984": "スロープ1×2", "24309": "曲面スロープ3×2", "44126": "曲面スロープ6×2", "42022": "曲面スロープ6×1", "11215": "ブラケット5×2", "41750": "ウエッジ8×3左", "41749": "ウエッジ8×3右", "x224": "曲面スクリーン8×6", "44375b": "ディッシュ6×6", "x346": "歯1×3 軸穴付", "57539": "柔軟ホース19L", "95342": "ニワトリ"};
+  for(const d of MS_PARTS){
+    d.name=labels[d.id];d.number=numbers[d.id]||d.id;
+    d.col=Number(Object.keys(inventory[d.id])[0]);
+  }
+  const MS_MAP=Object.fromEntries(MS_PARTS.map(p=>[p.id,p]));
+
+  const overlay=document.getElementById('msOverlay');
+  if(!overlay) return;
+  const canvas=document.getElementById('msCanvas');
+  const hud=document.getElementById('msHud');
+  const palette=document.getElementById('msPalette');
+  const colDot=document.getElementById('msColorDot');
+
+  let msRenderer=null, msScene=null, msCam=null, msCtrl=null, msRaf=0, msGroup=null, msSelBox=null;
+  let msOpen=false, msGrid=8, msCat='spike', msSelId=null, msNextUid=1;
+  let msItems=[]; // {uid, id, col, pos:[x,y,z], rot:[rx,ry,rz], mesh}
+  let msUndoStack=[];
+  let msDownPt=null;
+
+  const colHex=c=>LCOL[c]??MS_LCOL_EXTRA[c]??0x9ba19d;
+  const hexCss=c=>'#'+colHex(c).toString(16).padStart(6,'0');
+
+  const _msGeoCache=new Map();
+  const _msTexCache=new Map();
+  const _msDarkMat=new THREE.MeshPhysicalMaterial({color:0x141b24,roughness:0.32,metalness:0.04,clearcoat:0.28,clearcoatRoughness:0.25});
+  const _msWhiteMat=new THREE.MeshPhysicalMaterial({color:0xf5f7fa,roughness:0.26,metalness:0.02,clearcoat:0.38,clearcoatRoughness:0.20});
+  const _msCyanMat=new THREE.MeshPhysicalMaterial({color:0x22bfe8,roughness:0.28,metalness:0.05,clearcoat:0.35,clearcoatRoughness:0.22});
+  const _msYellowMat=new THREE.MeshPhysicalMaterial({color:0xf5c400,roughness:0.26,metalness:0.02,clearcoat:0.38,clearcoatRoughness:0.20});
+  const _msGrayMat=new THREE.MeshPhysicalMaterial({color:0x9ca3af,roughness:0.30,metalness:0.08,clearcoat:0.28,clearcoatRoughness:0.24});
+  const _msEdgeMat=new THREE.LineBasicMaterial({color:0x0f172a,transparent:true,opacity:0.22});
+  let _msLightBg=true, _msGridHelper=null;
+
+  function msCachedGeo(key, fn){
+    let g=_msGeoCache.get(key);
+    if(!g){ g=fn(); _msGeoCache.set(key,g); }
+    return g;
+  }
+
+  function msMakeCanvasTex(key, draw){
+    let t=_msTexCache.get(key);
+    if(t) return t;
+    const c=document.createElement('canvas'); c.width=128; c.height=128;
+    const ctx=c.getContext('2d'); draw(ctx,128,128);
+    t=new THREE.CanvasTexture(c); t.colorSpace=THREE.SRGBColorSpace;
+    _msTexCache.set(key,t); return t;
+  }
+
+  function msCrossShape(outerR=2.4, arm=0.9){
+    const s=new THREE.Shape();
+    s.moveTo(-arm, outerR); s.lineTo(arm, outerR); s.lineTo(arm, arm);
+    s.lineTo(outerR, arm); s.lineTo(outerR, -arm); s.lineTo(arm, -arm);
+    s.lineTo(arm, -outerR); s.lineTo(-arm, -outerR); s.lineTo(-arm, -arm);
+    s.lineTo(-outerR, -arm); s.lineTo(-outerR, arm); s.lineTo(-arm, arm);
+    s.closePath(); return s;
+  }
+
+  function msBeamGeo(studs, h=7.8, d=7.8, axleEnds=0){
+    return msCachedGeo(`beam_${studs}_${h}_${d}_${axleEnds}`, ()=>{
+      const r=d/2, span=Math.max(0,(studs-1)*8);
+      const s=new THREE.Shape();
+      s.absarc(-span/2, 0, r, Math.PI/2, Math.PI*1.5, false);
+      s.absarc(span/2, 0, r, -Math.PI/2, Math.PI/2, false);
+      s.closePath();
+      for(let i=0;i<studs;i++){
+        const x=-span/2+i*8;
+        const isAx=(axleEnds===1 && (i===0||i===studs-1)) || (axleEnds===2 && i===studs-1);
+        if(isAx){
+          const p=new THREE.Path(); const ar=2.3, aa=0.85;
+          p.moveTo(x-aa,ar); p.lineTo(x+aa,ar); p.lineTo(x+aa,aa); p.lineTo(x+ar,aa); p.lineTo(x+ar,-aa);
+          p.lineTo(x+aa,-aa); p.lineTo(x+aa,-ar); p.lineTo(x-aa,-ar); p.lineTo(x-aa,-aa); p.lineTo(x-ar,-aa);
+          p.lineTo(x-ar,aa); p.lineTo(x-aa,aa); p.closePath(); s.holes.push(p);
+        }else{
+          const p=new THREE.Path(); p.absarc(x,0,2.45,0,Math.PI*2,true); s.holes.push(p);
+        }
+      }
+      const g=new THREE.ExtrudeGeometry(s,{depth:h-.2,bevelEnabled:true,bevelThickness:0.1,bevelSize:0.055,bevelSegments:1,curveSegments:10});
+      g.translate(0,0,-h/2+.1); g.rotateX(Math.PI/2);
+      return g;
+    });
+  }
+
+  function msAddHoleBeam(parent, x1, z1, x2, z2, mat, h=7.8, d=7.8){
+    const len=Math.hypot(x2-x1,z2-z1);
+    const studs=Math.max(1, Math.round(len/8)+1);
+    const m=new THREE.Mesh(msBeamGeo(studs,h,d,0), mat);
+    m.position.set((x1+x2)/2, 0, (z1+z2)/2);
+    m.rotation.y=-Math.atan2(z2-z1, x2-x1);
+    parent.add(m);
+  }
+
+  function msRingGearGeo(teeth, outerR, innerR, thickness){
+    return msCachedGeo(`rgear_${teeth}_${outerR}_${innerR}_${thickness}`, ()=>{
+      const s=new THREE.Shape();
+      const t=Math.max(12, Math.min(60, teeth));
+      const rootR=outerR-1.8, step=(Math.PI*2)/t;
+      for(let i=0;i<t;i++){
+        const a0=i*step, a1=a0+step*0.2, a2=a0+step*0.45, a3=a0+step*0.7;
+        if(i===0) s.moveTo(Math.cos(a0)*rootR, Math.sin(a0)*rootR);
+        else s.lineTo(Math.cos(a0)*rootR, Math.sin(a0)*rootR);
+        s.lineTo(Math.cos(a1)*outerR, Math.sin(a1)*outerR);
+        s.lineTo(Math.cos(a2)*outerR, Math.sin(a2)*outerR);
+        s.lineTo(Math.cos(a3)*rootR, Math.sin(a3)*rootR);
+      }
+      s.closePath();
+      const hole=new THREE.Path(); hole.absarc(0,0,innerR,0,Math.PI*2,true); s.holes.push(hole);
+      const g=new THREE.ExtrudeGeometry(s,{depth:thickness,bevelEnabled:false,curveSegments:16});
+      g.translate(0,0,-thickness/2);
+      return g;
+    });
+  }
+
+  function msAxleGeo(len){
+    return msCachedGeo(`axle_${len}`, ()=>{
+      const g=new THREE.ExtrudeGeometry(msCrossShape(2.35, 0.85), {depth:len-.2, bevelEnabled:true, bevelThickness:0.1, bevelSize:0.05, bevelSegments:1});
+      g.translate(0,0,-len/2+.1);
+      return g;
+    });
+  }
+
+  function msAddStuds(parent, nx, nz, y, mat){
+    const geo=msCachedGeo('stud', ()=>new THREE.CylinderGeometry(2.4,2.4,1.7,10));
+    for(let ix=0;ix<nx;ix++) for(let iz=0;iz<nz;iz++){
+      const s=new THREE.Mesh(geo, mat);
+      s.position.set(-(nx-1)*4+ix*8, y+0.85, -(nz-1)*4+iz*8);
+      parent.add(s);
+    }
+  }
+
+  function msAddPinHolesRow(parent, nx, y, z, axis='z', r=2.2, len=8.4){
+    const geo=msCachedGeo(`ph_${r}_${len}`, ()=>new THREE.CylinderGeometry(r,r,len,10));
+    for(let i=0;i<nx;i++){
+      const h=new THREE.Mesh(geo, _msDarkMat);
+      if(axis==='z') h.rotation.x=Math.PI/2;
+      else if(axis==='x') h.rotation.z=Math.PI/2;
+      h.position.set(-(nx-1)*4+i*8, y, z);
+      parent.add(h);
+    }
+  }
+
+  function cable(col){
+    const root=new THREE.Group(), shell=new THREE.MeshStandardMaterial({color:colHex(col),roughness:.52}),
+      metal=new THREE.MeshStandardMaterial({color:0xbcc1c7,metalness:.38,roughness:.33}),
+      dark=new THREE.MeshStandardMaterial({color:0x222832});
+    const points=[];
+    for(let j=0;j<=240;j++){
+      const t=j/240,a=10*Math.PI*t;
+      points.push(new THREE.Vector3(28.5*Math.sin(a),16*t-8,28.5*Math.cos(a)));
+    }
+    points.unshift(new THREE.Vector3(-34,-8,28.5),new THREE.Vector3(-15,-8,28.5));
+    points.push(new THREE.Vector3(15,8,28.5),new THREE.Vector3(34,8,28.5));
+    root.add(new THREE.Mesh(new THREE.TubeGeometry(new THREE.CatmullRomCurve3(points),360,1.47,12,false),shell));
+    for(const sign of [-1,1]){
+      const end=new THREE.Group();end.position.set(34*sign,8*sign,28.5);
+      if(sign<0)end.rotation.y=Math.PI;
+      root.add(end);
+      const large=sign<0,w=large?15:10,h=large?7:5.5,l=large?18:13;
+      function box(x,y,z,a,b,c,m){
+        const mesh=new THREE.Mesh(new THREE.BoxGeometry(a,b,c),m);mesh.position.set(x,y,z);end.add(mesh);
+      }
+      for(let i=0;i<6;i++){
+        const r=1.8+i*.16,band=new THREE.Mesh(new THREE.CylinderGeometry(r,r,1.05,20),shell);
+        band.rotation.z=Math.PI/2;band.position.x=.45+i*1.13;end.add(band);
+      }
+      const shape=new THREE.Shape(),r=1.25;
+      shape.moveTo(-w/2+r,-h/2);
+      shape.lineTo(w/2-r,-h/2);shape.quadraticCurveTo(w/2,-h/2,w/2,-h/2+r);
+      shape.lineTo(w/2,h/2-r);shape.quadraticCurveTo(w/2,h/2,w/2-r,h/2);
+      shape.lineTo(-w/2+r,h/2);shape.quadraticCurveTo(-w/2,h/2,-w/2,h/2-r);
+      shape.lineTo(-w/2,-h/2+r);shape.quadraticCurveTo(-w/2,-h/2,-w/2+r,-h/2);
+      const body=new THREE.Mesh(new THREE.ExtrudeGeometry(shape,{depth:l,bevelSize:.32,bevelThickness:.35,bevelSegments:3}),shell);
+      body.rotation.y=Math.PI/2;body.position.x=6.5;end.add(body);
+      const a=large?12:6,b=large?4.5:1.85,c=large?12:6.8,x=6.5+l+a;
+      box(x-a/2,0,0,a,b,c,metal);box(x+.02,0,0,.05,b-.52,c-.54,dark);
+      box(x+.06,-b*.19,0,.08,b*.32,c-.95,large?shell:dark);
+      for(const f of [-1,1])box(x-a*.48,b/2+.02,f*c*.25,large?2.3:1,.06,large?1.8:.65,dark);
+    }
+    return root;
+  }
+
+  let preview;
+  const pics=new Map();
+  function thumbnail(p,slot){
+    if(!slot.isConnected)return;
+    if(!pics.has(p.id+"_"+p.col)){
+      if(!preview){
+        preview=new THREE.WebGLRenderer({antialias:true});
+        preview.setSize(184,112);
+        preview.setClearColor(0xe8edf3);
+      }
+      const scene=new THREE.Scene(), obj=makePartMesh(p,p.col);
+      const light=new THREE.DirectionalLight(0xffffff,2.25);
+      light.position.set(4,8,5);
+      scene.add(obj,light,new THREE.HemisphereLight(0xffffff,0xb0c0d0,1.95));
+      const cam=new THREE.OrthographicCamera(-1,1,1,-1,.1,1200);
+      const motor=['54675','54696'].includes(p.id);
+      if(motor)cam.position.set(280,240,335);else cam.position.set(200,310,410); cam.lookAt(0,0,0); cam.updateMatrixWorld();
+      obj.updateMatrixWorld(true);
+      const bounds=new THREE.Box3(), v=new THREE.Vector3();
+      obj.traverse(m=>{
+        if(!m.isMesh)return;
+        const a=m.geometry.attributes.position;
+        for(let i=0;i<a.count;i++)bounds.expandByPoint(v.fromBufferAttribute(a,i).applyMatrix4(m.matrixWorld).applyMatrix4(cam.matrixWorldInverse));
+      });
+      const b=bounds.getCenter(v), h=motor?34:.56*Math.max(bounds.max.y-bounds.min.y,(bounds.max.x-bounds.min.x)*112/184);
+      cam.left=b.x-h*184/112;cam.right=b.x+h*184/112;cam.top=b.y+h;cam.bottom=b.y-h;
+      cam.updateProjectionMatrix();
+      preview.render(scene,cam);
+      pics.set(p.id+"_"+p.col,preview.domElement.toDataURL());
+    }
+    slot.src=pics.get(p.id+"_"+p.col);
+  }
+
+  function makePartMesh(def,col){
+    const body=makeLocalShape(def,col);
+    return body;
+  }
+  function makeLocalShape(def, col){
+    if(def.id==='39881c01')return cable(col);
+    const g=new THREE.Group();
+    const isTrans=(col===41||col===47);
+    const mat=new THREE.MeshPhysicalMaterial({
+      color:colHex(col),
+      roughness:isTrans?0.10:0.26,
+      metalness:col===179?0.50:0.03,
+      clearcoat:isTrans?0.75:0.38,
+      clearcoatRoughness:isTrans?0.08:0.20,
+      transparent:isTrans,
+      opacity:isTrans?0.60:1.0
+    });
+    const id=def.id;
+
+    // Analytic profiles in millimetres. Local axes: +Y up, +Z extrusion.
+    function add(geometry,x=0,y=0,z=0,rx=0,ry=0,rz=0,m=mat){
+      const o=new THREE.Mesh(geometry,m);o.position.set(x,y,z);o.rotation.set(rx,ry,rz);g.add(o);return o;
+    }
+    function solid(shape,t,b=.12){
+      const geo=new THREE.ExtrudeGeometry(shape,{depth:t-2*b,bevelEnabled:b>0,bevelSegments:2,bevelSize:b,bevelThickness:b,curveSegments:16});
+      return geo.translate(0,0,b-t/2);
+    }
+    function loop(radius,bore,t){
+      const s=new THREE.Shape();s.absarc(0,0,radius,0,Math.PI*2,false);
+      const p=new THREE.Path();
+      if(bore==='cross')s.holes.push(msCrossShape());
+      else if(bore){p.absarc(0,0,bore,0,Math.PI*2,true);s.holes.push(p)}
+      return solid(s,t,.07);
+    }
+    const half=Math.PI/2;
+    // Dimensions in mm. Build profiles with cut-outs before extruding.
+    const turn=Math.PI*2;
+    function bore(s,x,y,r=2.4){
+      const p=new THREE.Path();
+      if(r==='axle'){
+        const a=.92,b=2.42;
+        for(const [u,v] of [[-a,b],[a,b],[a,a],[b,a],[b,-a],[a,-a],[a,-b],[-a,-b],[-a,-a],[-b,-a],[-b,a],[-a,a]]){
+          if(!p.curves.length&&v===b&&u===-a)p.moveTo(x+u,y+v);else p.lineTo(x+u,y+v);
+        }
+        p.closePath();
+      }else p.absarc(x,y,r,0,turn,true);
+      s.holes.push(p);
+    }
+    function plate(w,h,round=.3){
+      const s=new THREE.Shape(),a=w/2,b=h/2,r=Math.min(a,b,round);
+      s.moveTo(-a+r,-b);s.lineTo(a-r,-b);s.quadraticCurveTo(a,-b,a,-b+r);
+      s.lineTo(a,b-r);s.quadraticCurveTo(a,b,a-r,b);s.lineTo(-a+r,b);
+      s.quadraticCurveTo(-a,b,-a,b-r);s.lineTo(-a,-b+r);s.quadraticCurveTo(-a,-b,-a+r,-b);return s;
+    }
+    const span=(n,step=8)=>Array.from({length:n},(_,i)=>(i-(n-1)/2)*step);
+    function rail(x,z,X,Z,holes,depth=8,width=7.2){
+      const len=Math.hypot(X-x,Z-z),s=plate(len+width,width,width/2);
+      for(const [t,type] of holes)bore(s,t-len/2,0,type);
+      const o=add(solid(s,depth,.055),(x+X)/2,0,(z+Z)/2);
+      o.rotation.set(half,-Math.atan2(Z-z,X-x),0,'YXZ');
+    }
+    const row=(n,first=false,last=false)=>Array.from({length:n},(_,i)=>[8*i,(i===0&&first||i===n-1&&last)?'axle':2.4]);
+    if(['32140','32526','32348','32271','6629','32009'].includes(id)){
+      const [a,b,dx,dz]=({'32140':[4,2,0,8],'32526':[5,3,0,8],'32348':[4,4,4.8,6.4],'32271':[7,3,4.8,6.4],'6629':[6,4,4.8,6.4],'32009':[7,3,0,8]})[id];
+      const double=id==='32009',gap=double?16:0;
+      const x=((a-1)*8-(b-1)*dx-gap)/2,z=-((b-1)*dz+gap)/2;
+      rail(x-(a-1)*8,z,x,z,row(a,id!=='32526'));
+      if(double){
+        const diagonal=Math.SQRT2*16;
+        rail(x,z,x+16,z+16,[[0],[diagonal/2,3.35],[diagonal]]);
+      }
+      rail(x+gap,z+gap,x+gap+(b-1)*dx,z+gap+(b-1)*dz,row(b,false,id!=='32526'&&id!=='32140'));return g;
+    }
+    if(id==='99773'){
+      const s=new THREE.Shape();s.moveTo(-16,11.6);s.lineTo(16,11.6);
+      s.absarc(16,8,3.6,half,-Math.PI/4,true);s.lineTo(2.546,-10.546);
+      s.absarc(0,-8,3.6,-Math.PI/4,-3*Math.PI/4,true);s.lineTo(-18.546,5.454);
+      s.absarc(-16,8,3.6,-3*Math.PI/4,-3*half,true);s.closePath();
+      for(const x of span(5))bore(s,x,8,Math.abs(x)===16?'axle':2.4);
+      bore(s,0,0);bore(s,0,-8);add(solid(s,4,.06),0,0,0,half);return g;
+    }
+    if(id==='14720'){
+      for(const x of [-16,16])rail(x,-8,x,8,row(3));
+      add(msBeamGeo(3,7.8,7.2),0,0,0,half);
+      for(const sign of [-1,1])add(new THREE.BoxGeometry(2,6,5),sign*12);return g;
+    }
+    if(['64179','39794','39790','39369','65817'].includes(id)){
+      const [nx,nz]=({'64179':[7,5],'39794':[11,7],'39790':[15,11],'39369':[19,11],'65817':[15,11]})[id];
+      const w=4*(nx-1),d=4*(nz-1);
+      const cell=msCachedGeo('gridCell',()=>{const s=plate(8,8,.08);bore(s,0,0);return solid(s,8,0)});
+      for(let i=0;i<nx;i++)for(let j=0;j<nz;j++){
+        const x=i*8-w,z=j*8-d,edgeX=Math.abs(x)===w,edgeZ=Math.abs(z)===d;
+        if(!edgeX&&!edgeZ)continue;
+        const up=edgeZ?i%2===0:id!=='64179'&&j%2===0;
+        add(cell,x,0,z,up?half:0,!up&&edgeX?half:0);
+      }
+      if(id==='39369'){
+        const s=plate(w*2-8,d*2-8);
+        for(const x of span(nx-2))for(const z of span(nz-2))bore(s,x,z);
+        add(solid(s,4,0),0,0,0,half);
+      }
+      if(id==='65817'){
+        const s=plate(104,72);
+        for(const x of [-40,-18,0,18,40])for(const z of [-14,0,14]){
+          const p=new THREE.Path(),a=x===0?6:5;
+          p.moveTo(x-a,z-4.5);p.lineTo(x-a,z+4.5);p.lineTo(x+a,z+4.5);p.lineTo(x+a,z-4.5);p.closePath();s.holes.push(p);
+        }
+        for(const x of [-30,-10,10,30])for(const z of [-30,-24,-17,-11,-5,5,11,17,24,30])bore(s,x,z,2);
+        for(const x of [-46,-40,-35,-24,-18,-5,5,18,24,35,40,46])for(const z of [-31,-25,25,31])bore(s,x,z,1.45);
+        add(solid(s,3,0),0,0,0,half);
+      }
+      return g;
+    }
+    if(id==='15458'){
+      for(const sign of [-1,1]){
+        
+        // split off the two end columns for vertical bores
+        const middle=plate(56,8);for(const x of span(7))bore(middle,x,0);
+        add(solid(middle,8,0),0,0,8*sign);
+        for(const x of [-32,32]){const p=plate(8,8);bore(p,0,0);add(solid(p,8,0),x,0,8*sign,half)}
+        const end=plate(24,8);bore(end,0,0);add(solid(end,8,0),40*sign,0,0,0,half);
+      }
+      const web=plate(72,8);for(const x of span(7))bore(web,x,0);
+      add(solid(web,8,0));return g;
+    }
+    if(id==='11954'||id==='24119'){
+      const long=id==='11954',w=long?88:56;
+      const s=plate(w,23.6,1);
+      if(long)for(const x of [-24,-8,8,24])bore(s,x,-8);
+      for(const x of long?[-32,-24,-16,16,24,32]:[-16,16])bore(s,x,8);
+      // Face and curved return edges share a common pitch.
+      add(solid(s,3.2,.04),0,0,6.25);
+      for(const sign of [-1,1]){
+        const lip=new THREE.Shape();
+        lip.moveTo(0,0);lip.bezierCurveTo(6,0,12,-.25,15.5,-.45);
+        lip.lineTo(15.5,-1.22);lip.bezierCurveTo(10,-1.17,5,-1.12,0,-1.12);lip.closePath();
+        const arm=add(solid(lip,w-.25,0),0,sign*11.75,7.7,0,half);
+        
+        arm.rotation.set(0,half,0);arm.scale.y=sign;
+        add(new THREE.BoxGeometry(1.6,15,12),sign*(w/2-.8),0,-1.2);
+      }
+      return g;
+    }
+    if(id==='2739a'){
+      for(const x of [-20,20])add(loop(3.92,2.45,4.8),x,0,0,half);
+      add(new THREE.CylinderGeometry(1.58,1.58,33,16),0,0,0,0,0,half);return g;
+    }
+    if(id==='39789'||id==='3738'||id==='39793'){
+      const block=id==='39793',brick=id==='39789',n=brick?4:8,h=block?8:brick?9.6:3.2;
+      const s=plate(block?23.2:n*8,block?24:16,.5);
+      for(const x of span(block?3:n-1))bore(s,x,0,brick?'axle':2.4);
+      if(block){for(const z of [-8,8])bore(s,0,z)}
+      else msAddStuds(g,n,2,h/2,mat);
+      add(solid(s,h,.04),0,0,0,half);return g;
+    }
+    if(id==='4185'||id==='56903'){
+      const small=id==='56903',r=small?8.4:12,h=small?8:4;
+      const s=new THREE.Shape();s.absarc(0,0,r-1.35,0,turn,false);bore(s,0,0,'axle');
+      if(!small)for(let j=0;j<6;j++)bore(s,8*Math.sin(j*turn/6),8*Math.cos(j*turn/6),2.35);
+      add(solid(s,h,.04));for(const sign of [-1,1])add(loop(r-.08,r-1.43,.8),0,0,sign*(h/2-.4));return g;
+    }
+    if(id==='61254'||id==='2815'){
+      if(id==='2815')add(new THREE.TorusGeometry(13.6,1.6,12,64));
+      else{
+        add(loop(11.15,8.25,7.1));
+        for(let i=0;i<32;i++){const a=turn*i/32;add(new THREE.BoxGeometry(.9,1.35,7),11.4*Math.cos(a),11.4*Math.sin(a),0,0,0,a)}
+      }return g;
+    }
+    if(id==='39370'){
+      const s=plate(22.4,22.4,4);bore(s,0,0,9.5);
+      add(solid(s,11,.1),0,-11.8,0,half);
+      for(const x of [-16,16]){
+        const p=plate(7.2,23.2,3.5);for(const y of span(3))bore(p,0,y);
+        add(solid(p,8,.06),x,5.8);add(new THREE.BoxGeometry(4,13,7),x*.72,-2);
+      }
+      add(loop(3.52,2.4,8),0,5.8);
+      for(const x of [-8,8]){
+        add(loop(3.72,2.4,7.2),x,5.8,0,half);
+        add(new THREE.BoxGeometry(2,3,5),x/2,5.8);
+      }return g;
+    }
+    if(id==='24121'){
+      const s=new THREE.Shape();
+      s.absarc(0,0,87.2,0,half,false);
+      for(let i=35;i>=1;i--){
+        for(const [k,r] of [[0,71],[.26,69],[.65,69],[.9,71]]){
+          const a=(i-k)*half/35;s.lineTo(r*Math.cos(a),r*Math.sin(a));
+        }
+      }
+      s.lineTo(71,0);s.closePath();
+      for(const deg of [2.5,10,17,30,37,45,53,60,73,80,87.5]){
+        const a=deg*Math.PI/180;const r=deg===45?84.3:83.4;bore(s,r*Math.cos(a),r*Math.sin(a));
+      }
+      add(solid(s,8,.04),-43.6,0,-43.6,half);return g;
+    }
+    if(id==='64781'||id==='87761'){
+      const n=id==='64781'?13:7,w=n*8;
+      const s=plate(w-16,6.4,.18);for(const sign of [-1,1]){
+        bore(s,sign*(w/2-12),0,'axle');
+        const cap=plate(8,8);bore(cap,0,0);add(solid(cap,8,0),sign*(w/2-4),0,0,half);
+      }
+      add(solid(s,8,0),0,-.8);
+      const t=new THREE.Shape();t.moveTo(-1.2,0);t.lineTo(-.65,1.65);t.lineTo(.65,1.65);t.lineTo(1.2,0);t.closePath();
+      const tooth=solid(t,7.9,0);for(const x of span(Math.round((w-16)/Math.PI),Math.PI))add(tooth,x,2.35);return g;
+    }
+    if(['99010','99009','88738','18939'].includes(id)){
+      const big=id==='88738'||id==='18939',top=id==='88738'||id==='99010';
+      const r=big?(top?30.7:26.7):(top?14.7:11.45),inside=big?13:4.85;
+      const height=big?(top?16:14):(top?15.6:13.2);
+      const ring=top?msRingGearGeo(big?60:28,r-.2,inside,4):loop(r,inside,4);
+      if(!big&&!top)ring.scale(1,.935,1);
+      add(ring,0,2-height/2,0,half);
+      const socket=plate(big?23.4:7.2,7.2,2.6);
+      for(const x of big?[-8,0,8]:[0])bore(socket,x,0);
+      for(const side of [-1,1]){
+        if(big)add(solid(socket,7.2,.06),side*17,top?4:3,0,0,half);
+        else add(solid(socket,13,.06),side*8,top?4.2:3,0);
+      }
+      add(loop(inside+2,inside,height-8),0,-2,0,half);
+      if(!top)for(const child of g.children){child.position.y=-child.position.y;child.rotation.x*=-1;}
+      return g;
+    }
+    if(def.k==='gear'){
+      const single=id==='6589'||id==='32198',r=def.t/2+(single?.4:.8),h=single?4:8;
+      const s=new THREE.Shape();
+      for(let n=0;n<def.t;n++)for(const [f,R] of [[0,r-1.95],[.2,r-.08],[.51,r-.08],[.72,r-1.95]]){
+        const a=turn*(n+f)/def.t;if(n===0&&f===0)s.moveTo(R,0);else s.lineTo(R*Math.cos(a),R*Math.sin(a));
+      }
+      s.closePath();bore(s,0,0,id==='35185'?2.48:'axle');
+      if(def.t>=28)for(let k=0;k<4;k++){
+        const a=k*half;bore(s,8*Math.cos(a),8*Math.sin(a),def.t===36&&k%2?'axle':2.4);
+        const q=def.t===36?8:5.8;bore(s,q*Math.sign(Math.cos(a+.7)),q*Math.sign(Math.sin(a+.7)),def.t===36?3.95:2.35);
+      }
+      const geo=solid(s,h,.06),v=geo.attributes.position;
+      for(let j=0;j<v.count;j++){
+        const x=v.getX(j),y=v.getY(j),a=Math.max(0,Math.hypot(x,y)-r+1.95),z=v.getZ(j);
+        if(!single||z>0)v.setZ(j,z-Math.sign(z)*a*.66);
+      }
+      geo.computeVertexNormals();add(geo);return g;
+    }
+    if(['32013','32034','32016','32192','32015','32014'].includes(id)){
+      const angle=({'32013':0,'32034':180,'32016':157.5,'32192':135,'32015':112.5,'32014':90})[id];
+      add(loop(3.55,2.4,8));
+      for(const deg of angle?[0,angle]:[0]){
+        const a=deg*Math.PI/180;
+        const arm=add(loop(3.54,'cross',8.2),7.85*Math.cos(a),7.85*Math.sin(a));
+        arm.rotation.set(0,half,a,'ZXY');
+        add(loop(3.72,'cross',1.1),4.14*Math.cos(a),4.14*Math.sin(a)).rotation.set(0,half,a,'ZXY');
+      }
+      return g;
+    }
+    if(id==='87082'){
+      add(loop(3.55,2.4,8),0,0,0,half);
+      for(const k of [-1,1]){add(loop(2.35,1.5,8.7),0,0,k*7.6);add(loop(2.53,1.5,1),0,0,11*k)}
+      return g;
+    }
+    if(id==='6628a'){
+      add(new THREE.SphereGeometry(3.2,20,12),0,0,4.4);
+      add(loop(1.55,0,2.3),0,0,.6);add(loop(3.13,1.5,1.3),0,0,-.1);
+      add(loop(2.35,1.5,7.2),0,0,-4);return g;
+    }
+    if(id==='4274'){
+      add(loop(2.36,1.5,9.55));add(loop(3.1,1.5,1.35),0,0,2.35);add(loop(2.54,1.5,.88),0,0,-4);return g;
+    }
+    if(['6536','42003','32184'].includes(id)){
+      const n=id==='6536'?2:3;
+      for(const x of span(n)){
+        const axle=id==='32184'?x!==0:x>0;
+        add(loop(3.64,axle?'cross':2.4,8),x,0,0,axle?half:0);
+      }
+      for(const x of span(n-1))add(new THREE.BoxGeometry(1.8,4,4),x);return g;
+    }
+    if(id==='87408'){
+      // Fork with opposing ears. Each pair shares a transverse pin axis.
+      const cheek=plate(7.2,15.6,3.5);for(const y of [-4,4])bore(cheek,0,y);
+      for(const z of [-10,10])add(solid(cheek,4,.04),0,4,z);
+      add(loop(3.55,'cross',7.8),0,-8,0,half);
+      for(const z of [-6,6])add(new THREE.BoxGeometry(7,2,6),0,-3.75,z);
+      return g;
+    }
+    if(id==='6553'){
+      add(loop(3.55,'cross',8),-8,0,0,half);
+      add(msAxleGeo(12),5.7,0,0,0,half);add(loop(3.48,0,4.7),-2.3,0,0,0,half);return g;
+    }
+    if(id==='44375b'){
+      const pts=[];
+      for(let i=0;i<=24;i++){const r=24-i*.78;pts.push(new THREE.Vector2(r,2.4-6.4*(r/24)**2))}
+      for(let i=24;i>=0;i--){const r=24-i*.78;pts.push(new THREE.Vector2(r,1.4-6.4*(r/24)**2))}
+      pts.push(pts[0]);add(new THREE.LatheGeometry(pts,56));add(loop(7,2.4,2),0,1.35,0,half);msAddStuds(g,2,2,2.32,mat);return g;
+    }
+
+    if(['x71','x37','x90'].includes(id)){
+      add(new THREE.TorusGeometry(({x71:7.5,x37:12,x90:16.5})[id]+.8,.8,12,72));return g;
+    }
+    if(id==='x346'){
+      const s=new THREE.Shape();
+      s.moveTo(0,3.85);s.bezierCurveTo(8,4,16,0,19,-3.45);s.quadraticCurveTo(19.3,-4,18,-3.9);
+      s.lineTo(0,-3.85);s.absarc(0,0,3.85,-half,half,true);s.closePath();s.holes.push(msCrossShape());
+      add(solid(s,7.5),-7.6,0,0,half);return g;
+    }
+    if(id==='x224'||['41749','41750','85984','24309','44126','42022'].includes(id)){
+      const {w,d}=def,wide=w===64,short=id==='85984';
+      const h=wide?19:short?4.6:id==='24309'?7.85:def.h, x=w/2,y=h/2;
+      // Hollow curved underside, open along the stud grid.
+      const outline=(inner)=>{
+        const s=new THREE.Shape(),a=inner?1.45:0;
+        s.moveTo(-x,-y);s.lineTo(-x,y);s.lineTo(-x+7.8,y);
+        if(short)s.lineTo(x,-y+1.5);else s.bezierCurveTo(x*.14,y,x*.7,y*.55,x,-y+1.55);
+        s.lineTo(x,-y);
+        if(inner){
+          if(short)s.lineTo(-x+7.8,y-a);else s.bezierCurveTo(x*.7,y*.55-a,x*.14,y-a,-x+7.8,y-a);
+          s.lineTo(-x+a,y-a);s.lineTo(-x+a,-y);
+        }
+        s.closePath();return s;
+      };
+      add(solid(outline(true),d-2.6,.035));
+      for(const side of [-1,1]){
+        const skin=solid(outline(false),1.3,.025);
+        if(id==='41749'&&side===-1||id==='41750'&&side===1){
+          const attr=skin.attributes.position;
+          for(let i=0;i<attr.count;i++)attr.setY(i,(attr.getY(i)+y)*.76-y);
+          skin.computeVertexNormals();
+        }
+        add(skin,0,0,side*(d/2-.65));
+      }
+      if(id!=='x224'){
+        for(const u of span(w/8-1)){
+          const t=(u+x)/w,L=Math.max(1.5,h-1.3-(h-1.55)*Math.pow(t,2.45));
+          if(d===8)add(new THREE.CylinderGeometry(1.45,1.45,L,16),u,-y+L/2);
+          else for(const z of span(d/8-1))add(loop(3.22,2.45,L),u,-y+L/2,z,half);
+        }
+      }
+      for(const z of span(d/8))add(new THREE.CylinderGeometry(2.38,2.38,1.7,20),4-x,y+.85,z);
+      return g;
+    }
+    if(id==='11215'){
+      for(const side of [-1,1]){
+        const tab=plate(16,16,.55);bore(tab,0,0);
+        add(solid(tab,3.2,.03),12*side,side*4,0,half);
+        for(const x of [-4,4])for(const z of [-4,4])
+          add(new THREE.CylinderGeometry(2.35,2.35,1.6,20),side*12+x,side*6.4,z);
+      }
+      add(new THREE.BoxGeometry(8,11.2,16));
+      return g;
+    }
+    if(id==='15535'||id==='18674'){
+      add(loop(7.9,id==='15535'?2.45:1.55,3.2),0,0,0,half);
+      if(id==='18674')add(loop(2.36,1.55,1.8),0,2.5,0,half);
+      return g;
+    }
+    if(id==='57539'){
+      add(loop(2.4,1.55,152),0,0,0,0,half);
+      for(let i=-72;i<=72;i+=2)add(new THREE.TorusGeometry(2.35,.32,5,12),i,0,0,0,half);
+      return g;
+    }
+    if(['2780','61332','3673','6558','32556','4274','32054'].includes(id)){
+      const l=def.len,z=l>16?-4:0;
+      if(id==='32054')add(loop(2.34,1.55,l-5),0,0,2.5);else add(loop(2.34,1.55,l));add(loop(3.05,1.55,1.25),0,0,z);
+      for(const sign of [-1,1]){
+        if(id==='32054'&&sign<0)continue;add(loop(2.52,1.56,1),0,0,sign*(l/2-.82));
+        for(const k of [-1,1])add(new THREE.BoxGeometry(.54,.9,3.45),0,k*2,sign*(l/2-1.75),0,0,0,_msDarkMat);
+        if(id==='2780')for(const k of [-1,1])add(new THREE.BoxGeometry(.9,1,2.4),k*2,0,sign*2,0,0,0,_msDarkMat);
+      }
+      if(id==='32054')add(loop(3.6,'cross',5),0,0,-l/2+2.5);
+      return g;
+    }
+    if(['3713','4265c','6538c','62462'].includes(id)){
+      const t=def.len,b=id==='62462'?2.46:'cross';
+      add(loop(3.47,b,t));
+      for(const side of [-1,1])add(loop(3.88,b,1.1),0,0,side*(t/2-.55));
+      return g;
+    }
+    if(['32291','41678','63869','32039','6553','22961','87408','45590','49283','98585'].includes(id)){
+      if(id==='98585'){
+        add(loop(3.9,'cross',7.8));for(const k of [-1,1]){add(new THREE.BoxGeometry(1,3,5),4*k);add(new THREE.BoxGeometry(3,1,5),0,4*k)}
+        for(let j=0;j<4;j++){const a=j*half;add(loop(3.87,j%2?'cross':2.4,7.75),8*Math.cos(a),8*Math.sin(a));}
+      }else if(id==='49283'){
+        add(loop(3.55,'cross',7.7),0,-4);
+        add(new THREE.TorusGeometry(3.65,.88,10,32,Math.PI*1.6),0,3.5,0,0,0,Math.PI*.7);
+      }else if(['32291','41678','63869'].includes(id)){
+        const n=id==='63869'?3:2;
+        add(msBeamGeo(n,7.9,7.2),0,3.8,0,half);
+        if(id==='41678')for(const x of [-4,4])add(loop(3.88,'cross',7.7),x,-3.8,0,0,half);
+        else add(loop(3.88,'cross',n*8-.2),0,-3.8,0,0,half);
+      }else{
+        add(loop(3.88,id==='22961'||id==='87408'?2.45:'cross',7.8),-3.9);
+        if(id==='6553'||id==='22961')add(msAxleGeo(id==='6553'?12:8),id==='6553'?6:4,0,0,0,half);
+        else add(loop(3.88,'cross',7.8),3.9,0,0,0,id==='45590'?0:half);
+      }
+      return g;
+    }
+    if(['65489','49130','48989','55615'].includes(id)){
+      const bent=id==='49130'||id==='55615';
+      for(const x of [-8,8])add(loop(3.92,2.4,8),x,0,bent?-8:0,half);
+      add(loop(3.92,2.4,8),0,0,bent?-8:0);
+      if(bent){add(loop(3.92,2.4,8),-8,0,8,half);add(loop(3.92,2.4,8),-8,0,0,0,half)}
+      for(const side of [-1,1])for(const x of [-8,8]){
+        const axis=bent&&side===1;
+        const pin=new THREE.Group();
+        if(axis){pin.position.set(-16,0,x===-8?-8:8);pin.rotation.y=-half}
+        else pin.position.set(x,0,bent?-16:side*7.8);
+        const barrel=new THREE.Mesh(loop(2.36,1.45,8),mat);
+        const ridge=new THREE.Mesh(loop(2.54,1.46,.85),mat);
+        ridge.position.z=side*3.15;pin.add(barrel,ridge);
+        const cut=new THREE.Mesh(new THREE.BoxGeometry(.6,4.76,3.7),_msDarkMat);
+        cut.position.z=side*2.2;cut.rotation.z=id==='49130'||id==='65489'?half:0;
+        cut.geometry=new THREE.BoxGeometry(.6,.9,3.7);
+        const across=id==='49130'||id==='65489';cut.position[across?'x':'y']=1.97;
+        const other=cut.clone();other.position[across?'x':'y']=-1.97;
+        pin.add(cut,other);g.add(pin);
+      }
+      return g;
+    }
+
+    // Thin walls, with independent blind sockets and aligned opposite apertures.
+    function wall(axis,side,at,w,h,holes,finish,du=0,dv=0){
+      const s=plate(w,h,.28);
+      const point=(u,v,q)=>axis==='x'?[q,v,u]:axis==='y'?[u,q,v]:[u,v,q];
+      const orient=[axis==='y'?half:0,axis==='x'?half:0,0];
+      for(const [u,v,depth,r=2.4] of holes){
+        bore(s,(u-du)*(axis==='x'?-1:1),v-dv,r);
+        if(depth===-1)continue;
+        const l=depth||2.6;
+        add(loop(2.95,r,l-.9),...point(u,v,at-side*(l+.9)/2),...orient,finish);
+        if(depth>0)add(new THREE.CylinderGeometry(2.8,2.8,.22,24),...point(u,v,at-side*(l+.11)),axis==='z'?half:0,0,axis==='x'?half:0,_msDarkMat);
+      }
+      add(solid(s,.9,0),...point(du,dv,at-side*.45),...orient,finish);
+    }
+    function sensorBox(w,h,d,force=false){
+      const z0=-d/2,z1=d/2;
+      for(const k of [-1,1]){
+        const sockets=[];
+        for(const z of force?[-16,16]:[z0+4])for(const y of [-8,8])sockets.push([z,y,7.65]);
+        wall('x',k,k*w/2,d,h,sockets,_msDarkMat);
+        const bottom=force&&k<0?[-8,8].flatMap(x=>[-8,8].map(z=>[x,z,7.6])):[];
+        wall('y',k,k*h/2,w-1.8,d,bottom,_msWhiteMat);
+      }
+      const back=[[-w/2+4,0,7.6],[w/2-4,0,7.6]];
+      if(force)back.push([0,0,3]);
+      wall('z',-1,z0,w-1.8,h-1.8,back,_msDarkMat);
+      wall('z',1,z1,w-1.8,h-1.8,force?[[-8,0,7.6],[8,0,7.6]]:[],_msWhiteMat);
+    }
+    if(id==='54675'||id==='54696'){
+      // Output shaft is local Z. The mounting holes on the long edges face Y.
+      const large=id==='54675',a=large?20:12;
+      for(const k of [-1,1]){
+        const holes=[];
+        for(const x of large?[-32,-16,16,32]:[-32,16,32])for(const z of [-12,4])holes.push([x,z,7.6]);
+        wall('y',k,k*a,48,24,holes.filter(h=>h[0]<12),mat,-12,-4);
+        wall('y',k,k*a,24,24,holes.filter(h=>h[0]>=12),_msWhiteMat,24,-4);
+        wall('x',k,36*k,24,2*a-1.8,k===-1||large?[[-4,4-a,7.6],[-4,a-4,7.6]]:[],k<0?mat:_msWhiteMat,-4,0);
+      }
+      const back=large?[-16,16].flatMap(y=>[[-24,y,7.6],[-8,y,7.6],[24,y,0]]):[[-32,0,7.6]];
+      wall('z',-1,-16,70.2,2*a-1.8,[...back,[24,0,-1,'axle']],_msWhiteMat);
+      const front=large?[-16,16].flatMap(y=>[[-24,y,7.6],[-8,y,7.6],[24,y,0]]):[];
+      wall('z',1,8,46.9,2*a-1.8,front.filter(h=>h[0]<0),mat,-11.55,0);
+      const trim=plate(24,2*a,.2);bore(trim,0,0,11.72);
+      if(large)for(const y of [-16,16])bore(trim,0,y);
+      add(solid(trim,1,0),24,0,7.5,0,0,0,_msWhiteMat);
+      const rotorStart=g.children.length;add(loop(4,'cross',23),24,0,-4);
+      const disc=new THREE.Shape();disc.absarc(0,0,11.58,0,turn,false);
+      bore(disc,0,0,'axle');
+      for(const [x,y] of [[8,0],[-8,0],[0,8],[0,-8]]){
+        bore(disc,x,y);add(new THREE.CircleGeometry(2.5,24),24+x,y,7.55,0,0,0,_msDarkMat);
+      }
+      add(solid(disc,8,.08),24,0,12);
+      add(new THREE.BoxGeometry(1.3,1.2,.12),24,10.96,16,0,0,0,_msDarkMat);for(const m of g.children.slice(rotorStart))m.userData.rotor=true;
+      return g;
+    }
+    // === SPIKE Prime Electronics (模式図の穴数・位置・配色) ===
+    if(id==='53444c01'){ // ラージハブ 88x32x56mm (11x4x7 studs)
+      const corners=[],base=[];
+      for(const k of [-1,1])for(const j of [-1,1]){
+        corners.push([40*k,24*j,7.7]);
+        base.push([40*k,24*j,7.7],[40*k,8*j,7.7],[24*k,24*j,7.7]);
+      }
+      wall('y',1,16,88,56,corners,_msWhiteMat);
+      wall('y',-1,-16,88,56,base,mat);
+      for(const sign of [-1,1]){
+        const long=[],end=[];
+        for(const k of [-1,1]){
+          for(const y of [-12,-4,4]){
+            long.push([k*32,y,0]);end.push([k*16,y,0]);
+          }
+          long.push([k*16,-12,0]);
+        }
+        wall('z',sign,28*sign,88,22,long,mat,0,-4);
+        wall('x',sign,44*sign,54,22,end,mat,0,-4);
+        wall('z',sign,28*sign,88,8.2,[],_msWhiteMat,0,11.1);
+        wall('x',sign,44*sign,54,8.2,[],_msWhiteMat,0,11.1);
+      }
+      // 天面: 5x5 LEDマトリクス + 電源ボタン + 左右矢印ボタン + Bluetoothボタン
+      const topTex=msMakeCanvasTex('hub_top_v3',(c,w,h)=>{
+        c.fillStyle='#f5f7fa'; c.fillRect(0,0,w,h);
+        // 5x5 LEDドット (中央)
+        for(let r=0;r<5;r++) for(let k=0;k<5;k++){
+          const lit=(r===1&&k===1)||(r===1&&k===3)||(r===3&&k>=1&&k<=3);
+          c.fillStyle=lit?'#fde047':'#e2e8f0';
+          c.beginPath(); c.roundRect(22+k*13.5,24+r*16.5,10,12,2.5); c.fill();
+        }
+        // 左下Bluetoothボタン (小丸)
+        c.strokeStyle='#cbd5e1'; c.lineWidth=3;
+        c.beginPath(); c.arc(16,96,9,0,Math.PI*2); c.stroke();
+        // 左右矢印ボタン
+        c.strokeStyle='#cbd5e1'; c.lineWidth=3;
+        c.beginPath(); c.roundRect(96,22,18,84,9); c.stroke();
+        c.fillStyle='#64748b';
+        c.beginPath(); c.moveTo(101,34); c.lineTo(109,34); c.lineTo(105,28); c.fill();
+        c.beginPath(); c.moveTo(101,94); c.lineTo(109,94); c.lineTo(105,100); c.fill();
+      });
+      const topFace=new THREE.Mesh(new THREE.PlaneGeometry(72,52), new THREE.MeshStandardMaterial({map:topTex,roughness:0.3}));
+      topFace.rotation.x=-Math.PI/2; topFace.position.y=16.08;
+      // 中央電源ボタン
+      const pwrRing=new THREE.Mesh(msCachedGeo('hub_pring2',()=>new THREE.CylinderGeometry(8.0,8.0,1.4,20)), _msGrayMat);
+      pwrRing.position.set(28,16.1,0);
+      const pwrCore=new THREE.Mesh(msCachedGeo('hub_pcore2',()=>new THREE.CylinderGeometry(6.8,6.8,1.8,20)), _msWhiteMat);
+      pwrCore.position.set(28,16.15,0);
+      g.add(topFace,pwrRing,pwrCore);
+      for(const sz of [-27.6,27.6]){
+        const labels=sz>0?['B','D','F']:['A','C','E'];
+        [-22,0,22].forEach((px,idx)=>{
+          const pTex=msMakeCanvasTex('port_'+labels[idx],(c,w,h)=>{
+            c.fillStyle='#0f172a'; c.fillRect(0,0,w,h);
+            c.strokeStyle='#94a3b8'; c.lineWidth=6; c.strokeRect(8,8,w-16,h-16);
+            c.fillStyle='#e2e8f0'; c.font='bold 56px sans-serif'; c.textAlign='center'; c.textBaseline='middle';
+            c.fillText(labels[idx],w/2,h/2+4);
+          });
+          const pBox=new THREE.Mesh(new THREE.BoxGeometry(11.5,9.5,1.2), new THREE.MeshStandardMaterial({map:pTex,roughness:0.45}));
+          pBox.position.set(px,1,sz); g.add(pBox);
+        });
+      }
+      // 前端・後端の黄シェル: micro-USB口 + 左右ピン穴2つずつ
+      const usb=new THREE.Mesh(new THREE.BoxGeometry(1.4,3.2,8.5), _msDarkMat); usb.position.set(-43.6,-1,0); g.add(usb);
+      return g;
+    }
+    if(id==='55422c01'){ // バッテリー 72x16x48mm
+      const b=new THREE.Mesh(new THREE.BoxGeometry(74,19.5,55), mat);
+      const lip=new THREE.Mesh(new THREE.BoxGeometry(70,2.4,52), _msDarkMat); lip.position.y=10.95;
+      g.add(b,lip); return g;
+    }
+    if(id==='37308'){
+      sensorBox(24,23.2,24);
+      // 前面黒角丸ベゼル
+      const bezelTex=msMakeCanvasTex('color_front_v2',(c,cw,ch)=>{
+        c.fillStyle='#f5f7fa'; c.fillRect(0,0,cw,ch);
+        c.fillStyle='#141b24'; c.beginPath(); c.roundRect(18,18,cw-36,ch-36,22); c.fill();
+        c.strokeStyle='#64748b'; c.lineWidth=6; c.beginPath(); c.arc(cw/2,ch/2,28,0,Math.PI*2); c.stroke();
+        c.fillStyle='#0f172a'; c.beginPath(); c.arc(cw/2,ch/2,23,0,Math.PI*2); c.fill();
+        c.fillStyle='#1e293b'; c.beginPath(); c.arc(cw/2,ch/2,13,0,Math.PI*2); c.fill();
+      });
+      const face=new THREE.Mesh(new THREE.PlaneGeometry(23.5,23), new THREE.MeshStandardMaterial({map:bezelTex,roughness:0.25}));
+      face.position.set(0,0,12.08);
+      g.add(face);return g;
+    }
+    if(id==='37316'){
+      sensorBox(56,23.2,32);
+      const faceTex=msMakeCanvasTex('dist_front_v2',(c,cw,ch)=>{
+        c.fillStyle='#f5f7fa'; c.fillRect(0,0,cw,ch);
+        // 黒ダンベル帯
+        c.fillStyle='#141b24';
+        c.fillRect(28,44,cw-56,40);
+        c.beginPath(); c.arc(28,64,28,0,Math.PI*2); c.fill();
+        c.beginPath(); c.arc(cw-28,64,28,0,Math.PI*2); c.fill();
+        // 左右超音波グリル
+        for(const cx of [28,cw-28]){
+          c.fillStyle='#334155'; c.beginPath(); c.arc(cx,64,19,0,Math.PI*2); c.fill();
+          c.strokeStyle='#64748b'; c.lineWidth=1.5;
+          for(let y=48;y<=80;y+=5){ c.beginPath(); c.moveTo(cx-16,y); c.lineTo(cx+16,y); c.stroke(); }
+          for(let x=cx-16;x<=cx+16;x+=5){ c.beginPath(); c.moveTo(x,48); c.lineTo(x,80); c.stroke(); }
+        }
+      });
+      const face=new THREE.Mesh(new THREE.PlaneGeometry(55.6,23), new THREE.MeshStandardMaterial({map:faceTex,roughness:0.3}));
+      face.position.set(0,0,16.08);
+      g.add(face);return g;
+    }
+    if(id==='37312'){
+      sensorBox(24,23.6,40,true);
+      add(loop(5.15,0,8),0,0,24,0,0,0,_msDarkMat);
+      g.position.z=-4;
+      const frame=new THREE.Group();frame.add(g);return frame;
+    }
+    if(id==='39881c01'){ // USBケーブル
+      const wire=new THREE.Mesh(new THREE.CylinderGeometry(1.6,1.6,48,8), _msWhiteMat);
+      wire.rotation.z=Math.PI/2;
+      const p1=new THREE.Mesh(new THREE.BoxGeometry(8,4,6), _msWhiteMat); p1.position.x=-24;
+      const p2=new THREE.Mesh(new THREE.BoxGeometry(6,3,4), _msGrayMat); p2.position.x=24;
+      g.add(wire,p1,p2); return g;
+    }
+
+    // === Wheels (簡易モデルの貫通オープンリム＋4本クロススポーク！) ===
+    if(id==='39367'||id==='49295'){ // 39367 (56x14, 2穴/本=8穴) / 49295 (88x14, 4穴/本=16穴)
+      const isBig=id==='49295';
+      const r=isBig?44:28, innerRimR=isBig?38:22.5, len=14;
+      // 外周の水色ハードラバータイヤ (中空リング!)
+      const tireMat=new THREE.MeshPhysicalMaterial({color:0x38bdf8,roughness:0.55,clearcoat:0.12});
+      const tireGeo=msCachedGeo(`wtire_${r}_${len}`, ()=>{
+        const s=new THREE.Shape(); s.absarc(0,0,r,0,Math.PI*2,false);
+        const h=new THREE.Path(); h.absarc(0,0,innerRimR+2.2,0,Math.PI*2,true); s.holes.push(h);
+        const eg=new THREE.ExtrudeGeometry(s,{depth:len-.6,bevelEnabled:true,bevelThickness:0.3,bevelSize:0.05,bevelSegments:1,curveSegments:32});
+        eg.translate(0,0,-len/2+.1); return eg;
+      });
+      // 内側黒リムリング (中空!)
+      const rimGeo=msCachedGeo(`wrim_${innerRimR}_${len}`, ()=>{
+        const s=new THREE.Shape(); s.absarc(0,0,innerRimR+2.3,0,Math.PI*2,false);
+        const h=new THREE.Path(); h.absarc(0,0,innerRimR,0,Math.PI*2,true); s.holes.push(h);
+        const eg=new THREE.ExtrudeGeometry(s,{depth:len-0.4,bevelEnabled:false,curveSegments:32});
+        eg.translate(0,0,-(len-0.4)/2); return eg;
+      });
+      const tire=new THREE.Mesh(tireGeo, tireMat);
+      const rim=new THREE.Mesh(rimGeo, mat);
+      g.add(tire, rim);
+
+      // 4本クロススポーク (簡易モデルの貫通穴あきビーム＋中央十字軸穴!)
+      const count=isBig?4:2;
+      for(let i=0;i<4;i++){
+        const a=i*half,dist=(count+1)*4;
+        const arm=add(msBeamGeo(count,8.4,7.5),dist*Math.cos(a),dist*Math.sin(a),0);
+        arm.rotation.set(half,0,a,'ZXY');
+        const pad=add(new THREE.BoxGeometry(3.5,7.3,8.35),(innerRimR-1.5)*Math.cos(a),(innerRimR-1.5)*Math.sin(a),0,0,0,a);
+      }
+      if(isBig)for(const u of [-1,1])for(const v of [-1,1]){
+        const s=plate(15.4,15.4,3.6);
+        for(const [x,y] of [[4,4],[-4,4],[4,-4]])bore(s,u*x,v*y);
+        add(solid(s,8,.04),20*u,20*v);
+        add(new THREE.BoxGeometry(6,4,8),20*u,30*v,0,0,0,u*v*1.07);
+        add(new THREE.BoxGeometry(7,4,8),30*u,20*v,0,0,0,u*v*.5);
+      }
+      add(loop(5.25,'cross',12));return g;
+    }
+    if(id==='52629'){ // キャスター球19mm
+      g.add(new THREE.Mesh(new THREE.SphereGeometry(9.5,18,14), new THREE.MeshStandardMaterial({color:colHex(col),roughness:0.18,metalness:0.35})));
+      return g;
+    }
+
+    // Straight beams and T liftarm
+    if(id==='18654'){add(loop(3.88,2.4,7.8));return g;}
+    if(id==='60483'){ g.add(new THREE.Mesh(msBeamGeo(2,8,7.2,2), mat)); return g; }
+    if(id==='32523'){ g.add(new THREE.Mesh(msBeamGeo(3,8,7.2,0), mat)); return g; }
+    if(id==='32316'){ g.add(new THREE.Mesh(msBeamGeo(5,8,7.2,0), mat)); return g; }
+    if(id==='32524'){ g.add(new THREE.Mesh(msBeamGeo(7,8,7.2,0), mat)); return g; }
+    if(id==='40490'){ g.add(new THREE.Mesh(msBeamGeo(9,8,7.2,0), mat)); return g; }
+    if(id==='32525'){ g.add(new THREE.Mesh(msBeamGeo(11,8,7.2,0), mat)); return g; }
+    if(id==='41239'){ g.add(new THREE.Mesh(msBeamGeo(13,8,7.2,0), mat)); return g; }
+    if(id==='32278'){ g.add(new THREE.Mesh(msBeamGeo(15,8,7.2,0), mat)); return g; }
+    if(id==='60484'){ // T字3x3 (参考: 横3穴+縦2穴=計5穴)
+      msAddHoleBeam(g,-8,-8,8,-8,mat);
+      msAddHoleBeam(g,0,-8,0,8,mat);
+      return g;
+    }
+    // === Axles / Pins / Bushes ===
+    if(['32062','4519','3705','32073','3706','44294','3707','60485','23948','3708','50450'].includes(id)){
+      g.add(new THREE.Mesh(msAxleGeo(def.len), mat)); return g;
+    }
+    if(['87083','15462','55013'].includes(id)){ // ストップ付軸
+      g.add(new THREE.Mesh(msAxleGeo(def.len), mat));
+      const st=new THREE.Mesh(new THREE.CylinderGeometry(3.3,3.3,1.8,12), mat);
+      st.rotation.x=Math.PI/2; st.position.z=-def.len/2+0.9;
+      g.add(st); return g;
+    }
+    if(['43093','3749','18651','11214'].includes(id)){ // 軸+ピン
+      const axLen=(id==='18651')?16:8;
+      const pinLen=(id==='11214')?16:8;
+      const ax=new THREE.Mesh(msAxleGeo(axLen), mat); ax.position.z=-pinLen/2;
+      const pin=new THREE.Mesh(loop(2.35,1.48,pinLen), mat); pin.position.z=axLen/2;
+      const ring=new THREE.Mesh(loop(3.14,1.48,1.1), mat); ring.position.z=(axLen-pinLen)/2;
+      g.add(ax,pin,ring); return g;
+    }
+    // === System / Decor ===
+    if(id==='3003'||id==='4282'){
+      const nx=Math.max(1,Math.round(def.w/8)), nz=Math.max(1,Math.round(def.d/8));
+      const t=def.h-1.6,outline=plate(def.w,def.d),voidPath=plate(def.w-2.9,def.d-2.9);
+      outline.holes.push(voidPath);
+      add(solid(outline,t,0),0,-.8,0,half);
+      add(new THREE.BoxGeometry(def.w,1.6,def.d),0,t/2);
+      for(const x of span(nx-1))add(loop(3.23,2.44,t),x,-.8,0,half);
+      msAddStuds(g,nx,nz,def.h/2,mat); return g;
+    }
+    if(id==='3941'||id==='4032'){
+      const c=new THREE.Mesh(loop(7.92,'cross',def.len),mat);c.rotation.x=half;
+      g.add(c); msAddStuds(g,2,2,def.len/2,mat); return g;
+    }
+    if(id==='98138pb074'||id==='98138pb066'||id==='14769pb0209'){
+      const r=id==='14769pb0209'?8:4;
+      const base=new THREE.Mesh(new THREE.CylinderGeometry(r,r,1.55,32), mat);base.position.y=.825;
+      add(loop(r-.1,r===4?2.43:6.5,1.65),0,-.775,0,half);
+      if(r===8)add(loop(3.22,2.42,1.65),0,-.775,0,half);
+      const tex=msMakeCanvasTex('eye_'+id,(c,w,h)=>{
+        c.fillStyle=id==='98138pb074'?'#111827':'#f8fafc'; c.fillRect(0,0,w,h);
+        if(id==='14769pb0209'){
+          c.strokeStyle='#111827'; c.lineWidth=8; c.beginPath();
+          for(let i=0;i<70;i++){ const a=i*0.35, rr=i*0.8; c.lineTo(w/2+Math.cos(a)*rr, h/2+Math.sin(a)*rr); } c.stroke();
+        }else{
+          c.fillStyle=id==='98138pb074'?'#f8fafc':'#111827';
+          c.beginPath();c.arc(w*.55,h*.44,w*.25,0,Math.PI*2);c.fill();
+          if(id==='98138pb066'){c.fillStyle='#f8fafc';c.beginPath();c.arc(w*.45,h*.34,w*.075,0,Math.PI*2);c.fill();c.fillStyle='#111827';c.fillRect(w*.14,h*.23,w*.72,h*.065);}
+        }
+      });
+      const cap=new THREE.Mesh(new THREE.CircleGeometry(r-0.2,16), new THREE.MeshStandardMaterial({map:tex,roughness:0.3}));
+      cap.rotation.x=-Math.PI/2; cap.position.y=1.65;
+      g.add(base,cap); return g;
+    }
+    if(id==='95342'){ // ニワトリ
+      const body=new THREE.Mesh(new THREE.SphereGeometry(6,12,10), _msWhiteMat); body.scale.set(0.65,0.65,1.1);body.position.y=.6;add(new THREE.CylinderGeometry(3,3,.3,20),0,-3.16,0,0,0,0,_msWhiteMat);add(loop(3.55,2.43,2),0,-4.22,0,half,0,0,_msWhiteMat);
+      const head=new THREE.Mesh(new THREE.SphereGeometry(3.8,10,8), _msWhiteMat); head.position.set(0,7,4);
+      const comb=new THREE.Mesh(new THREE.BoxGeometry(1.4,2.8,4), new THREE.MeshStandardMaterial({color:0xdc2626})); comb.position.set(0,11.3,4);
+      const beak=new THREE.Mesh(new THREE.ConeGeometry(1.4,3.2,6), _msYellowMat); beak.rotation.x=Math.PI/2; beak.position.set(0,6,7.5);
+      for(const side of [-1,1])add(new THREE.SphereGeometry(.55,10,8),3.32*side,7.5,5.1,0,0,0,_msDarkMat);
+      g.add(body,head,comb,beak); return g;
+    }
+    if(def.k==='box'){
+      g.add(new THREE.Mesh(new THREE.BoxGeometry(def.w,def.h,def.d), mat)); return g;
+    }
+    if(def.k==='lbeam'){
+      msAddHoleBeam(g,-def.w/2+4,-def.d/2+4,def.w/2-4,-def.d/2+4,mat,def.h);
+      msAddHoleBeam(g,-def.w/2+4,-def.d/2+4,-def.w/2+4,def.d/2-4,mat,def.h);
+      return g;
+    }
+    if(def.k==='tbeam'){
+      msAddHoleBeam(g,-def.w/2+4,-def.d/2+4,def.w/2-4,-def.d/2+4,mat,def.h);
+      msAddHoleBeam(g,0,-def.d/2+4,0,def.d/2-4,mat,def.h);
+      return g;
+    }
+    if(def.k==='ball'){
+      g.add(new THREE.Mesh(new THREE.SphereGeometry(def.r,14,12), mat)); return g;
+    }
+    if(def.k==='ring'){
+      const t=new THREE.Mesh(new THREE.TorusGeometry(def.r,def.tube,8,24), mat);
+      t.rotation.x=Math.PI/2; g.add(t); return g;
+    }
+    const c=new THREE.Mesh(new THREE.CylinderGeometry(def.r||4,def.r||4,def.len||8,12), mat);
+    if(def.axis==='z'||!def.axis) c.rotation.x=Math.PI/2;
+    else if(def.axis==='x') c.rotation.z=Math.PI/2;
+    g.add(c);
+    return g;
+  }
+
+  // Mechanical interfaces are in each part's local frame (mm).
+  const vec=(x=0,y=0,z=0)=>new THREE.Vector3(x,y,z);
+  const axes={x:vec(1),y:vec(0,1),z:vec(0,0,1)};
+  const portCache=new Map();
+  function ports(id){
+    if(portCache.has(id))return portCache.get(id);
+    const def=MS_MAP[id],out=[],pair=[-1,1], grid=n=>Array.from({length:n},(_,i)=>8*i-4*(n-1));
+    function port(kind,p,axis,sign,reach,blind=false){
+      const n=(typeof axis==='string'?axes[axis]:axis).clone().multiplyScalar(sign);
+      const tangent=(Math.abs(n.x)<.95?axes.x:axes.y).clone().projectOnPlane(n).normalize();
+      out.push({kind,p,n,tangent,reach,blind,male:kind==='pin'||kind==='shaft',index:out.length});
+    }
+    function hole(a,x=0,y=0,z=0,t=8,type='round'){
+      for(const k of pair)port(type,vec(x,y,z).addScaledVector(axes[a],k*t/2),a,k,t);
+    }
+    function socket(a,k,x,y,z,l=7.6,type='round'){port(type,vec(x,y,z),a,k,l,true)}
+    const both=(type,l=def.len)=>{for(const k of pair)port(type,vec(0,0,k*l/2),'z',k,type==='pin'?l/2:l)};
+    const beam={'60483':2,'32523':3,'32316':5,'32524':7,'40490':9,'32525':11,'41239':13,'32278':15}[id];
+    if(beam)for(const x of grid(beam))hole('y',x,0,0,8,id==='60483'&&x>0?'cross':'round');
+    if(['32062','4519','3705','32073','3706','44294','3707','60485','23948','3708','50450'].includes(id))both('shaft');
+    if(['87083','15462','55013'].includes(id))port('shaft',vec(0,0,def.len/2),'z',1,def.len-1.8);
+    if(['2780','61332','3673'].includes(id))both('pin');
+    if(['6558','32556','32054','87082'].includes(id)){
+      if(id!=='32054')port('pin',vec(0,0,-12),'z',-1,8);
+      port('pin',vec(0,0,12),'z',1,id==='87082'?8:16);
+      if(id==='87082')hole('y');
+      if(id==='32054')socket('z',-1,0,0,-12,5,'cross');
+    }
+    if(id==='4274'||id==='6628a')port('pin',vec(0,0,id==='4274'?-4.8:-7.6),'z',-1,id==='4274'?6.4:7);
+    if(['43093','3749','18651','11214'].includes(id)){
+      port('pin',vec(0,0,def.len/2),'z',1,id==='11214'?16:8);
+      port('shaft',vec(0,0,-def.len/2),'z',-1,id==='18651'?16:8);
+    }
+    if(['3713','4265c','6538c','62462'].includes(id))hole('z',0,0,0,def.len,id==='62462'?'round':'cross');
+    if(['39367','49295','4185','56903'].includes(id)){
+      hole('z',0,0,0,id==='4185'?4:id==='56903'?8:12,'cross');
+      if(id==='4185')for(let j=0;j<6;j++)hole('z',8*Math.sin(j*Math.PI/3),8*Math.cos(j*Math.PI/3),0,4);
+      if(['39367','49295'].includes(id)){
+        for(const x of grid(id==='39367'?5:9))if(x){hole('z',x,0,0,8.4);hole('z',0,x,0,8.4)}
+        if(id==='49295')for(const k of pair)for(const j of pair)for(const [x,y] of [[16,24],[24,16],[24,24]])hole('z',x*k,y*j);
+      }
+    }
+    if(id==='39370'){
+      for(const x of [-16,16])for(const y of grid(3))hole('z',x,y+5.8);
+      hole('z',0,5.8);for(const x of [-8,8])hole('y',x,5.8,0,7.2);
+    }
+    if(['32270','6589','32269','32198','35185','46372','32498'].includes(id)){
+      hole('z',0,0,0,['6589','32198'].includes(id)?4:8,id==='35185'?'round':'cross');
+      if(def.t>=28)for(const k of pair){hole('z',8*k);hole('z',0,8*k,0,8,def.t===36?'cross':'round')}
+    }
+    if(id==='64781'||id==='87761')for(const k of pair){
+      const w=id==='64781'?48:24;hole('y',k*w);hole('z',k*(w-8),-.8,0,8,'cross');
+    }
+    if(id==='24121')for(const deg of [2.5,10,17,30,37,45,53,60,73,80,87.5]){
+      const a=deg*Math.PI/180,r=deg===45?84.3:83.4;hole('y',r*Math.cos(a)-43.6,0,r*Math.sin(a)-43.6);
+    }
+    if(['99010','99009'].includes(id))for(const x of [-8,8])hole('z',x,id==='99010'?4.2:-3,0,13);
+    if(['88738','18939'].includes(id))for(const x of [-17,17])for(const z of grid(3))hole('x',x,id==='88738'?4:-3,z,7.2);
+    if(id==='18654')hole('z',0,0,0,7.8);
+    const bends={'32140':[4,2,0,8],'32526':[5,3,0,8],'32348':[4,4,4.8,6.4],'32271':[7,3,4.8,6.4],'6629':[6,4,4.8,6.4],'32009':[7,3,0,8]};
+    if(bends[id]){
+      const [a,b,dx,dz]=bends[id],gap=id==='32009'?16:0,x=((a-1)*8-(b-1)*dx-gap)/2,z=-((b-1)*dz+gap)/2;
+      for(let k=0;k<a;k++)hole('y',x-8*k,0,z,8,k===a-1&&id!=='32526'?'cross':'round');
+      for(let k=gap?0:1;k<b;k++)hole('y',x+gap+k*dx,0,z+gap+k*dz,8,k===b-1&&!['32526','32140'].includes(id)?'cross':'round');
+    }
+    if(['60484','39793','99773'].includes(id)){
+      const tri=id==='99773',t=tri?4:8;
+      for(const x of grid(tri?5:3))hole('y',x,0,tri?8:id==='60484'?-8:0,t,Math.abs(x)===16?'cross':'round');
+      for(const z of tri?[-8,0]:id==='60484'?[0,8]:[-8,8])hole('y',0,0,z,t);
+    }
+    if(id==='14720'){for(const x of [-16,16])for(const z of grid(3))hole('y',x,0,z);for(const x of grid(3))hole('z',x)}
+    const frame={'64179':[7,5],'39794':[11,7],'39790':[15,11],'39369':[19,11],'65817':[15,11]}[id];
+    if(frame){
+      const [nx,nz]=frame;
+      grid(nx).forEach((x,i)=>grid(nz).forEach((z,j)=>{
+        if(j===0||j===nz-1)hole(i%2?'z':'y',x,0,z);
+        else if(i===0||i===nx-1)hole(id==='64179'||j%2?'x':'y',x,0,z);
+        else if(id==='39369')hole('y',x,0,z,4);
+      }));
+    }
+    if(id==='15458'){
+      for(const x of [-32,32])for(const z of [-8,8])hole('y',x,0,z);
+      for(const x of grid(7))hole('z',x,0,0,24);
+      for(const x of [-40,40])hole('x',x);
+    }
+    if(['11954','24119'].includes(id)){
+      if(id==='11954')for(const x of [-24,-8,8,24])hole('z',x,-8,6.25,3.2);
+      for(const x of id==='11954'?[-32,-24,-16,16,24,32]:[-16,16])hole('z',x,8,6.25,3.2);
+    }
+    if(id==='39789'||id==='3738')for(const x of grid(id==='3738'?7:3))hole('y',x,0,0,id==='3738'?3.2:9.6,id==='3738'?'round':'cross');
+    if(id==='2739a')for(const x of [-20,20])hole('y',x,0,0,4.8);
+    const angle={'32013':0,'32034':180,'32016':157.5,'32192':135,'32015':112.5,'32014':90}[id];
+    if(angle!==undefined){
+      hole('z');for(const deg of angle?[0,angle]:[0]){
+        const a=deg*Math.PI/180,n=vec(Math.cos(a),Math.sin(a));socket(n,1,n.x*12,n.y*12,0,8,'cross');
+      }
+    }
+    if(['6536','42003','32184'].includes(id))for(const x of grid(id==='6536'?2:3)){
+      const shaft=id==='32184'?x!==0:x>0;hole(shaft?'y':'z',x,0,0,8,shaft?'cross':'round');
+    }
+    if(['32291','41678','63869'].includes(id)){
+      const n=id==='63869'?3:2;for(const x of grid(n))hole('z',x,3.8);hole('x',0,-3.8,0,8*n,'cross');
+    }
+    if(id==='6553'||id==='22961'){
+      if(id==='6553')hole('y',-8,0,0,8,'cross');else hole('z',-3.9);
+      port('shaft',vec(id==='6553'?11.7:8), 'x',1,id==='6553'?11.7:8);
+    }
+    if(id==='32039'){hole('z',-3.9,0,0,8,'cross');socket('x',1,7.8,0,0,7.5,'cross')}
+    if(id==='98585'){hole('z',0,0,0,8,'cross');for(const k of pair){hole('z',8*k);hole('z',0,k*8,0,8,'cross')}}
+    if(id==='87408'){for(const z of [-10,10])for(const y of [0,8])hole('z',0,y,z,4);hole('y',0,-8,0,8,'cross')}
+    if(id==='45590')for(const x of [-3.9,3.9])hole('z',x,0,0,8,'cross');
+    if(id==='49283')hole('z',0,-4,0,7.7,'cross');
+    if(['48989','65489','55615','49130'].includes(id)){
+      const bent=id==='55615'||id==='49130';
+      for(const x of [-8,8]){
+        hole('y',x,0,bent?-8:0);
+        if(bent){port('pin',vec(-20,0,x),'x',-1,8);port('pin',vec(x,0,-20),'z',-1,8)}
+        else for(const k of pair)port('pin',vec(x,0,11.8*k),'z',k,7.8);
+      }
+      hole('z');if(bent){hole('y',-8,0,8);hole('x',-8)}
+    }
+    if(id==='11215')for(const k of pair)hole('y',12*k,4*k,0,3.2);
+    if(['3941','4032','15535','44375b','x346'].includes(id)){
+      const cross=!['15535','44375b'].includes(id);hole('y',id==='x346'?-7.6:0,id==='44375b'?1.35:0,0,id==='44375b'?2:id==='x346'?7.5:def.len,cross?'cross':'round');
+    }
+    if(id==='53444c01')for(const k of pair){
+      for(const y of [-12,-4,4]){hole('z',32*k,y,0,56);hole('x',0,y,16*k,88)}
+      hole('z',16*k,-12,0,56);
+      for(const j of pair){socket('y',1,40*k,16,24*j);for(const [x,z] of [[40,24],[40,8],[24,24]])socket('y',-1,x*k,-16,z*j)}
+    }
+    if(id==='54675'||id==='54696'){
+      const L=id==='54675',a=L?20:12;
+      hole('z',24,0,0,32,'cross');
+      for(const k of pair){
+        for(const x of L?[-32,-16,16,32]:[-32,16,32])for(const z of [-12,4])socket('y',k,x,k*a,z);
+        if(L){hole('z',24,16*k,-4,24);for(const x of [-24,-8])for(const j of pair)socket('z',j,x,16*k,j>0?8:-16)}
+        for(const j of L?pair:[-1])socket('x',j,j*36,k*(a-4),-4);
+        socket('z',1,24+8*k,0,16);socket('z',1,24,k*8,16);
+      }
+      if(!L)socket('z',-1,-32,0,-16);
+    }
+    if(['37308','37316','37312'].includes(id)){
+      const f=id==='37312',w=id==='37316'?28:12,z=f?-24:w===28?-16:-12;
+      for(const k of pair){
+        for(const j of pair)for(const u of f?[-20,12]:[z+4])socket('x',j,w*j,8*k,u);
+        socket('z',-1,(w-4)*k,0,z);
+        if(f){for(const u of [-12,4])socket('y',-1,8*k,-11.8,u);socket('z',1,8*k,0,16)}
+      }
+    }
+    portCache.set(id,out);return out;
+  }
+
+  // A joint names one end of a pin or axle, one socket and its insertion depth.
+  let autoMate=true, joints=[], drag=null, targets=[], hints=null, lastMatch=null, preferEnd=null;
+  const tipHud=document.getElementById('msTip'),snapButton=document.getElementById('msSnap');
+  const socketCache=new WeakMap();
+  const byUID=u=>msItems.find(i=>i.uid===u);
+  const touches=(j,it)=>j.rod===it.uid||j.body===it.uid;
+  const currentJoint=it=>it&&joints.slice().reverse().find(j=>touches(j,it));
+  const label=p=>({pin:'ピン',shaft:'十字軸',cross:'十字穴',round:'丸穴'})[p.kind];
+  function globalPorts(it){
+    const key=it.pos.join()+':'+it.rot.join();
+    const cached=socketCache.get(it);
+    if(cached?.key===key)return cached.list;
+    const q=it.mesh.quaternion;
+    const list=ports(it.id).map(a=>({...a,it,p:a.p.clone().applyQuaternion(q).add(it.mesh.position),n:a.n.clone().applyQuaternion(q),tangent:a.tangent.clone().applyQuaternion(q)}));
+    socketCache.set(it,{key,list});return list;
+  }
+  function compatible(a,b){
+    if(a.male===b.male)return false;
+    const plug=a.male?a:b,hole=a.male?b:a;
+    return plug.kind==='shaft'||hole.kind==='round';
+  }
+  function assembly(it,except=null){
+    const members=new Set([it.uid]),todo=[it.uid];
+    while(todo.length){
+      const u=todo.pop();
+      for(const j of joints){
+        if(j===except||j.rod!==u&&j.body!==u)continue;
+        const other=j.rod===u?j.body:j.rod;
+        if(!members.has(other)){members.add(other);todo.push(other)}
+      }
+    }
+    return members;
+  }
+  // Apply a rigid transformation about the selected part to the entire connected component.
+  function carry(it,pose,except=null){
+    const ids=assembly(it,except);
+    if(ids.size>1){
+      const q=new THREE.Quaternion().setFromEuler(new THREE.Euler(...pose.rot)).multiply(it.mesh.quaternion.clone().invert());
+      const origin=it.mesh.position.clone(),dest=vec(...pose.pos);
+      for(const part of msItems)if(part!==it&&ids.has(part.uid)){
+        const p=part.mesh.position.clone().sub(origin).applyQuaternion(q).add(dest);
+        const r=new THREE.Euler().setFromQuaternion(q.clone().multiply(part.mesh.quaternion),'XYZ');
+        put(part,{pos:p.toArray(),rot:[r.x,r.y,r.z]});
+      }
+    }
+    put(it,pose);
+  }
+  function availableLength(plug,except=null){
+    let room=plug.reach;
+    const it=plug.it,local=ports(it.id)[plug.index];
+    for(const j of joints){
+      if(j===except||j.rod!==it.uid)continue;
+      const p=ports(it.id)[j.tip];
+      if(j.tip===plug.index){
+        const h=ports(byUID(j.body).id)[j.slot];
+        room=Math.min(room,h.blind?0:j.depth-h.reach);
+      }else if(p.n.dot(local.n)<-.999){
+        const separation=p.p.clone().sub(local.p);
+        if(separation.clone().cross(local.n).length()<.1)room=Math.min(room,separation.length()-j.depth);
+      }
+    }
+    return room;
+  }
+  function openPort(p,except=null){
+    if(p.male)return availableLength(p,except)>=2.5;
+    const local=ports(p.it.id)[p.index];
+    for(const j of joints){
+      if(j===except||j.body!==p.it.uid)continue;
+      if(j.slot===p.index)return false;
+      const taken=ports(p.it.id)[j.slot];
+      if(!p.blind&&!taken.blind&&p.n&&local.n.dot(taken.n)<-.999&&taken.p.clone().addScaledVector(taken.n,-taken.reach).distanceTo(local.p)<.15&&j.depth>p.reach-2.5)return false;
+    }
+    return true;
+  }
+  function maxDepth(plug,hole,except=null){
+    let room=Math.min(availableLength(plug,except),hole.blind?hole.reach:Infinity);
+    const local=ports(hole.it.id)[hole.index];
+    for(const j of joints){
+      if(j===except||j.body!==hole.it.uid)continue;
+      const h=ports(hole.it.id)[j.slot];
+      if(h.index===local.index)return 0;
+      if(h.n.dot(local.n)<-.999&&h.p.clone().addScaledVector(h.n,-h.reach).distanceTo(local.p)<.15)room=Math.min(room,h.reach-j.depth);
+      if(Math.abs(h.n.dot(local.n))<.01){
+        const a=local.p.clone().sub(h.p),d=a.dot(local.n),t=-a.dot(h.n);
+        if(t>=-2.4&&t<=j.depth+2.4&&d>0&&a.addScaledVector(local.n,-d).addScaledVector(h.n,t).length()<4.7)room=Math.min(room,d-2.45);
+      }
+    }
+    return room;
+  }
+  function minimumDepth(j){
+    let min=1;
+    for(const other of joints)if(other!==j&&other.rod===j.rod&&other.tip===j.tip&&other.depth<j.depth){
+      min=Math.max(min,other.depth+ports(byUID(j.body).id)[j.slot].reach);
+    }
+    return min;
+  }
+  function solve(it,local,target,baseQ,depth){
+    const n=target.n.clone().negate();
+    const q=new THREE.Quaternion().setFromUnitVectors(local.n.clone().applyQuaternion(baseQ),n).multiply(baseQ).normalize();
+    if(local.kind==='cross'||target.kind==='cross'){
+      const a=local.tangent.clone().applyQuaternion(q);
+      const angle=Math.atan2(n.dot(a.clone().cross(target.tangent)),a.dot(target.tangent));
+      q.premultiply(new THREE.Quaternion().setFromAxisAngle(n,angle-Math.round(angle/(Math.PI/2))*Math.PI/2));
+    }
+    const p=target.p.clone().addScaledVector(target.n,-depth).sub(local.p.clone().applyQuaternion(q));
+    const j=local.male?{rod:it.uid,tip:local.index,body:target.it.uid,slot:target.index,depth}
+      :{rod:target.it.uid,tip:target.index,body:it.uid,slot:local.index,depth};
+    return {pos:p.toArray(),rot:new THREE.Euler().setFromQuaternion(q,'XYZ').toArray().slice(0,3),j,target,local};
+  }
+  function put(it,pose){
+    it.pos=pose.pos.slice();it.rot=pose.rot.slice();syncMesh(it);
+  }
+  function unhook(it){joints=joints.filter(j=>!touches(j,it))}
+  function commit(it,m){
+    if(!attempt(it,m)){updateSelBox();updateUI();return}joints.push(m.j);msSelId=it.uid;
+    updateSelBox();updateUI();
+  }
+  function project(p){
+    const v=p.clone().project(msCam);
+    return {x:(1+v.x)*canvas.clientWidth/2,y:(1-v.y)*canvas.clientHeight/2,z:v.z};
+  }
+  function visible(t){
+    const d=t.p.clone().sub(msCam.position),len=d.length();
+    if(t.n.dot(d)>len*.12)return false;
+    const ray=new THREE.Raycaster(msCam.position,d.normalize(),.1,Math.max(0,len-.8));
+    const carried=assembly(getSel());
+    const blockers=msItems.filter(i=>!carried.has(i.uid)).map(i=>i.mesh);
+    return !ray.intersectObjects(blockers,true).some(h=>h.object.isMesh);
+  }
+  function candidates(it){
+    if(!autoMate||!it)return [];
+    const carried=assembly(it);
+    const list=ports(it.id).filter(p=>(preferEnd===null||p.index===preferEnd)&&openPort({...p,it}));
+    if(!list.length)return [];
+    const kinds=[...new Map(list.map(p=>[p.kind,p])).values()];
+    const result=[];
+    for(const other of msItems)if(!carried.has(other.uid)){
+      for(const t of globalPorts(other)){
+        if(kinds.some(a=>compatible(a,t))&&openPort(t))result.push(t);
+      }
+    }
+    return result;
+  }
+  function makeHints(){
+    if(hints){msScene.remove(hints);hints.dispose();hints=null}
+    const it=getSel();
+    targets=candidates(it);
+    if(!targets.length)return;
+    const geo=msCachedGeo('socketGuide',()=>new THREE.RingGeometry(1.95,2.65,28));
+    hints=new THREE.InstancedMesh(geo,guideMat,targets.length);
+    hints.frustumCulled=false;hints.renderOrder=8;
+    const dummy=new THREE.Object3D();
+    targets.forEach((t,i)=>{
+      dummy.position.copy(t.p).addScaledVector(t.n,.34);
+      dummy.quaternion.setFromUnitVectors(axes.z,t.n);
+      dummy.scale.setScalar(t.male?1.3:1);
+      dummy.updateMatrix();hints.setMatrixAt(i,dummy.matrix);
+      hints.setColorAt(i,new THREE.Color(t.kind==='cross'||t.kind==='shaft'?0xffac35:0x13e6b3));
+    });
+    msScene.add(hints);
+  }
+  const guideMat=new THREE.MeshBasicMaterial({color:0xffffff,transparent:true,opacity:.91,depthWrite:false,toneMapped:false});
+  function highlight(m){
+    if(!hints)return;
+    if(lastMatch){
+      const i=targets.indexOf(lastMatch.target);
+      if(i>=0)hints.setColorAt(i,new THREE.Color(['shaft','cross'].includes(lastMatch.target.kind)?0xffac35:0x13e6b3));
+    }
+    if(m){const i=targets.indexOf(m.target);if(i>=0)hints.setColorAt(i,new THREE.Color(0xffffff))}
+    hints.instanceColor.needsUpdate=true;lastMatch=m;
+  }
+  // Screen tolerance is limited by projected pitch, so neighbouring holes
+  // remain individually selectable at high magnification.
+  function match(it,free,point,mode='drag'){
+    if(!autoMate||!targets.length)return null;
+    const q=new THREE.Quaternion().setFromEuler(new THREE.Euler(...free.rot));
+    const pos=vec(...free.pos),all=ports(it.id);
+    const local=all.filter(a=>(preferEnd===null||a.index===preferEnd)&&openPort({...a,it})).map(a=>{
+      const p=a.p.clone().applyQuaternion(q).add(pos);
+      return {a,p,s:project(p),dir:a.n.clone().applyQuaternion(q)};
+    });
+    let best=null;
+    const options=[];
+    for(const target of targets){
+      const s=project(target.p);if(s.z>1||s.z<0)continue;
+      const facing=target.n.dot(msCam.position.clone().sub(target.p).normalize());
+      const radius=Math.max(point?.touch?15:10,Math.min(26,canvas.clientHeight*3.4/(target.p.distanceTo(msCam.position)*.73)));
+      const mouse=point?Math.hypot(s.x-point.x,s.y-point.y):Infinity;
+      for(const {a,p,s:at,dir} of local){
+        if(!compatible(a,target))continue;
+        const tipDistance=Math.hypot(s.x-at.x,s.y-at.y);
+        const distance=p.distanceTo(target.p);
+        if(mode==='grid'){
+          if(distance>5.25)continue;
+        }else{
+          if(facing<-.08)continue;
+          if(mode==='tap'?mouse>radius:Math.min(mouse,tipDistance)>radius)continue;
+        }
+        const plug=a.male?a:target,hole=a.male?target:a;
+        const primary=mode==='grid'?distance:mode==='tap'?mouse:Math.min(mouse,tipDistance+3);
+        const grip=!a.male&&mode==='drag'?Math.min(8,Math.hypot(at.x-point.x,at.y-point.y)*.11):0;
+        const rank=primary+grip+(dir.dot(target.n)+1)*(mode==='grid'?.65:1.45)
+          +(mode==='grid'?0:(1-facing)*2+(mode==='tap'&&!a.male?a.p.length()*.055:Math.min(tipDistance,100)*.018))
+          +(plug.kind==='shaft'&&hole.kind==='round'?.55:0);
+        options.push({rank,a,target,plug,hole});
+      }
+    }
+    options.sort((a,b)=>a.rank-b.rank);
+    const seen=new Map();
+    for(const {a,target,plug,hole} of options){
+      if(mode!=='grid'){
+        if(!seen.has(target))seen.set(target,visible(target));
+        if(!seen.get(target))continue;
+      }
+      const max=maxDepth(a.male?{...a,it}:target,a.male?target:{...a,it});
+      if(max<2.5)continue;
+      const depth=Math.min(max,8);
+      best=solve(it,a,target,q,depth);
+      break;
+    }
+    return best;
+  }
+  function updateSnapUI(){
+    if(!msScene)return;
+    const it=getSel(),joint=currentJoint(it),list=it?ports(it.id):[];
+    const ends=list.filter(a=>a.male),hybrid=ends.some(a=>a.kind==='pin')&&ends.some(a=>a.kind==='shaft');
+    if(!hybrid||!ends.some(a=>a.index===preferEnd))preferEnd=null;
+    const count=joints.filter(j=>it&&touches(j,it)).length;
+    const cycle=document.getElementById('msCycle');
+    cycle.hidden=count<2;cycle.textContent='接続を切替 ('+count+')';
+    const endButton=document.getElementById('msEnd');
+    endButton.hidden=!hybrid;endButton.textContent=preferEnd===null?'両端':label(list[preferEnd]||ends[0])+'側';
+    document.getElementById('msJoint').hidden=!joint;
+    if(joint){
+      const rod=byUID(joint.rod),body=byUID(joint.body),p=globalPorts(rod)[joint.tip],h=globalPorts(body)[joint.slot];
+      const depth=joint.depth;
+      const room=maxDepth(p,h,joint);
+      document.getElementById('msIn').disabled=depth>=room-.02;
+      document.getElementById('msOut').disabled=depth<=minimumDepth(joint)+.01;
+      document.getElementById('msDepth').textContent=Number(depth.toFixed(2))+' mm';
+      tipHud.textContent=assembly(it).size+'点を連結　'+MS_MAP[rod.id].name+' → '+MS_MAP[body.id].name+'・'+label(h)+(p.kind==='shaft'&&h.kind==='round'?'（空転）':'');
+    }else tipHud.textContent=!autoMate?'自由配置　ドラッグで移動':ends.length?'緑は丸穴、橙は十字穴。ドラッグまたは輪をタップ':list.length?'ピン・軸に近づけて接続　／　空白をドラッグで視点回転':'部品をドラッグで移動　／　空白をドラッグで視点回転';
+    tipHud.classList.toggle('fit',!!joint);
+    lastMatch=null;makeHints();
+    if(autoMate&&it&&!joint&&list.length&&!targets.length)tipHud.textContent=ends.length?'接続できる空き穴がありません。ビームなどを追加してください':'ピンや軸を追加し、穴にドラッグしてください';
+    if(autoMate&&it&&!joint&&ends.length&&targets.length){
+      const green=targets.some(t=>t.kind==='round'||t.kind==='pin');
+      const orange=targets.some(t=>t.kind==='cross'||t.kind==='shaft');
+      tipHud.textContent=(green?'緑：丸穴・ピン　':'')+(orange?'橙：十字穴・軸　':'')+'ドラッグまたは輪をタップ';
+    }
+  }
+  function adjust(delta){
+    const it=getSel(),j=currentJoint(it);if(!j)return;
+    const rod=byUID(j.rod),h=globalPorts(byUID(j.body))[j.slot],p=globalPorts(rod)[j.tip];
+    const min=minimumDepth(j);
+    if(delta===null&&min>1){showToast('先端側の部品を先に外してください');return}
+    const depth=delta===null?-Math.max(5,msGrid):Math.max(min,Math.min(maxDepth(p,h,j),j.depth+delta));
+    if(Math.abs(depth-j.depth)<.001)return;
+    pushUndo();
+    const pos=vec(...it.pos).addScaledVector(h.n,(it===rod?1:-1)*(j.depth-depth)).toArray();
+    if(!attempt(it,{pos,rot:it.rot},j))return;
+    if(delta===null)joints=joints.filter(x=>x!==j);else j.depth=depth;
+    updateSelBox();updateUI();
+  }
+  document.getElementById('msCycle').onclick=()=>{
+    const j=currentJoint(getSel());if(!j)return;
+    joints.splice(joints.indexOf(j),1);joints.unshift(j);updateUI();
+  };
+  snapButton.onclick=()=>{
+    autoMate=!autoMate;snapButton.setAttribute('aria-pressed',String(autoMate));
+    snapButton.textContent=autoMate?'スナップ ON':'スナップ OFF';updateUI();
+  };
+  document.getElementById('msEnd').onclick=()=>{
+    const ends=ports(getSel().id).filter(a=>a.male);
+    preferEnd=preferEnd===null?ends[0].index:preferEnd===ends[0].index?ends[1].index:null;updateUI();
+  };
+  document.getElementById('msIn').onclick=()=>adjust(4);
+  document.getElementById('msOut').onclick=()=>adjust(-4);
+  document.getElementById('msRelease').onclick=()=>adjust(null);
+
+  let abortAssemblyDrag=()=>{};
+  function bindAssembly(){
+    const ray=new THREE.Raycaster(),ptr=new THREE.Vector2();
+    function point(e){
+      const r=canvas.getBoundingClientRect(),x=e.clientX-r.left,y=e.clientY-r.top;
+      ptr.set(x/r.width*2-1,1-y/r.height*2);
+      msCam.updateMatrixWorld();ray.setFromCamera(ptr,msCam);
+      return {x,y,touch:e.pointerType!=='mouse'};
+    }
+    function hitAt(){
+      const hit=ray.intersectObjects(msGroup.children,true).find(h=>h.object.isMesh);
+      return hit?byUID(hit.object.userData.msUid):null;
+    }
+    canvas.addEventListener('pointerdown',e=>{
+      if(drag){e.stopImmediatePropagation();return}
+      if(!e.isPrimary||e.button!==0)return;
+      const p=point(e),hit=hitAt(),sel=getSel();
+      const tap=sel&&!e.altKey&&hit!==sel?match(sel,sel,p,'tap'):null;
+      if(!tap&&!hit){msDownPt=p;return}
+      msDownPt=null;
+      const it=tap?sel:hit;
+      e.stopImmediatePropagation();canvas.setPointerCapture(e.pointerId);
+      const plane=new THREE.Plane().setFromNormalAndCoplanarPoint(msCam.getWorldDirection(vec()),it.mesh.position);
+      const start=ray.ray.intersectPlane(plane,vec());if(!start)return;
+      drag={id:e.pointerId,p,it,tap,hit,plane,start,initial:{pos:it.pos.slice(),rot:it.rot.slice()},moving:false};
+      msCtrl.enabled=false;
+    },true);
+    canvas.addEventListener('pointermove',e=>{
+      if(!drag||drag.id!==e.pointerId)return;
+      e.stopImmediatePropagation();
+      const p=point(e),d=drag,it=d.it;
+      if(!d.moving){
+        if(Math.hypot(p.x-d.p.x,p.y-d.p.y)<(p.touch?6:3))return;
+        d.moving=true;refreshDrive();
+        if(msSelId!==it.uid){preferEnd=null;msSelId=it.uid;updateSelBox();updateUI()}
+        d.before=snapshot();canvas.style.cursor='grabbing';
+      }
+      const v=ray.ray.intersectPlane(d.plane,vec());if(!v)return;
+      d.free={pos:v.sub(d.start).add(vec(...d.initial.pos)).toArray(),rot:d.initial.rot};
+      d.m=e.altKey?null:match(it,d.free,p);
+      const fit=!d.m&&autoMate&&!e.altKey&&gearFit(it,d.free);
+      if(!attempt(it,d.m||fit||d.free,null,true)){
+        d.m=null;highlight(null);if(msSelBox)msSelBox.material.color.setHex(0xff5544);
+        tipHud.classList.remove('fit');tipHud.textContent='衝突　ここには配置できません';return;
+      }highlight(d.m);
+      if(msSelBox)msSelBox.material.color.setHex(d.m?0x10dbaa:0x38bdf8);
+      tipHud.classList.toggle('fit',!!d.m);
+      tipHud.textContent=fit?'ギアの中心距離を合わせました':d.m?'離して接続　'+label(d.m.local)+' → '+label(d.m.target)+'　'+Number(d.m.j.depth.toFixed(2))+' mm':
+        (autoMate&&!e.altKey?'輪に近づけて接続　／　Alt で一時解除':'自由配置')+'　Esc で取消';
+    },true);
+    function finish(cancel){
+      const d=drag;if(!d)return;
+      drag=null;msCtrl.enabled=true;canvas.style.cursor='';
+      if(canvas.hasPointerCapture(d.id))canvas.releasePointerCapture(d.id);
+      if(cancel){carry(d.it,d.initial)}
+      else if(d.moving){
+        msUndoStack.push(d.before);if(msUndoStack.length>30)msUndoStack.shift();
+        if(d.m)commit(d.it,d.m);
+      }else if(d.tap){pushUndo();commit(d.it,d.tap)}
+      else{msSelId=d.it.uid;preferEnd=null}
+      updateSelBox();updateUI();
+    }
+    canvas.addEventListener('pointerup',e=>{
+      if(drag&&e.pointerId===drag.id){e.stopImmediatePropagation();finish(false);return}
+      if(!msDownPt)return;
+      const p=point(e);
+      if(Math.hypot(msDownPt.x-p.x,msDownPt.y-p.y)<4){
+        msSelId=null;preferEnd=null;updateSelBox();updateUI();
+      }
+      msDownPt=null;
+    },true);
+    for(const event of ['lostpointercapture','pointercancel'])canvas.addEventListener(event,e=>{
+      if(drag?.id===e.pointerId)finish(true);msDownPt=null;
+    },true);
+    window.addEventListener('keydown',e=>{
+      if(!msOpen)return;
+      if(e.key==='Escape'&&drag){e.stopImmediatePropagation();finish(true)}
+      if((e.ctrlKey||e.metaKey)&&e.key.toLowerCase()==='z'&&!drag){e.preventDefault();e.stopImmediatePropagation();document.getElementById('msUndo').click()}
+    },true);
+    abortAssemblyDrag=()=>finish(true);
+    window.addEventListener('blur',abortAssemblyDrag);
+  }
+
+  // Sample the solid intervals of each generated mesh separately, then union them.
+  const solids=new Map(), bounds=new Map();
+  const key3=(x,y,z)=>(x*512+y)*512+z;
+  function volume(it){
+    if(solids.has(it.id))return solids.get(it.id);
+    const grid=new Set(),points=[],inv=it.mesh.matrixWorld.clone().invert();
+    it.mesh.traverse(m=>{
+      if(!m.isMesh)return;
+      const mat=inv.clone().multiply(m.matrixWorld),geo=m.geometry,idx=geo.index,p=geo.attributes.position,cols=new Map();
+      const v=i=>vec().fromBufferAttribute(p,idx?idx.getX(i):i).applyMatrix4(mat);
+      for(let i=0;i<(idx?.count??p.count);i+=3){
+        const a=v(i),b=v(i+1),c=v(i+2),u=b.clone().sub(a),w=c.clone().sub(a),det=u.x*w.y-u.y*w.x;
+        if(Math.abs(det)<1e-8)continue;
+        for(let x=Math.floor(Math.min(a.x,b.x,c.x));x<Math.max(a.x,b.x,c.x);x++)
+        for(let y=Math.floor(Math.min(a.y,b.y,c.y));y<Math.max(a.y,b.y,c.y);y++){
+          const dx=x+.50013-a.x,dy=y+.50027-a.y,s=(dx*w.y-dy*w.x)/det,t=(dy*u.x-dx*u.y)/det;
+          if(s<0||t<0||s+t>1)continue;
+          const k=x*512+y;
+          if(!cols.has(k))cols.set(k,{x,y,h:[]});
+          cols.get(k).h.push(a.z+s*u.z+t*w.z);
+        }
+      }
+      for(const {x,y,h} of cols.values()){
+        h.sort((a,b)=>a-b);
+        for(let i=1;i<h.length;i+=2)for(let z=Math.ceil(h[i-1]-.4999);z<h[i]-.5001;z++){
+          const k=key3(x,y,z);
+          if(!grid.has(k)){grid.add(k);points.push(x+.5,y+.5,z+.5)}
+        }
+      }
+    });
+    const result={grid,points:new Float32Array(points)};
+    solids.set(it.id,result);return result;
+  }
+  const zAxis=i=>vec(0,0,1).applyQuaternion(i.mesh.quaternion);
+  const teeth=i=>MS_MAP[i.id].t||0;
+  const motor=i=>['54675','54696'].includes(i.id);
+  // Project the centre separation onto both shaft axes. The single bevel
+  // has one working face (+Z), the double bevel has two recessed cones.
+  function bevel(a,b,delta,tol){
+    if(!teeth(a)||!teeth(b)||[a.id,b.id].includes('35185'))return;
+    const u=zAxis(a),v=zAxis(b);
+    if(Math.abs(u.dot(v))>.001)return;
+    const single=i=>['6589','32198'].includes(i.id);
+    const sa=Math.sign(delta.dot(u)),sb=-Math.sign(delta.dot(v));
+    if(!sa||!sb||single(a)&&sa<0||single(b)&&sb<0)return;
+    const ideal=u.clone().multiplyScalar(sa*(teeth(b)/2+(single(a)?0:2)))
+      .addScaledVector(v,-sb*(teeth(a)/2+(single(b)?0:2)));
+    const shift=delta.clone().sub(ideal);
+    if(shift.length()>tol)return;
+    return {shift,sign:-sa*sb};
+  }
+  function contact(a,b){
+    const d=a.mesh.position.clone().sub(b.mesh.position),n=zAxis(a);
+    if(Math.abs(n.dot(zAxis(b)))<.9999)return bevel(a,b,d.clone().negate(),.48)?-teeth(a)/teeth(b):0;
+    const h=Math.abs(d.dot(n)),r=d.cross(n).length();
+    if(teeth(a)&&teeth(b)&&h<(MS_MAP[a.id].len+MS_MAP[b.id].len)/2-1&&Math.abs(r-(teeth(a)+teeth(b))/2)<.42)return -teeth(a)/teeth(b);
+    if(h<.6&&r<.4&&['56903,61254','2815,4185'].includes([a.id,b.id].sort().join()))return 1;
+    return 0;
+  }
+  function boxOf(i){
+    if(!bounds.has(i.id)){
+      const b=new THREE.Box3(),inv=i.mesh.matrixWorld.clone().invert();
+      i.mesh.traverse(m=>{if(m.isMesh){m.geometry.computeBoundingBox();b.union(m.geometry.boundingBox.clone().applyMatrix4(inv.clone().multiply(m.matrixWorld)))}});
+      bounds.set(i.id,b);
+    }
+    return bounds.get(i.id).clone().applyMatrix4(i.mesh.matrixWorld);
+  }
+  function clash(a,b){
+    const s=boxOf(a).intersect(boxOf(b)).getSize(vec());
+    if(Math.min(s.x,s.y,s.z)<.36||contact(a,b))return false;
+    let A=volume(a),B=volume(b);
+    if(A.points.length>B.points.length){[a,b]=[b,a];[A,B]=[B,A]}
+    const inv=b.mesh.matrixWorld.clone().invert(),mat=inv.clone().multiply(a.mesh.matrixWorld),q=vec(),p=A.points;
+    const bores=[];
+    for(const [r,h] of [[a,b],[b,a]])for(const tip of globalPorts(r).filter(t=>t.male)){
+      for(const hole of globalPorts(h)){
+        if(hole.male||!compatible(tip,hole)||tip.n.dot(hole.n)>-.9999)continue;
+        const d=tip.p.clone().sub(hole.p),depth=d.dot(tip.n);
+        if(depth<0||depth>tip.reach+.4||d.cross(tip.n).length()>.18)continue;
+        bores.push({o:hole.p.clone().applyMatrix4(inv),n:tip.n.clone().transformDirection(inv),l:Math.min(depth,hole.reach)});
+      }
+    }
+    let hits=0;
+    for(let i=0;i<p.length;i+=3){
+      q.fromArray(p,i).applyMatrix4(mat);
+      if(!B.grid.has(key3(Math.floor(q.x),Math.floor(q.y),Math.floor(q.z))))continue;
+      if(bores.some(({o,n,l})=>{const d=q.clone().sub(o),t=d.dot(n);return t>=-.8&&t<=l+.8&&d.cross(n).length()<3.25}))continue;
+      if(++hits>=3)return true;
+    }
+    return false;
+  }
+  function obstructed(ids){
+    const fixed=msItems.filter(i=>!ids.has(i.uid));
+    return msItems.some(a=>ids.has(a.uid)&&fixed.some(b=>clash(a,b)));
+  }
+  function attempt(it,pose,except=null,quiet=false){
+    const old={pos:[...it.pos],rot:[...it.rot]};
+    carry(it,pose,except);
+    if(!obstructed(assembly(it,except)))return true;
+    carry(it,old,except);
+    if(!quiet)showToast('他のパーツにぶつかるため配置できません');
+    return false;
+  }
+
+  const drivePick=$('msMotor'),runBtn=$('msRun'),rpm=$('msRPM'),info=$('msDriveInfo');
+  let running=false,angle=0,lastTick=0,plan=[],omega=0;
+  const brake=$('msLoad'),friction=$('msFric');
+  function resistance(train){
+    const output=train.at(-1);
+    const bearings=joints.filter(j=>train.some(n=>n.it.uid===j.rod)&&ports(byUID(j.body).id)[j.slot].kind==='round').length;
+    const shafts=train.filter(n=>MS_MAP[n.it.id].cat==='axle').length;
+    const stages=output?.stages||0,k=Math.abs(output?.ratio||1);
+    return {external:+brake.value*.01*k/.9**stages,
+      friction:+friction.value*(.0015+.001*shafts+.002*bearings+.003*stages),
+      time:.045+.012*train.length+.025*k*k};
+  }
+  function motorStep(dt){
+    const root=plan[0]?.it;
+    if(!root)return;
+    const [stall,free]=MOTORS[root.id==='54696'?'M':'L'];
+    const state=loadedDrive(plan.load??=resistance(plan),stall,free*Math.PI/30,rpm.value*Math.PI/30,omega,dt);
+    if(running)omega=state.speed;
+    const out=Math.round(omega*30/Math.PI*(plan.jointCount?1:plan.at(-1).ratio)*10)/10;
+    $('msTorque').textContent=(running&&state.stuck?'過負荷で停止':running?(plan.jointCount?'入力 ':'出力 ')+out+' rpm':'試運転待機')+'　抵抗 '+(state.drag*100).toFixed(1)+' / '+(stall*100).toFixed(1)+' N·cm';
+    $('msTorque').style.color=state.drag>=stall?'#fda4af':'#6ee7b7';
+  }
+  brake.oninput=friction.oninput=()=>{plan.load=null;speedInfo()};
+  // A pair of hinged bars closes a triangle with two previously solved
+  // pivots. Preserve the signed assembly branch at the circle intersection.
+  function buildChain(train){
+    if(train.chainReady)return;
+    train.chainReady=true;
+    const pins=msItems.filter(i=>['3673','32556'].includes(i.id));
+    if(!pins.length)return;
+    const known=new Map(train.map(n=>[n.it,n]));
+    const edges=[];
+    for(const pin of pins){
+      const parts=[...new Set(joints.filter(j=>j.rod===pin.uid).map(j=>byUID(j.body)))];
+      if(parts.length!==2)continue;
+      const [a,b]=parts;
+      edges.push({a,b,pin,p:pin.mesh.position.clone(),n:zAxis(pin)});
+      for(const it of parts)if(!known.has(it)&&(it.ground||it.id==='53444c01'||motor(it)))known.set(it,null);
+    }
+    const steps=[],other=(e,i)=>i===e.a?e.b:e.a;
+    const anchors=it=>edges.filter(e=>(e.a===it||e.b===it)&&known.has(other(e,it)));
+    let progress=true;
+    while(progress){
+      progress=false;
+      for(const mid of edges){
+        const {a,b}=mid;if(known.has(a)||known.has(b))continue;
+        const left=anchors(a)[0],right=anchors(b)[0];if(!left||!right)continue;
+        const l=known.get(other(left,a)),r=known.get(other(right,b));
+        if(!l&&!r)continue;
+        const src=l||r,n=src.axis;
+        if([left,mid,right].some(e=>Math.abs(e.n.dot(n))<.9999))continue;
+        const flat=p=>p.clone().addScaledVector(n,-n.dot(p));
+        const A=flat(left.p),B=flat(right.p),C=flat(mid.p),u=C.clone().sub(A),v=C.clone().sub(B);
+        const sign=Math.sign(B.clone().sub(A).cross(u).dot(n));
+        if(!sign||Math.min(u.length(),v.length())<1)continue;
+        const make=(it,pivot)=>({it,pivot,axis:n,ratio:src.ratio,stages:src.stages,path:{step:Math.PI/180/Math.max(1,Math.abs(src.ratio)),minus:[[0,0,0,0]],plus:[[0,0,0,0]]}});
+        const L=make(a,A),R=make(b,B);
+        known.set(a,L);known.set(b,R);train.push(L,R);
+        steps.push({l,r,L,R,A,B,u,v,sign,n});
+        progress=true;
+      }
+    }
+    if(!steps.length)return;
+    for(const e of edges){
+      const src=known.get(e.a)||known.get(e.b);
+      if(src&&known.has(e.a)&&known.has(e.b)&&!known.has(e.pin)){
+        const node={...src,it:e.pin};known.set(e.pin,node);train.push(node);
+      }
+    }
+    const dt=Math.PI/180/Math.max(1,...train.map(n=>Math.abs(n.ratio)));
+    function sweep(dir){
+      const side=dir===1?'plus':'minus';
+      const mobile=train.filter(t=>MS_MAP[t.it.id].cat==='beam');
+      const fixed=msItems.filter(i=>!train.some(t=>t.it===i));
+      for(let k=1;k<=360;k++){
+        const poses=new Map(),angle=dir*k*dt;
+        const move=(node,p)=>{
+          if(!node)return p.clone();
+          const s=poses.get(node);
+          return p.clone().sub(node.pivot).applyAxisAngle(node.axis,s?s.angle:angle*node.ratio).add(node.pivot).add(s?s.shift:vec());
+        };
+        for(const {l,r,L,R,A,B,u,v,sign,n} of steps){
+          const P=move(l,A),Q=move(r,B),d=Q.clone().sub(P),len=d.length();
+          if(len<.001)return (k-1)*dir*dt;
+          const x=(u.lengthSq()-v.lengthSq()+len*len)/(2*len),h2=u.lengthSq()-x*x;
+          if(h2<.0001)return (k-1)*dir*dt;
+          d.normalize();
+          const C=P.clone().addScaledVector(d,x).addScaledVector(n.clone().cross(d),sign*Math.sqrt(h2));
+          for(const [node,orig,target,arm] of [[L,A,P,u],[R,B,Q,v]]){
+            const to=C.clone().sub(target);
+            let theta=Math.atan2(arm.clone().cross(to).dot(n),arm.dot(to));
+            const prev=node.path[side].at(-1)[0];
+            theta+=Math.round((prev-theta)/(2*Math.PI))*2*Math.PI;
+            poses.set(node,{angle:theta,shift:target.clone().sub(orig)});
+          }
+        }
+        for(const node of mobile){
+          const m=node.it.mesh,s=poses.get(node);
+          m.position.copy(move(node,m.position));
+          m.quaternion.premultiply(new THREE.Quaternion().setFromAxisAngle(node.axis,s?s.angle:angle*node.ratio));
+          m.updateMatrixWorld(true);
+        }
+        const hit=mobile.some((t,i)=>fixed.some(f=>clash(t.it,f))||mobile.slice(i+1).some(b=>clash(t.it,b.it)));
+        for(const node of mobile)syncMesh(node.it);
+        if(hit)return (k-1)*dir*dt;
+        for(const [node,s] of poses){
+          node.path.step=dt;node.path[side].push([s.angle,...s.shift.toArray()]);
+        }
+      }
+      return dir*360*dt;
+    }
+    train.limits=[sweep(-1),sweep(1)];train.jointCount=steps.length*2;
+  }
+  $('msGround').onclick=()=>{
+    const it=getSel();if(!it)return;
+    pushUndo();it.ground=!it.ground;updateUI();
+  };
+  $('msClosePins').onclick=()=>{
+    const pending=[];
+    for(const pin of msItems.filter(i=>['3673','32556'].includes(i.id))){
+      for(const t of globalPorts(pin)){
+        if(!t.male||!openPort(t))continue;
+        for(const b of msItems){
+          if(b===pin)continue;
+          const hole=globalPorts(b).find(o=>o.kind==='round'&&o.n.dot(t.n)<-.9999&&openPort(o)&&
+            o.p.clone().addScaledVector(t.n,8).distanceTo(t.p)<.12&&maxDepth(t,o)>=7.99);
+          if(hole){pending.push({rod:pin.uid,tip:t.index,body:b.uid,slot:hole.index,depth:8});break}
+        }
+      }
+    }
+    if(pending.length){pushUndo();joints.push(...pending);updateUI()}
+    tipHud.textContent=pending.length?'関節を追加　'+pending.length+'か所':'滑りピンの先端と丸穴を合わせてください';
+  };
+  $('msChain').onclick=()=>{
+    pushUndo();loadStarter();
+    const m=addItem('54696',322,[-8,86,0],[0,0,0],false);
+    function bar(id,col,x,y,z,vertical=false){
+      return addItem(id,col,[x,y+2,z],[Math.PI/2,vertical?Math.PI/2:0,0],false);
+    }
+    const crank=bar('32316',4,16,92,20,true),coupler=bar('32524',14,40,108,28);
+    const rocker=bar('32524',322,64,92,20,true),frame=bar('32524',71,88,68,12);
+    const coupler2=bar('32524',14,88,92,28),out=bar('32316',4,112,84,20,true);
+    frame.ground=true;
+    function hinge(a,b,x,y,z,lock=false){
+      y+=2;const rod=addItem(lock?'2780':'3673',lock?0:7,[x,y,z],[0,0,0],false);
+      for(const [body,sign] of [[a,-1],[b,1]]){
+        const t=globalPorts(rod).find(p=>p.n.z*sign>.99);
+        const h=globalPorts(body).find(o=>o.kind==='round'&&o.n.z*sign<-.99&&Math.abs(o.p.x-x)<.1&&Math.abs(o.p.y-y)<.1);
+        joints.push({rod:rod.uid,body:body.uid,tip:t.index,slot:h.index,depth:8});
+      }
+    }
+    for(const y of [76,92])hinge(m,crank,16,y,16,true);
+    hinge(crank,coupler,16,108,24);hinge(rocker,coupler,64,108,24);
+    hinge(frame,rocker,64,68,16);hinge(frame,out,112,68,16);
+    hinge(rocker,coupler2,64,92,24);hinge(out,coupler2,112,92,24);
+    msSelId=m.uid;rpm.value=5;updateSelBox();updateUI();
+    tipHud.textContent='六節リンク　▶ 回す ／ 逆転　機体反映後は Q・E またはポート C';
+  };
+
+  function transmission(root){
+    if(!root)return [];
+    const links=new Map(msItems.map(i=>[i,[]]));
+    function link(a,b,k){links.get(a).push([b,k]);links.get(b).push([a,1/k])}
+    for(const j of joints){
+      const r=byUID(j.rod),b=byUID(j.body);
+      const tip=ports(r.id)[j.tip],hole=ports(b.id)[j.slot];
+      if(tip.kind==='shaft'&&hole.kind==='cross')link(r,b,1);
+      // Only the four front sockets are on the moving output disc.
+      if(tip.kind==='pin'&&hole.kind==='round'){
+        if(motor(b)){
+          if(hole.n.z>.999&&Math.abs(hole.p.z-16)<.1&&Math.abs(Math.hypot(hole.p.x-24,hole.p.y)-8)<.1)link(r,b,1);
+        }else if(['2780','6558','43093','32054','11214'].includes(r.id)&&!teeth(b)&&b.id!=='53444c01')link(r,b,1);
+      }
+    }
+    for(let i=0;i<msItems.length;i++)for(let j=0;j<i;j++){
+      const a=msItems[i],b=msItems[j],k=contact(a,b);
+      if(k)link(a,b,k);
+    }
+    const q=[{it:root,axis:zAxis(root),pivot:vec(24,0,0).applyMatrix4(root.mesh.matrixWorld),ratio:1,stages:0}],seen=new Map([[root,q[0]]]);
+    for(const node of q)for(const [it,k] of links.get(node.it)){
+      const bend=k<0&&bevel(node.it,it,it.mesh.position.clone().sub(node.it.mesh.position),.48);
+      const axis=bend?zAxis(it):node.axis;
+      const ratio=node.ratio*(bend?Math.abs(k)*bend.sign*node.axis.dot(zAxis(node.it)):k);
+      if(seen.has(it)){
+        const old=seen.get(it);
+        if(axis.clone().multiplyScalar(ratio).addScaledVector(old.axis,-old.ratio).length()>.001)q.locked=true;
+        continue;
+      }
+      const next={it,axis,pivot:k<0?it.mesh.position.clone():node.pivot,ratio,stages:node.stages+(k<0?1:0)};
+      seen.set(it,next);q.push(next);
+    }
+    return q;
+  }
+  // Estimates in grams, including the installed hub battery. Remaining
+  // pieces use the centroid and material volume of the local solid samples.
+  const partGrams={'53444c01':165,'55422c01':55,'54675':105,'54696':65,'37308':20,'37312':19,'37316':27,'39881c01':25,
+    '39367':17,'49295':33,'52629':28,'39370':4,'61254':1.7,'56903':1.2};
+  const massCache=new Map();
+  function weigh(){
+    const center=vec();let grams=0;
+    for(const it of msItems){
+      if(!massCache.has(it.id)){
+        const c=vec();let g=partGrams[it.id];
+        if(!g){
+          const pts=volume(it).points;
+          for(let k=0;k<pts.length;k+=3){c.x+=pts[k];c.y+=pts[k+1];c.z+=pts[k+2]}
+          if(pts.length)c.multiplyScalar(3/pts.length);
+          g=Math.max(.08,pts.length/3*.00104);
+        }
+        massCache.set(it.id,{c,g});
+      }
+      const {c,g}=massCache.get(it.id);
+      center.addScaledVector(c.clone().applyQuaternion(it.mesh.quaternion).add(vec(...it.pos)),g);grams+=g;
+    }
+    center.divideScalar(grams||1);
+    return {grams,center:center.toArray(),mu:+$('msGrip').value};
+  }
+  // Represent a moving beam by short boxes along its actual outline.
+  // Sample the travel of the rigid arm against stationary builder parts.
+  // Angles here are measured on the input motor, including gear reductions.
+  function travel(train){
+    const links=train.filter(({it})=>!motor(it)&&!teeth(it)&&!['axle','wheel'].includes(MS_MAP[it.id].cat));
+    if(!links.length)return null;
+    const fixed=msItems.filter(i=>!train.some(n=>n.it===i));
+    const step=Math.PI/90/Math.max(...links.map(l=>Math.abs(l.ratio)));
+    const sweep=sign=>{
+      for(let k=1;k<=180;k++){
+        for(const {it,pivot,axis,ratio} of links){
+          const mesh=it.mesh,q=new THREE.Quaternion().setFromAxisAngle(axis,sign*k*step*ratio);
+          mesh.position.sub(pivot).applyQuaternion(q).add(pivot);mesh.quaternion.premultiply(q);mesh.updateMatrixWorld(true);
+          const hit=fixed.some(other=>clash(it,other));syncMesh(it);
+          if(hit)return sign*(k-1)*step;
+        }
+      }
+      return sign*1e9;
+    };
+    return [sweep(-1),sweep(1)];
+  }
+  function armShape(it,pivot,axis){
+    if(motor(it)||teeth(it)||['axle','wheel'].includes(MS_MAP[it.id].cat))return;
+    const pts=volume(it).points,cells=new Map(),q=vec();
+    for(let k=0;k<pts.length;k+=3){
+      q.fromArray(pts,k).applyMatrix4(it.mesh.matrixWorld);
+      const key=[q.x,q.y,q.z].map(v=>Math.floor(v/10)).join();
+      if(!cells.has(key))cells.set(key,new THREE.Box3());
+      cells.get(key).expandByPoint(q);
+    }
+    const boxes=[];
+    for(const b of cells.values()){
+      const size=b.getSize(vec()).addScalar(.9);
+      boxes.push({p:b.getCenter(vec()).toArray(),s:size.toArray()});
+    }
+    if(!boxes.length)return;
+    const {c,g}=massCache.get(it.id);
+    return {boxes,grams:g,center:c.clone().applyMatrix4(it.mesh.matrixWorld).toArray()};
+  }
+  function massLabel(){
+    const w=weigh();
+    $('msWeight').textContent='推定 '+w.grams.toFixed(1)+' g　重心 XYZ  '+w.center.map(n=>n.toFixed(1)).join(' / ')+' mm';
+  }
+  $('msGrip').oninput=()=>{$('msGripVal').textContent=(+$('msGrip').value).toFixed(2)};
+  function refreshDrive(){
+    massLabel();
+    running=false;angle=0;omega=0;runBtn.textContent='▶ 回す';
+    const motors=msItems.filter(motor),prev=drivePick.value;
+    drivePick.replaceChildren(...motors.map((i,n)=>new Option((i.id==='54696'?'M':'L')+'モーター '+(n+1),i.uid)));
+    if(!motors.length)drivePick.add(new Option('モーターなし',''));
+    drivePick.value=String((motor(getSel()||{})?getSel():byUID(+prev))?.uid||motors[0]?.uid||'');
+    plan=transmission(byUID(+drivePick.value));
+    runBtn.disabled=!plan.length||!!plan.locked;
+    speedInfo();
+  }
+  function speedInfo(){
+    $('msNm').textContent=brake.value+' N·cm';$('msFactor').textContent=friction.value+' 倍';
+    $('msTorque').textContent='';motorStep(0);
+    const last=plan.at(-1);
+    if(plan.jointCount){
+      info.textContent='入力 '+rpm.value+' rpm　リンク可動域 '+plan.limits.map(x=>Math.round(x*180/Math.PI)+'°').join(' ～ ');return;
+    }
+    info.textContent=plan.locked?'ギアがロック中':'設定 '+rpm.value+' rpm'+(last?'  ·  連動 '+(plan.length-1)+'点'+(last.ratio!==1?'  /  比 '+Number(last.ratio.toFixed(3)):''):'');
+  }
+  rpm.oninput=speedInfo;
+  drivePick.onchange=()=>{msSelId=+drivePick.value;updateSelBox();updateUI()};
+  runBtn.onclick=()=>{buildChain(plan);running=!running;lastTick=performance.now();runBtn.textContent=running?'■ 停止':'▶ 回す';if(!running){angle=0;omega=0}speedInfo()};
+  $('msReverse').onclick=()=>{rpm.value=-rpm.value;speedInfo()};
+  function drivePreview(){
+    const now=performance.now();const dt=Math.min(.1,(now-lastTick)/1000);motorStep(dt);angle+=omega*dt;lastTick=now;
+    if(plan.limits===undefined)plan.limits=travel(plan);
+    if(plan.limits&&(angle<plan.limits[0]||angle>plan.limits[1])){
+      angle=Math.max(plan.limits[0],Math.min(plan.limits[1],angle));omega=0;
+      $('msTorque').textContent='接触で停止　逆転で戻す';
+    }
+    const restore=[];
+    const moving=new Set(plan.map(n=>n.it)),fixed=msItems.filter(i=>!moving.has(i));
+    const check=[];
+    for(const {it,axis,pivot,ratio,path} of plan){
+      const f=followPath(path,angle,ratio);
+      const rotor=motor(it),origin=rotor?vec(24,0,0):pivot;
+      const q=new THREE.Quaternion().setFromAxisAngle(rotor?axis.clone().applyQuaternion(it.mesh.quaternion.clone().invert()):axis,f[0]);
+      for(const m of rotor?it.mesh.children.filter(c=>c.userData.rotor):[it.mesh]){
+        const p=m.position.clone(),r=m.quaternion.clone();
+        restore.push(()=>{m.position.copy(p);m.quaternion.copy(r);m.updateMatrixWorld(true)});
+        m.position.sub(origin).applyQuaternion(q).add(origin).add(vec(...f.slice(1)));m.quaternion.premultiply(q);
+      }
+      // Only eccentric or non-cylindrical attachments sweep new space.
+      if(!rotor&&(!['axle','gear','wheel'].includes(MS_MAP[it.id].cat)||
+        it.mesh.position.clone().sub(pivot).cross(axis).length()>.1)){
+        it.mesh.updateMatrixWorld(true);
+        check.push(it);
+      }
+    }
+    const reset=()=>restore.forEach(f=>f());
+    if(!plan.limits&&check.some(a=>fixed.some(b=>clash(a,b)))){
+      reset();running=false;angle=0;runBtn.textContent='▶ 回す';
+      omega=0;$('msTorque').textContent='';info.textContent='接触のため停止';return null;
+    }
+    return reset;
+  }
+  function attachShaft(r,b,end){
+    const p=globalPorts(r).find(t=>t.kind==='shaft'&&t.n.z*end>.99);
+    const h=globalPorts(b).find(t=>t.kind==='cross'&&t.n.z*end<-.99);
+    joints.push({rod:r.uid,body:b.uid,tip:p.index,slot:h.index,depth:p.p.clone().sub(h.p).dot(p.n)});
+  }
+  $('msArm').onclick=()=>{
+    pushUndo();loadStarter();
+    const m=addItem('54696',322,[16,84,0],[0,0,0],false);
+    const beam=addItem('32525',14,[72,84,20],[Math.PI/2,0,0],false);
+    for(const x of [32,48]){
+      const rod=addItem('2780',0,[x,84,16],[0,0,0],false);
+      for(const [body,sign] of [[m,-1],[beam,1]]){
+        const tip=globalPorts(rod).find(t=>t.n.z*sign>.99);
+        const hole=globalPorts(body).find(t=>t.kind==='round'&&t.n.z*sign<-.99&&Math.abs(t.p.x-x)<.1&&Math.abs(t.p.y-84)<.1);
+        joints.push({rod:rod.uid,body:body.uid,tip:tip.index,slot:hole.index,depth:8});
+      }
+    }
+    msSelId=m.uid;updateSelBox();updateUI();rpm.value=10;speedInfo();
+    tipHud.textContent='▶ 回す で試運転　機体に反映後は Q / E でアームを操作';
+  };
+  $('msBevel').onclick=()=>{
+    pushUndo();clearSceneItems();
+    const add=(id,x,z,side=false)=>addItem(id,null,[x,32,z],side?[0,Math.PI/2,.5*Math.PI*2/20]:[0,0,0],false);
+    const m=add('54696',-24,-20),a=add('4519',0,-2),g=add('32270',0,3);
+    const h=add('32269',8,15,true),b=add('4519',16,15,true),w=add('39367',23,15,true);
+    attachShaft(a,m,-1);attachShaft(a,g,1);
+    for(const part of [h,w]){
+      const p=globalPorts(b).find(t=>t.kind==='shaft'&&t.n.x>.99);
+      const hole=globalPorts(part).find(t=>t.kind==='cross'&&t.n.x<-.99);
+      joints.push({rod:b.uid,body:part.uid,tip:p.index,slot:hole.index,depth:p.p.x-hole.p.x});
+    }
+    msSelId=m.uid;updateSelBox();updateUI();
+  };
+  $('msExample').onclick=()=>{
+    pushUndo();clearSceneItems();
+    const add=(id,x,z,r=0)=>addItem(id,null,[x,32,z],[0,0,r],false);
+    const m=add('54696',-24,-20),a=add('4519',0,-2),g=add('32270',0,3);
+    const phase=.21*Math.PI*2/20,b=add('32073',16,10,phase),h=add('32269',16,3,phase),w=add('39367',16,23,phase);
+    attachShaft(a,m,-1);attachShaft(a,g,1);attachShaft(b,h,1);attachShaft(b,w,1);
+    msSelId=m.uid;updateSelBox();updateUI();
+  };
+
+
+  function gearFit(it,free){
+    const ids=assembly(it),offset=vec(...free.pos).sub(it.mesh.position);
+    let best=null,score=4;
+    for(const g of msItems){
+      if(!ids.has(g.uid)||!teeth(g))continue;
+      const n=zAxis(g);
+      for(const h of msItems){
+        if(ids.has(h.uid)||!teeth(h))continue;
+        if(Math.abs(n.dot(zAxis(h)))<.9999){
+          const fit=bevel(g,h,h.mesh.position.clone().sub(g.mesh.position).sub(offset),score);
+          if(fit){score=fit.shift.length();best={pos:vec(...free.pos).add(fit.shift).toArray(),rot:free.rot}}
+          continue;
+        }
+        const d=g.mesh.position.clone().add(offset).sub(h.mesh.position);
+        const r=d.clone().addScaledVector(n,-d.dot(n));
+        if(!r.lengthSq())continue;
+        const shift=r.setLength((teeth(g)+teeth(h))/2).sub(d);
+        if(shift.length()>=score)continue;
+        score=shift.length();best={pos:vec(...free.pos).add(shift).toArray(),rot:free.rot};
+      }
+    }
+    return best;
+  }
+
+  function snapshot(){
+    const index=uid=>msItems.findIndex(i=>i.uid===uid);
+    return {items:msItems.map(it=>({id:it.id,ground:!!it.ground,col:it.col,pos:[...it.pos],rot:[...it.rot]})),selected:index(msSelId),
+      links:joints.map(j=>({...j,rod:index(j.rod),body:index(j.body)}))};
+  }
+  function pushUndo(){
+    msUndoStack.push(snapshot());
+    if(msUndoStack.length>30) msUndoStack.shift();
+    updateUI();
+  }
+  function restoreSnapshot(snap){
+    clearSceneItems();
+    for(const s of snap.items)addItem(s.id,s.col,s.pos,s.rot,false).ground=s.ground;
+    joints=snap.links.map(j=>({...j,rod:msItems[j.rod].uid,body:msItems[j.body].uid}));
+    msSelId=msItems[snap.selected]?.uid??null;
+    updateSelBox();
+    updateUI();
+  }
+
+  function clearSceneItems(){
+    if(drag)abortAssemblyDrag();
+    for(const it of msItems){ msGroup?.remove(it.mesh); }
+    msItems=[];joints=[];preferEnd=null;msSelId=null;
+  }
+
+  function syncMesh(it){
+    it.mesh.position.set(it.pos[0], it.pos[1], it.pos[2]);
+    it.mesh.rotation.set(it.rot[0], it.rot[1], it.rot[2], 'XYZ');
+    it.mesh.updateMatrixWorld(true);
+  }
+
+  function addItem(id, col, pos, rot, select=true){
+    const def=MS_MAP[id]; if(!def||!msGroup) return null;
+    const mesh=makePartMesh(def, col??def.col);
+    msAddEdges(mesh);
+    const uid=msNextUid++;
+    mesh.userData.msUid=uid;
+    mesh.traverse(o=>{ if(o.isMesh) o.userData.msUid=uid; });
+    const it={uid, id, col:col??def.col, pos:[...(pos||[0,16,0])], rot:[...(rot||[0,0,0])], mesh};
+    syncMesh(it);
+    msGroup.add(mesh);
+    if(select){
+      while(msItems.some(other=>clash(it,other))){it.pos[1]+=8;syncMesh(it)}
+    }
+    msItems.push(it);
+    if(select){ preferEnd=null;msSelId=uid; updateSelBox(); updateUI(); }
+    return it;
+  }
+
+  function msAddEdges(root){
+
+    root.traverse(o=>{
+      if(!o.isMesh||o.userData._msHasEdges) return;
+      o.userData._msHasEdges=true;
+      const g=o.geometry;
+      if(!g||g.attributes?.position?.count>3200) return;
+      const eg=new THREE.EdgesGeometry(g, 34);
+      o.add(new THREE.LineSegments(eg, _msEdgeMat));
+    });
+  }
+
+  const ldrawRef=id=>({x346:'48267',x224:'41751',x37:'85544',x71:'85543',x90:'85546','6628a':'66906','32039':'42135','32556':'39888','6538c':'59443','32269':'18575','88738':'18938','4265c':'32123b','2739a':'32005'})[id]||id;
+  function getSel(){ return msItems.find(it=>it.uid===msSelId)||null; }
+
+  function updateSelBox(){
+    if(!msScene) return;
+    if(msSelBox){ msScene.remove(msSelBox); msSelBox.dispose(); msSelBox=null; }
+    const sel=getSel();
+    if(!sel) return;
+    msSelBox=new THREE.BoxHelper(sel.mesh, 0x38bdf8);
+    msScene.add(msSelBox);
+  }
+
+  function updateUI(){
+    refreshDrive();
+    updateSnapUI();
+    const sel=getSel();
+    $('msGround').disabled=!sel||MS_MAP[sel.id].cat!=='beam';
+    $('msGround').textContent=sel?.ground?'固定支点 ✓':'固定支点';
+    const undoBtn=document.getElementById('msUndo');
+    if(undoBtn) undoBtn.disabled=msUndoStack.length===0;
+    document.querySelectorAll('#msXform button[data-msmove],#msXform button[data-msrot],#msColorBtn,#msDup,#msDel').forEach(b=>b.disabled=!sel);
+    if(sel){
+      const def=MS_MAP[sel.id];
+      colDot.style.background=hexCss(sel.col);
+      hud.textContent=`選択: ${def.name} (${def.number})  X:${Math.round(sel.pos[0])} Y:${Math.round(sel.pos[1])} Z:${Math.round(sel.pos[2])}mm  [${msItems.length}個]`;
+    }else{
+      colDot.style.background='#64748b';
+      hud.textContent=`${msItems.length}個 / 下のパーツをタップして追加・タップで選択`;
+    }
+  }
+
+  const setPicker=document.getElementById('msSet');
+  setPicker.onchange=renderPalette;
+  function renderPalette(){
+    palette.innerHTML='';
+    palette.scrollLeft=0;
+    for(const d of MS_PARTS.filter(x=>x.cat===msCat))for(const [color,counts] of Object.entries(inventory[d.id])){
+      const set=setPicker.value;
+      if(set&&!counts[set])continue;
+      const p={...d,col:Number(color),set:Object.entries(counts).filter(([k])=>!set||set===k).map(([k,q])=>(k==='45678'?'基本':'拡張')+'×'+q).join(' ')};
+      
+      const btn=document.createElement('button');
+      btn.className='ms-part';
+      btn.innerHTML=`<span class="ms-sw" style="background:${hexCss(p.col)}"></span><span class="ms-pn">${p.name}${p.id==='54675'?'・幅40mm':p.id==='54696'?'・幅24mm':''}</span><span class="ms-pid">${p.number}<br>${p.set}</span>`;
+      btn.onclick=()=>{
+        pushUndo();
+        const sel=getSel();
+        const pos=sel?[sel.pos[0]+msGrid*2, sel.pos[1], sel.pos[2]]:[0, Math.max(16, msGrid*2), 0];
+        if(autoMate&&ports(p.id).length&&msItems.length&&(ports(p.id).some(a=>a.male)||msItems.some(i=>ports(i.id).some(a=>a.male)))){
+          const hasPlug=ports(p.id).some(a=>a.male);
+          const box=new THREE.Box3();
+          for(const part of msItems)box.expandByObject(part.mesh);
+          const pad=hasPlug?14:Math.min(52,Math.max(14,(p.w||p.r*2||16)/2+6));
+          const side=hasPlug?-1:1;
+          const x=hasPlug?box.min.x-pad:box.max.x+pad;
+          pos[0]=x;pos[1]=Math.max(14,sel?.pos[1]??box.getCenter(vec()).y);pos[2]=box.max.z*.4;
+          const screen=project(vec(...pos));
+          if(screen.x<20||screen.x>canvas.clientWidth-20||screen.y<20||screen.y>canvas.clientHeight-20){
+            const loc=vec(side*.62,.46,0).unproject(msCam).sub(msCam.position).normalize();
+            const normal=msCam.getWorldDirection(vec());
+            const dist=msCtrl.target.clone().sub(msCam.position).dot(normal)/loc.dot(normal);
+            const pt=msCam.position.clone().addScaledVector(loc,dist);
+            pos.splice(0,3,...pt.toArray());
+          }
+        }
+        addItem(p.id,p.col,pos,[0,0,0],true);
+      };
+      const pic=document.createElement('img');
+      pic.alt=''; pic.className='ms-preview';
+      btn.querySelector('.ms-sw').replaceWith(pic);
+      btn.title=p.number+'  '+p.set+'（予備を除く）';btn.dataset.part=p.number;
+      palette.appendChild(btn);
+      requestAnimationFrame(()=>thumbnail(p,pic));
+    }
+  }
+
+  function loadStarter(){
+    clearSceneItems();
+    addItem('53444c01', 14, [0, 56, 0], [0,0,0], false);       // ラージハブ (45678)
+    addItem('54696', 322, [0, 28, -35], [Math.PI,0,0], false);      // 左Mモーター (45678)
+    addItem('54696', 322, [0, 28, 35], [0,0,0], false);       // 右Mモーター (45678)
+    addItem('39367', 0, [24, 28, -58], [0,0,0], false);       // 左ホイール56×14 (45678)
+    addItem('39367', 0, [24, 28, 58], [0,0,0], false);        // 右ホイール56×14 (45678)
+    addItem('39370', 322, [-48, 21, 0], [0,Math.PI/2,0], false);      // キャスター枠 (共通)
+    addItem('52629', 15, [-48, 9.5, 0], [0,0,0], false);      // キャスター球19mm (共通)
+    addItem('37308', 0, [32, 28, 0], [0,Math.PI/2,0], false);         // カラーセンサー (共通)
+    for(const side of [-1,1]){
+      const rod=addItem('4519',14,[24,28,53*side],[0,0,0],false);
+      attachShaft(rod,msItems[side<0?1:2],-side);
+      attachShaft(rod,msItems[side<0?3:4],side);
+    }
+    msSelId=null;
+    updateSelBox();
+    updateUI();
+  }
+
+  function initRenderer(){
+    if(msRenderer) return;
+    msRenderer=new THREE.WebGLRenderer({canvas, antialias:true, powerPreference:'low-power'});
+    msRenderer.setPixelRatio(Math.min(window.devicePixelRatio||1, 1.5));
+    msRenderer.toneMapping=THREE.ACESFilmicToneMapping;
+    msRenderer.toneMappingExposure=1.08;
+    msScene=new THREE.Scene();
+    msScene.background=new THREE.Color(0xe9eef5);
+    msCam=new THREE.PerspectiveCamera(40, 1, 1, 2000);
+    msCam.position.set(165, 130, 185);
+    msCtrl=new OrbitControls(msCam, canvas);
+    msCtrl.enableDamping=true;
+    msCtrl.dampingFactor=0.08;
+    msCtrl.target.set(0, 32, 0);
+    msCtrl.maxDistance=600;
+    msCtrl.minDistance=40;
+
+    msScene.add(new THREE.HemisphereLight(0xffffff, 0x94a3b8, 1.65));
+    const dl=new THREE.DirectionalLight(0xffffff, 1.85);
+    dl.position.set(140, 260, 160);
+    msScene.add(dl);
+    const dl2=new THREE.DirectionalLight(0xdbeafe, 0.45);
+    dl2.position.set(-160, 110, -130);
+    msScene.add(dl2);
+    const dl3=new THREE.DirectionalLight(0xffffff, 0.30);
+    dl3.position.set(0, -140, 120);
+    msScene.add(dl3);
+
+    _msGridHelper=new THREE.GridHelper(320, 40, 0x94a3b8, 0xcbd5e1);
+    msScene.add(_msGridHelper);
+    msGroup=new THREE.Group();
+    msScene.add(msGroup);
+
+    bindAssembly();
+    window.addEventListener('resize', resizeMs);
+    renderPalette();
+    loadStarter();
+  }
+
+  function resizeMs(){
+    if(!msRenderer||!msOpen) return;
+    const rect=canvas.parentElement.getBoundingClientRect();
+    const w=Math.max(10, Math.floor(rect.width)), h=Math.max(10, Math.floor(rect.height));
+    msRenderer.setSize(w, h, false);
+    msCam.aspect=w/h;
+    msCam.updateProjectionMatrix();
+  }
+
+  function msLoop(){
+    if(!msOpen) return;
+    msCtrl.update();
+    if(msSelBox) msSelBox.update();
+    const restore=running&&drivePreview();msRenderer.render(msScene, msCam);if(restore)restore();
+    msRaf=requestAnimationFrame(msLoop);
+  }
+
+  function openMs(){
+    initRenderer();
+    overlay.hidden=false;
+    msOpen=true;
+    resizeMs();
+    updateUI();
+    if(!msRaf) msRaf=requestAnimationFrame(msLoop);
+  }
+  function closeMs(){
+    if(drag)abortAssemblyDrag();
+    msOpen=false;
+    overlay.hidden=true;
+    if(msRaf){ cancelAnimationFrame(msRaf); msRaf=0; }
+  }
+
+  // Three.js Y-up (mm) → LDraw Y-down (LDU = mm / 0.4)
+  function buildLdrText(){
+    const lines=['0 Mini Studio Robot','0 Name: mini_studio.ldr','0 Author: TrackLab 3D','0 !LDRAW_ORG Unofficial_Model'];
+    const m4=new THREE.Matrix4();
+    const q=new THREE.Quaternion();
+    const e=new THREE.Euler();
+    const s=new THREE.Vector3(1,1,1);
+    const p=new THREE.Vector3();
+    for(const it of msItems){
+      const lx=(it.pos[0]/0.4).toFixed(2);
+      const ly=(-it.pos[1]/0.4).toFixed(2);
+      const lz=(-it.pos[2]/0.4).toFixed(2);
+      e.set(it.rot[0], it.rot[1], it.rot[2], 'XYZ');
+      q.setFromEuler(e);
+      m4.compose(p, q, s);
+      const m=m4.elements; // column-major
+      // S * R * S with S = diag(1, -1, -1)
+      const r=[
+         m[0], -m[4], -m[8],
+        -m[1],  m[5], m[9],
+         -m[2], m[6],  m[10]
+      ].map(v=>(Math.abs(v)<1e-6?0:v).toFixed(5));
+      lines.push(`1 ${it.col} ${lx} ${ly} ${lz} ${r.join(' ')} ${ldrawRef(it.id)}.dat`);
+    }
+    lines.push('0');
+    return lines.join('\n')+'\n';
+  }
+
+  // UI bindings
+  document.getElementById('bMiniStudioTop')?.addEventListener('click', openMs);
+  document.getElementById('bMiniStudio')?.addEventListener('click', openMs);
+  document.getElementById('msClose').onclick=closeMs;
+  document.getElementById('msRealBtn').onclick=()=>showToast('独自の簡易形状 138種類（色違いを除く） ／ 入数は予備を除く。収納用品・シールは対象外。',4500);
+  document.getElementById('msThemeBtn').onclick=e=>{
+    _msLightBg=!_msLightBg;
+    if(msScene) msScene.background=new THREE.Color(_msLightBg?0xe9eef5:0x0f172a);
+    if(_msGridHelper){
+      msScene.remove(_msGridHelper);
+      _msGridHelper=new THREE.GridHelper(320,40,_msLightBg?0x94a3b8:0x334155,_msLightBg?0xcbd5e1:0x1e293b);
+      msScene.add(_msGridHelper);
+    }
+    e.currentTarget.textContent=_msLightBg?'暗背景':'明背景';
+  };
+  document.getElementById('msGridBtn').onclick=e=>{
+    msGrid = msGrid===8 ? 4 : 8;
+    e.currentTarget.textContent = msGrid+'mm';
+  };
+  document.getElementById('msUndo').onclick=()=>{
+    const prev=msUndoStack.pop();
+    if(prev) restoreSnapshot(prev);
+  };
+  document.getElementById('msStarter').onclick=()=>{
+    pushUndo();
+    loadStarter();
+  };
+  document.getElementById('msClear').onclick=()=>{
+    if(!msItems.length) return;
+    pushUndo();
+    clearSceneItems();
+    msSelId=null;
+    updateSelBox();
+    updateUI();
+  };
+  document.getElementById('msTabs').addEventListener('click', e=>{
+    const tab=e.target.closest('.ms-tab'); if(!tab) return;
+    msCat=tab.dataset.mscat;
+    document.querySelectorAll('#msTabs .ms-tab').forEach(b=>b.classList.toggle('active', b===tab));
+    renderPalette();
+  });
+  document.querySelectorAll('#msXform button[data-msmove]').forEach(btn=>{
+    btn.onclick=()=>{
+      const sel=getSel(); if(!sel) return;
+      pushUndo();
+      const [dx,dy,dz]=btn.dataset.msmove.split(',').map(Number);
+      const pos=vec(...sel.pos).addScaledVector(vec(dx,dy,dz),msGrid).toArray();
+      const free={pos,rot:sel.rot};
+      const m=autoMate?match(sel,free,null,'grid'):null;
+      if(m)commit(sel,m);
+      else if(attempt(sel,(autoMate&&gearFit(sel,free))||free)){updateSelBox();updateUI()}
+    };
+  });
+  document.querySelectorAll('#msXform button[data-msrot]').forEach(btn=>{
+    btn.onclick=()=>{
+      const sel=getSel(); if(!sel) return;
+      pushUndo();
+      const axis=axes[btn.dataset.msrot];
+      const q=new THREE.Quaternion().setFromAxisAngle(axis,Math.PI/2).multiply(sel.mesh.quaternion);
+      attempt(sel,{pos:sel.pos,rot:new THREE.Euler().setFromQuaternion(q).toArray().slice(0,3)});
+      updateSelBox();updateUI();
+    };
+  });
+  document.getElementById('msColorBtn').onclick=()=>{
+    const sel=getSel(); if(!sel) return;
+    pushUndo();
+    const idx=MS_COLORS.indexOf(sel.col);
+    sel.col=MS_COLORS[(idx+1)%MS_COLORS.length];
+    const oldMesh=sel.mesh;
+    const def=MS_MAP[sel.id];
+    const nm=makePartMesh(def, sel.col);
+    msAddEdges(nm);
+    nm.userData.msUid=sel.uid;
+    nm.traverse(o=>{ if(o.isMesh) o.userData.msUid=sel.uid; });
+    msGroup.remove(oldMesh);
+    sel.mesh=nm;
+    syncMesh(sel);
+    msGroup.add(nm);
+    updateSelBox(); updateUI();
+  };
+  document.getElementById('msDup').onclick=()=>{
+    const sel=getSel(); if(!sel) return;
+    pushUndo();
+    addItem(sel.id, sel.col, [sel.pos[0]+msGrid*2, sel.pos[1], sel.pos[2]], [...sel.rot], true);
+  };
+  document.getElementById('msDel').onclick=()=>{
+    const sel=getSel(); if(!sel) return;
+    pushUndo();
+    unhook(sel);msGroup.remove(sel.mesh);
+    msItems=msItems.filter(it=>it.uid!==sel.uid);
+    msSelId=null;
+    updateSelBox(); updateUI();
+  };
+  document.getElementById('msExport').onclick=()=>{
+    const ldr=buildLdrText();
+    const a=document.createElement('a');
+    a.href=URL.createObjectURL(new Blob([ldr],{type:'text/plain'}));
+    a.download='mini_studio.ldr';
+    a.click();
+    setTimeout(()=>URL.revokeObjectURL(a.href), 1500);
+    showToast('mini_studio.ldr を書き出しました');
+  };
+  document.getElementById('msApply').onclick=async()=>{
+    if(!msItems.length){ showToast('パーツを1つ以上配置してください'); return; }
+    const ldr=buildLdrText();
+    const file=new File([ldr], 'mini_studio.ldr', {type:'text/plain'});
+    const parts=msItems.map(it=>it.mesh.clone(true));parts.balance=weigh();
+    for(const root of msItems.filter(motor)){
+      const train=transmission(root);if(train.locked)continue;buildChain(train);const limits=train.limits||travel(train);
+      for(const {it,pivot,axis,ratio,stages,path} of train){
+        const m=parts[msItems.indexOf(it)];
+        m.userData.drive??={limits,path,arm:armShape(it,pivot,axis),stages,load:resistance(train),source:msItems.indexOf(root),pivot:pivot.toArray(),axis:axis.toArray(),ratio,rotor:motor(it)};
+      }
+    }
+    builderSources.set(file,parts);
+    closeMs();
+    await importModel(file);
+    showToast('簡易ビルダーの機体を反映しました');
+  };
+})();
+
 </script>
 </body></html>
