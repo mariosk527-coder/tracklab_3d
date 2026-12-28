@@ -696,6 +696,41 @@ body{height:100vh;height:100dvh;padding-top:env(safe-area-inset-top);padding-bot
 import sys, types, json, asyncio, time, js, ast, inspect, re, math
 import operator as _op
 
+import math
+_frame = 0
+_wakeups = []
+_clock_loop = None
+
+def _seconds():
+    return _frame / 60
+
+def _alarm(delay):
+    fut = asyncio.get_running_loop().create_future()
+    _wakeups.append((_frame + max(1, math.ceil(delay * 60 - 1e-9)), fut))
+    return fut
+
+async def _sim_sleep(delay):
+    await _alarm(delay)
+
+def _pulse(frame):
+    global _frame
+    _frame = frame
+    pending = []
+    for target, fut in _wakeups:
+        if fut.done(): continue
+        if target <= frame: fut.set_result(None)
+        else: pending.append((target, fut))
+    _wakeups[:] = pending
+    # Queue behind the Python tasks resumed by this sensor sample.
+    _clock_loop.call_soon(_frame_ack, frame)
+
+_clock_active = False
+_program_tasks = None
+def _frame_ack(frame):
+    # The worker's end message releases the final frame after all stacks return.
+    if _clock_active and (_program_tasks is None or any(not t.done() for t in _program_tasks)):
+        js.clockAck(frame)
+
 _c = [None, {}]
 _n = [0]
 _tasks = []
@@ -704,9 +739,10 @@ _msg_handlers = {}
 _graph_data = {}
 
 def _s():
-    if js.snap != _c[0]:
-        _c[0] = js.snap
-        _c[1] = json.loads(_c[0])
+    serial = js.snapVersion
+    if serial != _c[0]:
+        _c[0] = serial
+        _c[1] = json.loads(js.snap)
     return _c[1]
 
 def _send(**m):
@@ -732,7 +768,7 @@ class _Job:
         s.i = i
     def __await__(s):
         while s.i not in _s()['done']:
-            yield from asyncio.sleep(.005).__await__()
+            yield from _sim_sleep(.005).__await__()
         return _s().get('result',{}).get(str(s.i),0)
 
 def _cmd(ports, ms=None):
@@ -908,10 +944,10 @@ _hl_seq = 0
 
 async def _camera_result(value):
     seq = _hl_seq
-    limit = time.monotonic()+5
+    limit = _seconds()+5
     while _s().get('cameraAck',0)<seq:
-        if time.monotonic()>limit: raise TimeoutError('HUSKYLENS 応答待ち')
-        await asyncio.sleep(.005)
+        if _seconds()>limit: raise TimeoutError('HUSKYLENS 応答待ち')
+        await _sim_sleep(.005)
     if seq and _s().get('cameraFail')==seq:
         return []
     return value
@@ -1038,7 +1074,7 @@ def write(text, intensity=100, time_per_character=500):
 async def _write(text, intensity, time_per_character):
     for ch in str(text):
         _send(type='char', ch=ch, v=intensity)
-        await asyncio.sleep(time_per_character / 1000)
+        await _sim_sleep(time_per_character / 1000)
 
 def _set_light_color(target, col):
     hx = _COLOR_HEX.get(col, '#ffffff') if isinstance(col, int) else _COLOR_HEX.get(_COLOR_MAP.get(str(col).lower(), 10), '#ffffff')
@@ -1088,7 +1124,7 @@ lm.IMAGE_HEART_SMALL=2
 btn = _mod('button', LEFT=1, RIGHT=2, pressed=lambda b: _s()['btn'][b - 1])
 def _beep(freq=440, duration=500, volume=100, **kw):
     _send(type='beep', f=freq, ms=duration, v=volume)
-    return asyncio.ensure_future(asyncio.sleep(duration / 1000))
+    return asyncio.ensure_future(_sim_sleep(duration / 1000))
 snd = _mod('sound', beep=_beep, stop=lambda: None, volume=lambda v=100: None)
 _mod('hub', port=port, light=light, motion_sensor=ms, light_matrix=lm, button=btn, sound=snd)
 
@@ -1136,23 +1172,23 @@ _appsnd = _mod('app.sound', play=lambda name, volume=100: _beep(523, 180, volume
 _mod('app', linegraph=_linegraph, bargraph=_bargraph, sound=_appsnd)
 
 # ===================== runloop / time / tracklab =====================
-async def sleep_ms(duration): await asyncio.sleep(max(0, duration) / 1000)
+async def sleep_ms(duration): await _sim_sleep(max(0, duration) / 1000)
 async def until(function, timeout=0):
     fn=function
-    t = time.monotonic()
+    t = _seconds()
     while not fn():
-        if timeout and (time.monotonic() - t) * 1000 >= timeout:
+        if timeout and (_seconds() - t) * 1000 >= timeout:
             return False
-        await asyncio.sleep(.01)
+        await _sim_sleep(.01)
     return True
 _mod('runloop', run=lambda *t: _tasks.extend(t), sleep_ms=sleep_ms, until=until)
 
-time.ticks_ms = lambda: int(time.monotonic() * 1000)
+time.ticks_ms = lambda: int(_seconds() * 1000)
 time.ticks_diff = lambda a, b: a - b
 time.ticks_add = lambda a, b: a + b
 time.sleep_ms = lambda t: time.sleep(max(0, t) / 1000)
 time.sleep_us = lambda t: time.sleep(max(0,t) / 1000000)
-time.ticks_us = lambda: int(time.monotonic()*1000000)
+time.ticks_us = lambda: int(_seconds()*1000000)
 sys.modules['utime']=time
 
 _mod('tracklab',
@@ -1323,7 +1359,9 @@ def _tone(freq=440,duration=500,volume=100,*,source='hub',channel=-1,**opts):
     def done():
         _audio_wait.pop(key,None)
         if not event.done():event.set_result(motor.READY)
-    _audio_wait[key]=(loop.call_later(duration/1000,done),event)
+    alarm=_alarm(duration/1000)
+    alarm.add_done_callback(lambda f: None if f.cancelled() or event.done() else done())
+    _audio_wait[key]=(alarm,event)
     _send(type='beep',source=source,channel=key[1],f=freq,ms=duration,v=volume*(_hub_volume[0]/100 if source=='hub' else 1),**opts)
     return event
 snd.beep=_tone
@@ -1750,7 +1788,7 @@ class PrimeHub:
             get_orientation=lambda: ['up','front','rightside','down','back','leftside'][_up_face()],
             get_gesture=lambda: {0:'tapped',1:'doubletapped',2:'shaken',3:'falling'}.get(_get_gesture()),
             was_gesture=lambda g: False,
-            wait_for_new_gesture=lambda: asyncio.sleep(0.2))
+            wait_for_new_gesture=lambda: _sim_sleep(0.2))
         s.left_button = _Button(1)
         s.right_button = _Button(2)
 
@@ -1799,18 +1837,18 @@ class App:
     def play_sound(s, name, volume=100): return _beep(523, 180, volume)
     def start_sound(s, name, volume=100): return _beep(523, 180, volume)
 
-def wait_for_seconds(seconds): return asyncio.sleep(max(0, seconds))
+def wait_for_seconds(seconds): return _sim_sleep(max(0, seconds))
 async def wait_until(get_value_function, operator_function=None, target_value=True):
     while True:
         v = await _aw(get_value_function())
         if (operator_function(v, target_value) if operator_function else v):
             return
-        await asyncio.sleep(.01)
+        await _sim_sleep(.01)
 
 class Timer:
     def __init__(s): s.reset()
-    def reset(s): s.t = time.monotonic()
-    def now(s): return int(time.monotonic() - s.t)
+    def reset(s): s.t = _seconds()
+    def now(s): return int(_seconds() - s.t)
 
 _sp = _mod('spike', **{c.__name__: c for c in (PrimeHub, Motor, MotorPair, DistanceSensor, ColorSensor, ForceSensor, App)})
 _sp.control = _mod('spike.control', wait_for_seconds=wait_for_seconds, wait_until=wait_until, Timer=Timer)
@@ -1896,7 +1934,7 @@ class _Yield(ast.NodeTransformer):
     def visit_While(s, n):
         s.generic_visit(n)
         if s.ok:
-            y = ast.parse("await __import__('asyncio').sleep(.01)").body[0]
+            y = ast.parse("await _timer_(.01)").body[0]
             for x in ast.walk(y): ast.copy_location(x, n)
             n.body.insert(0, y)
         return n
@@ -1946,6 +1984,17 @@ def _blocking_calls(tree):
     return ast.fix_missing_locations(Sequential().visit(tree))
 
 async def _run(src):
+    global _clock_loop, _clock_active
+    _clock_loop = asyncio.get_running_loop()
+    _clock_active = True
+    try:
+        await _program(src)
+    finally:
+        _clock_active = False
+
+async def _program(src):
+    global _program_tasks
+    _clock_loop.call_soon(lambda: _clock_loop.call_soon(_frame_ack, 0))
     _tasks.clear()
     _mode[0] = 'v2' if _is_v2_source(src) else 'v3'
     tree = ast.fix_missing_locations(_LegacyIMU().visit(ast.parse(src, 'program.py')))
@@ -1956,25 +2005,27 @@ async def _run(src):
         tree=_camera_helpers(_blocking_calls(tree))
         print('SPIKE App 3系として実行します（HUSKYLENS 利用可）')
     tree = ast.fix_missing_locations(_Yield().visit(tree))
-    c = eval(compile(tree, 'program.py', 'exec', flags=ast.PyCF_ALLOW_TOP_LEVEL_AWAIT), {'__name__': '__main__', '_aw_': _aw, '_timer_':asyncio.sleep, '_lens_ack_':_camera_result, '_old_imu_':_legacy_imu})
+    c = eval(compile(tree, 'program.py', 'exec', flags=ast.PyCF_ALLOW_TOP_LEVEL_AWAIT), {'__name__': '__main__', '_aw_': _aw, '_timer_':_sim_sleep, '_lens_ack_':_camera_result, '_old_imu_':_legacy_imu})
     if inspect.iscoroutine(c):
         await c
     if _tasks:
-        await asyncio.gather(*_tasks)
+        _program_tasks = [asyncio.ensure_future(t) for t in _tasks]
+        await asyncio.gather(*_program_tasks)
 </script>
 <script type="text/js-worker" id="worker">
-let py, code;
-self.snap='{}';
+let py, code, pulse;
+self.clockAck=frame=>postMessage({type:'clockAck',frame});
+self.snap='{}';self.snapVersion=0;
 self.send=s=>postMessage(JSON.parse(s));
 const log=text=>postMessage({type:'log',text});
 onmessage=async e=>{
   const m=e.data;
   try{
-    if(m.type==='snap') self.snap=m.json;
+    if(m.type==='snap'){ self.snap=m.json;self.snapVersion++;if(m.frame!==undefined)pulse(m.frame); }
     if(m.type==='init'){
       importScripts('https://cdn.jsdelivr.net/pyodide/v0.28.3/full/pyodide.js');
       py=await loadPyodide(); py.setStdout({batched:log}); py.setStderr({batched:log});
-      py.runPython(m.api); code=m.code; postMessage({type:'ready'});
+      py.runPython(m.api);pulse=py.globals.get('_pulse');code=m.code; postMessage({type:'ready'});
     }
     if(m.type==='go'){ py.globals.set('src',code); await py.runPythonAsync('await _run(src)'); postMessage({type:'end'}); }
   }catch(x){ log(String(x.message??x)); postMessage({type:'end'}); }
@@ -2003,6 +2054,7 @@ scene.add(sun);
 
 const physics = new CANNON.World({ gravity: V(0, -98.1, 0), allowSleep: true });
 physics.broadphase = new CANNON.SAPBroadphase(physics);
+
 physics.solver.iterations = 24;
 const roadProfiles={
  mat:{mu:.80,k:26000,roll:.015},
@@ -2038,6 +2090,18 @@ physics.solver.solve=function(dt,world){
   }
   return rigidSolve.call(this,dt,world);
 };
+// TrackLab tires have four regular 32-sided rings. Their projection extrema
+// lie at the two vertices bordering the local direction and its opposite.
+const tireProjections=new WeakMap();
+const genericProjection=CANNON.ConvexPolyhedron.project;
+const tireAxis=V(0,0,0);
+CANNON.ConvexPolyhedron.project=function(shape,axis,pos,quat,out){
+  const sectors=tireProjections.get(shape);
+  if(!sectors)return genericProjection(shape,axis,pos,quat,out);
+  CANNON.Transform.vectorToLocalFrame(pos,quat,axis,tireAxis);
+  const sector=Math.floor(Math.atan2(tireAxis.y,tireAxis.x)*(16/Math.PI))&31;
+  return genericProjection(sectors[sector],axis,pos,quat,out);
+};
 function tire(r,width){
   const verts=[],faces=[],n=32,edge=Math.min(width*.16,r*.09);
   const rings=[[-width/2,r-edge],[-width/2+edge,r],[width/2-edge,r],[width/2,r-edge]];
@@ -2049,6 +2113,12 @@ function tire(r,width){
   }
   faces.push(Array.from({length:n},(_,i)=>n-1-i),Array.from({length:n},(_,i)=>3*n+i));
   const shape=new CANNON.ConvexPolyhedron({vertices:verts,faces});
+  tireProjections.set(shape,Array.from({length:n},(_,sector)=>{
+    const vertices=[];
+    for(let base=0;base<verts.length;base+=n)
+      for(const step of [0,1,16,17])vertices.push(verts[base+((sector+step)&31)]);
+    return {vertices};
+  }));
   return Object.assign(shape,{collisionFilterGroup:16,radius:r,width,spring:2300*(width/.14)*Math.sqrt(.28/r),limit:r*.13,relax:2.2});
 }
 
@@ -2609,40 +2679,91 @@ function resize() {
 
 const DT = 1 / 60;
 let last = performance.now(), acc = 0, frames = 0, steps = 0, mark = last;
+let physicsClock=last, lastPanel=-Infinity, lastShadow=-Infinity;
+let physicsTimer=null, cameraSteps=0, lastPaint=-Infinity;
+function syncMeshes(){
+  for(const it of W.items){
+    const rt=it.rt;
+    if(!rt||!it.mesh.syncDrive||rt.meshTick===rt.tick)continue;
+    it.mesh.syncDrive(rt.pos,rt.flex?.poses,rt.traction);
+    rt.meshTick=rt.tick;
+  }
+}
+function schedulePhysics(fromWorker=false){
+  if(!playing||physicsTimer!==null||document.hidden||runs.some(r=>r.waiting!=null))return;
+  const speed=expState.running?expState.speed:1;
+  const wait=1000*(DT-acc)/speed-(performance.now()-physicsClock);
+  if(fromWorker&&wait<=0){
+    advanceSimulation(performance.now());return;
+  }
+  physicsTimer=setTimeout(()=>{
+    physicsTimer=null;
+    advanceSimulation(performance.now());
+  },Math.max(0,Math.ceil(wait)));
+}
+document.addEventListener('visibilitychange',()=>{
+  physicsClock=performance.now();acc=0;
+  if(!document.hidden)schedulePhysics();
+});
+function advanceSimulation(now){
+  if(document.hidden||!playing){physicsClock=now;acc=0;return}
+  const elapsed=Math.max(0,now-physicsClock)/1000;
+  physicsClock=now;
+  const speed=expState.running?expState.speed:1;
+  acc=Math.min(acc+elapsed*speed,DT*16*speed);
+  if(runs.some(r=>r.waiting!=null))return;
+  const start=performance.now();
+  while(playing&&acc>=DT){
+    acc-=DT;steps++;dirty=true;
+    W.step(DT,drive);judge(DT);
+    if(expState.running)expTick(DT);
+    if(!playing)break;
+    // A second robot's sensors can see moving parts even between screen refreshes.
+    if(runs.length>1&&runs.some(r=>!r.ended))syncMeshes();
+    if(++cameraSteps>=5){
+      cameraSteps=0;
+      if(W.items.some(i=>i.rt&&PORTS.some(p=>i.data.ports[p].role==='vision')))vision(now,true);
+    }
+    let awaiting=false;
+    for(const r of runs){
+      if(r.ended||r.frame==null)continue;
+      r.waiting=++r.frame;send(r,r.frame);awaiting=true;
+    }
+    if(awaiting||performance.now()-start>=12)break;
+  }
+  schedulePhysics();
+}
 function loop(now) {
   requestAnimationFrame(loop);
   const limit = +$('fps').value;
-  if (now - last < 1000 / limit - 2) return;
-  const expMul = expState.running ? expState.speed : 1;
-  // Keep 60 Hz physics and its four contact substeps even at low render rates.
-  const elapsed=(now-last)/1000;
-  acc = Math.min(acc + Math.min(elapsed,.25) * expMul, DT * 16 * expMul);
-  last = now;
-  if (playing) {
-    const started=performance.now();
-    let count=0;
-    while (playing&&acc>=DT) {
-      W.step(DT, drive); judge(DT); if(expState.running)expTick(DT);
-      acc-=DT;steps++;dirty=true;
-      if(++count>=5&&!expState.running&&performance.now()-started>45)break;
-    }
-  }
-  else acc = 0;
+  if(now-last<1000/limit-2)return;
+  last=now;
+  if(!playing){physicsClock=performance.now();acc=0;cameraSteps=0}
+  else schedulePhysics();
   if (view.clientWidth !== vw || view.clientHeight !== vh || lastDpr!==(window.devicePixelRatio||1)) resize();
   controls.update();
-  telemetry();
-  showScore();
-  vision(now);
-  if (now - sentAt >= 30) { sentAt = now; runs.forEach(send); }
-  leds();
+  const refreshPanel=now-lastPanel>=(isHandheld()?75:50);
+  const visible3D=$('blocks').hidden&&$('msOverlay').hidden;
+  if(refreshPanel){
+    lastPanel=now;
+    if(visible3D){telemetry();showScore()}
+    if($('msOverlay').hidden)leds();
+  }
+  if(!playing&&visible3D)vision(now);
+  // Skip redundant GPU work while the controller is catching up.
+  const behind=playing&&acc>DT*2&&!expState.running;
+  if(visible3D&&(!behind||now-lastPaint>=66)){
   const item = current();
   helper.visible = !!item;
-  if (item) helper.setFromObject(item.mesh);
-  const draw = dirty || viewChanged || playing || tab === 'wire'; // 変化がなければ描き直さない
-  renderer.shadowMap.needsUpdate = dirty; dirty = false;
-  if(draw)for(const it of W.items)it.mesh.syncDrive?.(it.rt?.pos,it.rt?.flex?.poses,it.rt?.traction);
-  if (draw) renderer.render(W.scene, camera);
+  if(item&&(dirty||viewChanged||playing||tab==='wire'))helper.setFromObject(item.mesh);
+  const draw = dirty || viewChanged || tab === 'wire'; // 変化がなければ描き直さない
+  const updateShadow=dirty&&(!playing||!isHandheld()||drawQuality.value==='high'||now-lastShadow>=50);
+  if(updateShadow)lastShadow=now;
+  renderer.shadowMap.needsUpdate=updateShadow;dirty=false;
+  if(draw)syncMeshes();
+  if(draw){renderer.render(W.scene,camera);lastPaint=now;}
   viewChanged = false;
+  }
   frames++;
   if (now - mark >= 1000) {
     const fps = frames * 1000 / (now - mark);
@@ -3462,14 +3583,19 @@ function runPy(opts={}){
   runs=targets.map(item=>{
     const r={item,worker:new Worker(pyWorkerUrl),done:[],jobs:{},v:null};
     Object.assign(item.rt,{py:true,pos:{},vel:{},led:Array(25).fill(0),run:r});
-    r.worker.onerror=e=>print(`#${item.data.id} 実行環境エラー: `+e.message);
+    r.worker.onerror=e=>{r.ended=true;r.waiting=null;print(`#${item.data.id} 実行環境エラー: `+e.message)};
     r.worker.onmessage=({data:m})=>{
+      if(item.rt?.run!==r)return;
+      if(m.type==='clockAck'){
+        if(r.waiting===m.frame){r.waiting=null;schedulePhysics(true)}
+        return;
+      }
       const n=`#${item.data.id}`;
       if(m.type==='ready'){
         item.rt.visionBy=Object.fromEntries(allByRole(item.data,'vision').map(p=>[p,recognize(item,p)]));
         send(r); ready++;
         print(`${n} 準備完了 (${ready}/${runs.length})`);
-        if(ready===runs.length){ runs.forEach(x=>x.worker.postMessage({type:'go'})); playing=true; print(`全 ${runs.length} 機 同時開始!`); }
+        if(ready===runs.length){ cameraSteps=0;runs.forEach(x=>{x.waiting=0;x.frame=0;x.worker.postMessage({type:'go'})}); acc=0;physicsClock=performance.now();playing=true;schedulePhysics(); print(`全 ${runs.length} 機 同時開始!`); }
       }
       if(m.type==='lensCommand'){
         if(item.rt.run!==r)return;
@@ -3478,7 +3604,7 @@ function runPy(opts={}){
         r.cameraAck=m.seq;send(r);return;
       }
       if(m.type==='log') print(`${n} ${m.text}`);
-      if(m.type==='end'){ if(r.sustained)quiet(n,'hub');item.rt.vel={};item.rt.slew={};item.rt.hold={};print(`${n} 終了`); r.jobs={}; item.rt.cmd={}; }
+      if(m.type==='end'){r.ended=true;r.waiting=null;schedulePhysics(); if(r.sustained)quiet(n,'hub');item.rt.vel={};item.rt.slew={};item.rt.hold={};print(`${n} 終了`); r.jobs={}; item.rt.cmd={}; }
       if(m.type==='heading')item.rt.heading=m;
       if(m.type==='led') item.rt.led=m.px;
       if(m.type==='char') item.rt.led=glyph(m.ch,m.v);
@@ -3729,7 +3855,7 @@ function samplePhysics(item,h){
 }
 function readSensors(item){
   const {body:b,rt,data:d}=item,now=performance.now();
-  if(rt.reading&&rt.measuredTick===rt.tick&&now-rt.measured<16)return rt.reading;
+  if(rt.reading&&rt.measuredTick===rt.tick&&(playing||now-rt.measured<16))return rt.reading;
   rt.measured=now;rt.measuredTick=rt.tick;
   const q=new THREE.Quaternion().copy(b.quaternion);
   if(d.model?.hubRotation)q.multiply(new THREE.Quaternion(...d.model.hubRotation));
@@ -3817,13 +3943,14 @@ function classify(rgb,gain){
   const color=hi<60?0:s<.2?(hi>170?10:-1):hue<15||hue>=345?9:hue<40?8:hue<70?7:hue<160?6:hue<185?5:hue<205?4:hue<255?3:hue<290?2:1;
   return {reflection:Math.round(light*gain*100),color,rgbi:[...rgb.map(v=>Math.round(v*gain*1024/255)),Math.round(light*gain*1024)],hsv:[Math.round(hue)%360,Math.round(s*100),Math.round(hi/2.55)]};
 }
-function send(r){
+function send(r,frame){
+  if(r.ended)return;
   const item=r.item, rt=item.rt, d=item.data, b=item.body;
   const sensor=readSensors(item),now=performance.now(),impact=Math.hypot(...sensor.rawAcc)/1000;
   if(impact>2.3&&now-(r.lastTap??-1000)>160){
     r.doubleTap=now-(r.lastTap??-1000)<500;r.lastTap=now;r.taps=(r.taps||0)+1;
   }
-  const s={uuid:'00000000-0000-4000-8000-'+String(d.id).padStart(12,'0'),...sensor,done:r.done,taps:r.taps||0,gesture:now-(r.lastTap??-1000)<140?(r.doubleTap?1:0):-1,result:r.result,
+  const s={uuid:r.uuid??=('00000000-0000-4000-8000-'+String(d.id).padStart(12,'0')),...sensor,done:r.done,taps:r.taps||0,gesture:now-(r.lastTap??-1000)<140?(r.doubleTap?1:0):-1,result:r.result,
     ids:Object.fromEntries(PORTS.map(p=>[p,({color:61,distance:62,force:63,vision:100})[d.ports[p].role]??(d.ports[p].motor==='L'?49:48)])),
     btn:buttons.map(t=>t?Math.round(now-t):0),
     hardwareID:d.hardwareID||'TrackLab-virtual-prime',hubTemp:Math.round((d.hubTemp??25)*10),
@@ -3846,7 +3973,7 @@ function send(r){
     u.forEach((x,k)=>sum[k]+=m*c.pos[k]+x*c.len*(c.mass/2+c.load));
   }
   s.com=sum.map(v=>v/M);
-  r.worker.postMessage({type:'snap',json:JSON.stringify(s)});
+  r.worker.postMessage({type:'snap',json:JSON.stringify(s),frame});
 }
 function glyph(ch,v){
   const c=new OffscreenCanvas(5,5).getContext('2d');
@@ -4051,7 +4178,7 @@ function initPy(){
 const huskyCam=new THREE.PerspectiveCamera(45,4/3,.02,25);
 const huskyRT=new THREE.WebGLRenderTarget(320,240); huskyRT.texture.colorSpace=THREE.SRGBColorSpace;
 const raw=new Uint8Array(320*240*4), frame=new ImageData(320,240);
-let huskyOn=true, huskyAt=0, sentAt=0, lut, lutKey;
+let huskyOn=true, huskyAt=0, lut, lutKey;
 function hsvOf([r,g,b]){
   const v=Math.max(r,g,b), d=v-Math.min(r,g,b);
   const h=!d?0:v===r?(g-b)/d+6:v===g?(b-r)/d+2:(r-g)/d+4;
@@ -4084,7 +4211,36 @@ function syncHuskyAngleUI(c){
   if(pv) pv.textContent=`${p}°`;
   if(yv) yv.textContent=`${y}°`;
 }
-function capture(item,c){
+const pixelRows=Array.from({length:240},(_,i)=>raw.subarray((239-i)*1280,(240-i)*1280));
+function copyPreview(){
+  for(let i=0;i<240;i++)frame.data.set(pixelRows[i],i*1280);
+}
+let rgbBuffer=null;
+canvas.addEventListener('webglcontextrestored',()=>{rgbBuffer=null});
+function queueRGB(){
+  const gl=renderer.getContext();
+  if(!gl.getBufferSubData||gl.isContextLost())return false;
+  const prev=gl.getParameter(gl.PIXEL_PACK_BUFFER_BINDING);
+  try{
+    if(!rgbBuffer){
+      rgbBuffer=gl.createBuffer();if(!rgbBuffer)return false;
+      gl.bindBuffer(gl.PIXEL_PACK_BUFFER,rgbBuffer);
+      gl.bufferData(gl.PIXEL_PACK_BUFFER,raw.length,gl.STREAM_READ);
+      if(gl.getBufferParameter(gl.PIXEL_PACK_BUFFER,gl.BUFFER_SIZE)!==raw.length){
+        gl.deleteBuffer(rgbBuffer);rgbBuffer=null;return false;
+      }
+    }else gl.bindBuffer(gl.PIXEL_PACK_BUFFER,rgbBuffer);
+    gl.readPixels(0,0,320,240,gl.RGBA,gl.UNSIGNED_BYTE,0);
+    return true;
+  }finally{gl.bindBuffer(gl.PIXEL_PACK_BUFFER,prev)}
+}
+function completeRGB(){
+  const gl=renderer.getContext(),prev=gl.getParameter(gl.PIXEL_PACK_BUFFER_BINDING);
+  try{gl.bindBuffer(gl.PIXEL_PACK_BUFFER,rgbBuffer);gl.getBufferSubData(gl.PIXEL_PACK_BUFFER,0,raw)}
+  finally{gl.bindBuffer(gl.PIXEL_PACK_BUFFER,prev)}
+  copyPreview();
+}
+function capture(item,c,needRGB=true,queue=false){
   const m=item.mesh; m.updateMatrixWorld();
   const basis=huskyBasis(c),p=PORTS.find(k=>item.data.ports[k]===c);
   const origin=p?mountFrame(item,p,basis).origin:new THREE.Vector3(...c.pos).divideScalar(100);
@@ -4093,14 +4249,20 @@ function capture(item,c){
   const dir=ld.applyQuaternion(m.quaternion);
   huskyCam.up.copy(lu).applyQuaternion(m.quaternion);
   huskyCam.lookAt(dir.add(huskyCam.position)); huskyCam.updateMatrixWorld();
+  if(!needRGB)return false;
   // 自機・判定エリア・グリッド・補助表示は写さない
   const hidden=W.scene.children.filter(o=>o.visible&&(o===m||o.isLineSegments||o===arrow||o.userData.item?.data.type==='zone'));
   hidden.forEach(o=>o.visible=false);
-  renderer.setRenderTarget(huskyRT); renderer.render(W.scene,huskyCam);
-  renderer.readRenderTargetPixels(huskyRT,0,0,320,240,raw);
-  renderer.setRenderTarget(null);
-  hidden.forEach(o=>o.visible=true);
-  for(let y=0;y<240;y++) frame.data.set(raw.subarray((239-y)*1280,(240-y)*1280),y*1280);
+  const prev=renderer.getRenderTarget();
+  try{
+    renderer.setRenderTarget(huskyRT);renderer.render(W.scene,huskyCam);
+    if(queue&&queueRGB())return true;
+    renderer.readRenderTargetPixels(huskyRT,0,0,320,240,raw);
+    copyPreview();return false;
+  }finally{
+    renderer.setRenderTarget(prev);
+    for(const o of hidden)o.visible=true;
+  }
 }
 const hlNames={color:'色',object:'物体',line:'ライン',all:'すべて'};
 function hlMemory(d,p){
@@ -4162,7 +4324,7 @@ function bounds(id,kind,x0,y0,x1,y1,color){
 function objectBlocks(item,samples){
   const objects=objectMask(item),rows=new Map(),out=[];
   for(let i=0;i<76800;i++){
-    const k=maskID(i);if(!k||!objects[k-1])continue;
+    const at=i*4,k=(hlMask[at]<<16)|(hlMask[at+1]<<8)|hlMask[at+2];if(!k||!objects[k-1])continue;
     const x=i%320,y=239-Math.floor(i/320);
     let b=rows.get(k);
     if(!b){b=[x,y,x,y,0];rows.set(k,b)}
@@ -4199,9 +4361,9 @@ function lineAxis(points){
   if(Math.abs(a[1]-b[1])<3?a[0]>b[0]:a[1]<b[1])[a,b]=[b,a];
   return {xOrigin:a[0],yOrigin:a[1],xTarget:b[0],yTarget:b[1],angle:Math.round(Math.atan2(b[0]-a[0],a[1]-b[1])*180/Math.PI)};
 }
-const hlTables=new WeakMap();
+const hlTables=new WeakMap(),hlLabel=new Uint8Array(76800),hlStack=new Uint32Array(76800),hlPoints=[];
 function pixelBlocks(samples,kind,mem){
-  const label=new Uint8Array(76800),px=frame.data,out=[],stack=[];
+  const label=hlLabel,px=frame.data,out=[],stack=hlStack;
   let tables=hlTables.get(mem);if(!tables){tables={};hlTables.set(mem,tables)}
   const key=JSON.stringify(samples);
   if(tables[kind]?.key!==key){
@@ -4220,23 +4382,29 @@ function pixelBlocks(samples,kind,mem){
   }
   const lut=tables[kind].lut;
   for(let i=0;i<76800;i++)label[i]=lut[(px[i*4]>>3)<<10|(px[i*4+1]>>3)<<5|px[i*4+2]>>3];
-  const points=[];
+  const points=hlPoints;
   for(let i=0;i<76800;i++){
     const id=label[i];if(!id)continue;
     let x0=320,y0=240,x1=0,y1=0;
-    points.length=0;label[i]=0;stack.push(i);
-    while(stack.length){
-      const j=stack.pop(),x=j%320,y=j/320|0;points.push(j);
+    let top=1,count=0;label[i]=0;stack[0]=i;
+    while(top){
+      const j=stack[--top],x=j%320,y=j/320|0;
+      if(kind==='line')points[count]=j;
+      count++;
       x0=Math.min(x0,x);x1=Math.max(x1,x);y0=Math.min(y0,y);y1=Math.max(y1,y);
-      for(const k of [x?j-1:-1,x<319?j+1:-1,j-320,j+320])if(label[k]===id){label[k]=0;stack.push(k)}
+      if(x&&label[j-1]===id){label[j-1]=0;stack[top++]=j-1}
+      if(x<319&&label[j+1]===id){label[j+1]=0;stack[top++]=j+1}
+      if(j>=320&&label[j-320]===id){label[j-320]=0;stack[top++]=j-320}
+      if(j<76480&&label[j+320]===id){label[j+320]=0;stack[top++]=j+320}
     }
-    if(points.length<32)continue;
+    if(count<32)continue;
+    if(kind==='line')points.length=count;
     const sample=samples[id-1],b=bounds(sample.id,kind,x0,y0,x1,y1,sample.rgb);
     if(kind==='line'){
       const axis=lineAxis(points);if(!axis)continue;
       Object.assign(b,axis);
     }
-    out.push({...b,n:points.length});
+    out.push({...b,n:count});
   }
   return out.sort((a,b)=>b.n-a.n).slice(0,20).map(({n,...b})=>b);
 }
@@ -4273,21 +4441,29 @@ function cameraCommand(item,m){
   (rt.visionBy??={})[m.port]=recognize(item,m.port);
   huskyAt=-Infinity;return true;
 }
-function recognize(item,p){
+function recognize(item,p,preview=false){
   const frames=item.rt.cameraFrames??={};frames[p]=(frames[p]||0)+1;
   const mem=hlMemory(item.data,p),out=[];
-  capture(item,item.data.ports[p]);
+  const mode=mem.mode;
+  const rgb=preview||mem.samples.some(s=>s.kind!=='object'&&(mode==='all'||mode===s.kind));
+  const mask=(mode==='all'||mode==='object')&&mem.samples.some(s=>s.kind==='object');
+  // Keep the 320x240 color pass in flight until the depth-tested ID pass is ready.
+  const pending=capture(item,item.data.ports[p],rgb,mask);
   for(const kind of ['object','line','color']){
     if(mem.mode!=='all'&&mem.mode!==kind)continue;
     const samples=mem.samples.filter(s=>s.kind===kind);
-    if(samples.length)out.push(...(kind==='object'?objectBlocks(item,samples):pixelBlocks(samples,kind,mem)));
+    if(!samples.length)continue;
+    if(kind==='object'){
+      out.push(...objectBlocks(item,samples));
+      if(pending)completeRGB();
+    }else out.push(...pixelBlocks(samples,kind,mem));
   }
   return out;
 }
 function trainVision(item,p,x,y,requested=null){
   const mem=hlMemory(item.data,p),kind=mem.mode;
   if(kind==='all'){showToast('学習する種類を選んでください');return}
-  capture(item,item.data.ports[p]);
+  capture(item,item.data.ports[p],kind!=='object');
   let f;
   if(kind==='object'){
     const objects=objectMask(item),o=objects[maskID((239-y)*320+x)-1];
@@ -4347,17 +4523,18 @@ function visionControls(item,p,mem){
   $('hlClear').onclick=()=>{if(mem.samples.length&&confirm('このカメラの学習をすべて消去しますか？')){mem.samples=[];mem.focus=null;mem.next=1;huskyAt=-Infinity}};
   $('hlResults').textContent=item.rt.vision.slice(0,4).map(b=>'ID '+b.id+' '+hlNames[b.kind]+'  X '+b.x+'  Y '+b.y+'  '+b.width+'×'+b.height+(b.kind==='line'?'  '+b.angle+'°':'')).join(String.fromCharCode(10))||'検出なし';
 }
-function vision(now){
-  if(now-huskyAt<85) return; huskyAt=now;
+function vision(now,physical=false){
+  if(!physical&&now-huskyAt<85) return; huskyAt=now;
+  const showCamera=huskyOn&&$('blocks').hidden&&$('msOverlay').hidden;
   const shown=W.items.find(i=>i.rt&&i.data===(tab==='py'?robot():selected))??W.items.find(i=>i.rt);
   let drawn=false;
   for(const item of W.items.filter(i=>i.rt)){
-    const d=item.data, ps=allByRole(d,'vision'), p=ps.includes(item.rt.camera)?item.rt.camera:ps.includes(port)?port:ps[0], view_=huskyOn&&item===(shown?.rt?shown:null);
+    const d=item.data, ps=allByRole(d,'vision'), p=ps.includes(item.rt.camera)?item.rt.camera:ps.includes(port)?port:ps[0], view_=showCamera&&item===(shown?.rt?shown:null);
     if(!p||!(item.rt.py||view_)) continue;
     const mem=hlMemory(d,p);
     item.rt.visionBy={};
     for(const q of [...ps.filter(x=>x!==p),p]){ // プレビュー対象を最後に撮る
-      item.rt.visionBy[q]=recognize(item,q);
+      item.rt.visionBy[q]=recognize(item,q,view_&&q===p);
     }
     item.rt.vision=item.rt.visionBy[p];
     if(view_){
@@ -7119,7 +7296,7 @@ function closeBlocks(apply){
     }
     updateModeBadge();
   }
-  $('blocks').hidden=true; return true;
+  $('blocks').hidden=true;dirty=true; return true;
 }
 function initBlocks(){
   $('openBlocks').onclick=openBlocks;
