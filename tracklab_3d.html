@@ -297,6 +297,31 @@ body{height:100vh;height:100dvh;padding-top:env(safe-area-inset-top);padding-bot
   #msOverlay .ms-tabs{padding-block:1px}
   #msOverlay .ms-palette{padding-block:1px}
 }
+[data-draft]{font-size:11px!important;color:white!important;border:0!important;background:#115d52;border-radius:6px;padding:5px 8px;white-space:nowrap;flex:none;cursor:pointer}
+#projectsBtn{max-width:225px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;background:#115d52;color:white}
+#projectsDialog{margin:auto;border:0;border-radius:14px;width:min(690px,94vw);max-height:85vh;padding:20px;color:#203447;box-shadow:0 20px 60px #0004;font-size:14px}
+#projectsDialog::backdrop{background:#102135a8}
+.projectRow{display:flex;align-items:center;gap:6px;flex-wrap:wrap;padding:10px 6px;border-bottom:1px solid #dce4ea}
+.projectRow strong,.projectRow input{flex:1;min-width:130px;font-size:15px}
+.projectRow input{padding:8px;border:1px solid #b5c9d5;border-radius:6px}
+.projectRow.here{background:#dcf6ed}
+#sharePane{background:#edf6f8;border-radius:10px;margin-top:14px;padding:12px;color:#19475c}
+#sharePane .projectRow{border:0;padding:8px 0}
+#sharePane small{line-height:1.65}
+#projectRows .received{box-shadow:inset 4px 0 #1590be;background:#e7f6fc}
+#projectRows input{width:155px}
+#projectError{padding:5px 0}
+#projectAs,#projectImport,#shareNow{background:#115d52;color:white}
+#projectError{color:#ae2821;min-height:20px}
+#projectRows{margin-bottom:15px}
+#husky{max-height:94%;overflow:auto;border-radius:9px;max-width:min(94%,342px)}
+#huskyView{cursor:crosshair;display:block;margin:auto;touch-action:manipulation}
+#huskyInfo,#hlResults{font-size:11px;text-align:left;margin:4px 0}
+#hlResults{white-space:pre-line;font-variant-numeric:tabular-nums;color:#9ef8e4}
+#huskyMain .hlBar{display:flex;flex-wrap:wrap;align-items:center;gap:4px;margin:4px 0}
+.hlBar select{min-width:72px;flex:1;color:#14354a;background:white;border-radius:5px;padding:5px}
+#huskyMain button{font-size:12px}
+#learn{background:#ffbb48;color:#122632}
 </style>
 <script src="https://cdn.jsdelivr.net/npm/blockly@11.2.2/blockly_compressed.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/blockly@11.2.2/blocks_compressed.js"></script>
@@ -308,8 +333,39 @@ body{height:100vh;height:100dvh;padding-top:env(safe-area-inset-top);padding-bot
 "fflate":"https://cdn.jsdelivr.net/npm/fflate@0.8.2/esm/browser.js",
 "cannon-es":"https://cdn.jsdelivr.net/npm/cannon-es@0.20.0/dist/cannon-es.js"}}</script>
 </head><body>
+<dialog id="projectsDialog" aria-labelledby="projectHeading">
+<div class="projectRow"><strong id="projectHeading">ブラウザ内のプロジェクト</strong><button id="projectClose">閉じる</button></div>
+<p>編集中のプロジェクトに自動保存されます。名前は一覧の入力欄で編集できます。</p>
+<div class="projectRow"><input id="projectName" maxlength="64" aria-label="新しい名前"><button id="projectAs">名前を付けて保存</button><button id="projectNew">空の新規作成</button></div>
+<section id="sharePane">
+<strong>ファイルで共有</strong>
+<div class="projectRow"><button id="projectImport">インポート</button><button id="shareNow">現在の1件を共有（ZIP）</button><button id="projectZip">全件をZIPで保存</button></div>
+<input type="file" id="shareFiles" multiple hidden accept=".lab3d,.zip">
+<small>.lab3d または ZIP をここにドロップできます。同名の場合は番号を付けて追加します。<br>プログラムや採点コードも含みます。実行前に内容を確認してください。</small>
+<details id="partsIO" style="margin-top:10px;border-top:1px solid #bfd8de;padding-top:9px">
+<summary style="cursor:pointer;font-weight:bold">個別に入出力・別のプロジェクトから取り込む</summary>
+<div class="projectRow">
+<select id="partKind" aria-label="入出力する内容"><option value="field">フィールド</option><option value="robot">機体</option><option value="program">プログラム</option><option value="rules">ルール</option><option value="builder">ビルド途中の機体</option></select>
+<label id="destLabel">取り込み先 <select id="partTarget" aria-label="対象の機体"></select></label></div>
+<small id="partHelp"></small>
+<div style="margin:10px 0 4px;border-top:1px solid #bfd8de;padding-top:10px"><strong>保存済みのプロジェクトから</strong></div>
+<div class="projectRow">
+<label>取り込み元 <select id="localSource" style="max-width:min(290px,60vw)"></select></label>
+<select id="localBot" aria-label="取り込み元の機体" hidden></select>
+<button id="localApply" disabled style="background:#106855;color:white">直接取り込む</button></div>
+<small id="localInfo" role="status"></small>
+<div class="projectRow" style="border-top:1px solid #bfd8de;margin-top:10px">
+<button id="partOut">個別に保存</button><button id="partIn">ファイルから取り込む</button></div>
+<input type="file" hidden id="partFile" accept=".tlpart,.lab3d,.py">
+
+<small>個別ファイル（.tlpart）または既存の .lab3d から選んだ項目を取り込めます。どちらの方法でも変更前のコピーを一覧に残します。</small>
+</details>
+</section>
+<div id="projectError" role="alert"></div><div id="projectRows"></div>
+<small>一覧の「書き出し」で、選んだ1件を .lab3d ファイルに保存できます。</small>
+</dialog>
 <header>
-<button id="panelToggle">☰ パネル</button><button id="new">新規</button><button id="open">開く</button><button id="save">保存</button><button id="pack">競技パック保存</button><input type="file" id="file" accept=".lab3d,.arena3d" hidden>
+<button id="panelToggle">☰ パネル</button><button id="projectsBtn">プロジェクト ▾</button><button id="new">新規</button><button id="open" title="別プロジェクトとして読み込み。競技パックは現在のフィールドに適用">ファイルを開く</button><button type="button" data-draft title="このブラウザに今すぐ保存。別の端末で使う場合は「保存」でファイルを作成してください">復元中…</button><button id="save" title="プログラムとビルド途中の部品を含む .lab3d ファイルを保存">ファイルに保存</button><button id="pack">競技パック保存</button><input type="file" id="file" accept=".lab3d,.arena3d,.zip" hidden>
 <button id="play">物理再生</button><button id="stop">停止</button><button id="reset">初期位置</button><button id="run">Python実行</button><button id="mainKeys" title="ショートカット一覧">操作 ?</button><button id="bMiniStudioTop" title="簡易ビルダー（テクニック/SPIKE/タイヤ/ホイール）">簡易ビルダー</button>
 <select id="fps" aria-label="FPS上限"><option>30</option><option>45</option><option selected>60</option></select>
 </header>
@@ -405,7 +461,7 @@ body{height:100vh;height:100dvh;padding-top:env(safe-area-inset-top);padding-bot
       <span>SPIKE Prime</span>
       <span class="sp-brand-badge">TrackLab IDE</span>
     </div>
-    <select id="spWho" title="編集する機体" style="font-weight:700"></select>
+    <button type="button" data-draft title="このブラウザに今すぐ保存。別の端末で使う場合は「保存」でファイルを作成してください">復元中…</button><select id="spWho" title="編集する機体" style="font-weight:700"></select>
     <div class="sp-mode-tabs">
       <button class="sp-mode-tab blk active" data-spmode="blocks">ワードブロック</button>
       <button class="sp-mode-tab" data-spmode="v3">Python 3系</button>
@@ -430,7 +486,7 @@ body{height:100vh;height:100dvh;padding-top:env(safe-area-inset-top);padding-bot
           <button id="blkZoomReset">100%</button>
           <button id="blkZoomIn">＋</button>
           <button id="bapply" style="background:#006CB7;color:#fff;border-color:#005a99;font-weight:700">Python 3系に変換して表示</button>
-          <span style="margin-left:auto;color:#64748b;font-size:11px">※ HUSKYLENS は Python 2系 専用</span>
+          <span style="margin-left:auto;color:#64748b;font-size:11px">HUSKYLENS 対応（2系・3系）</span>
         </div>
         <div id="bwork"></div>
       </div>
@@ -539,7 +595,8 @@ body{height:100vh;height:100dvh;padding-top:env(safe-area-inset-top);padding-bot
   </div>
 </div><div id="score" hidden></div><div id="husky"><button id="huskyToggle">HUSKYLENS を隠す</button><div id="huskyBody">
 <button id="attach" hidden>ポートFに HUSKYLENS を取り付ける</button>
-<div id="huskyMain" hidden><canvas id="huskyView" width="320" height="240"></canvas><div id="huskyInfo"></div><div class="husky-angles"><label>上下<input id="huskyPitch" type="range" min="-90" max="90" step="1" value="0"><span id="huskyPitchV" class="hv">0°</span></label><label>左右<input id="huskyYaw" type="range" min="-180" max="180" step="1" value="0"><span id="huskyYawV" class="hv">0°</span></label></div><button id="learn">中央の色を学習</button> <button id="forget">学習を消去</button> <button id="huskyAngReset">角度0°</button><div class="husky-note">※ 3系・2系 Python / 拡張ブロック対応</div></div></div></div></main>
+<div id="huskyMain" hidden><div class="hlBar"><select id="hlPort" aria-label="カメラポート" hidden></select><select id="hlMode" aria-label="認識モード"><option value="color">色認識</option><option value="object">物体認識</option><option value="line">ライン追跡</option><option value="all">すべて表示</option></select><button id="learn">中央を学習</button><button id="huskyAngReset">角度0°</button></div>
+<div class="husky-note">映像をタップして学習　左上 (0, 0) ／ 中央 (160, 120)</div><canvas id="huskyView"  width="320" height="240"></canvas><div id="huskyInfo"></div><div id="hlResults"></div><div class="husky-angles"><label>上下<input id="huskyPitch" type="range" min="-90" max="90" step="1" value="0"><span id="huskyPitchV" class="hv">0°</span></label><label>左右<input id="huskyYaw" type="range" min="-180" max="180" step="1" value="0"><span id="huskyYawV" class="hv">0°</span></label></div><div class="hlBar"><select id="hlPick" aria-label="学習ID"></select><button id="forget">ID削除</button><button id="hlClear">全消去</button></div></div></div></div></main>
 <footer id="status"></footer><div id="panelBackdrop"></div><div id="toastMsg"></div>
 
 <div id="msOverlay" hidden role="dialog" aria-label="簡易ビルダー">
@@ -554,7 +611,7 @@ body{height:100vh;height:100dvh;padding-top:env(safe-area-inset-top);padding-bot
     <button id="msClear" class="ms-btn" title="すべてのパーツを消去">全消去</button>
     <div class="ms-spacer"></div>
     <button id="msExport" class="ms-btn" title="LDraw形式で保存">.ldr書出</button>
-    <button id="msApply" class="ms-btn accent" title="作った機体をシミュレーターに反映">機体に反映</button>
+    <button type="button" data-draft title="このブラウザに今すぐ保存。別の端末で使う場合は「保存」でファイルを作成してください">復元中…</button><button id="msApply" class="ms-btn accent" title="作った機体をシミュレーターに反映">機体に反映</button>
     <button id="msClose" class="ms-btn">閉じる</button>
   </div>
   <div class="ms-xform" style="flex:none;white-space:nowrap;color:#9fead7;font-size:12px;gap:7px">
@@ -621,7 +678,7 @@ body{height:100vh;height:100dvh;padding-top:env(safe-area-inset-top);padding-bot
         <button id="msDel" class="ms-btn warn">削除</button>
       </div>
     </div>
-    <div id="msTabs" class="ms-tabs"><select id="msSet" aria-label="セット選択" class="ms-btn"><option value="">両セット</option><option value="45678">基本 45678</option><option value="45681">拡張 45681</option></select>
+    <div id="msTabs" class="ms-tabs"><select id="msSet" aria-label="セット選択" class="ms-btn"><option value="">全パーツ</option><option value="45678">基本 45678</option><option value="45681">拡張 45681</option><option value="extra">外付け</option></select>
       <input id="msFind" type="search" aria-label="部品を検索" placeholder="部品名・番号  /" style="width:130px;flex:none;background:#f8fafc;color:#142337;border-radius:7px">
       <button class="ms-tab active" data-mscat="spike">SPIKE</button>
       <button class="ms-tab" data-mscat="wheel">タイヤ/ベルト</button>
@@ -797,24 +854,118 @@ _mod('device',
     device_id=lambda p: 61 if P[_pidx(p)] in _s()['color'] else 62 if P[_pidx(p)] in _s()['dist'] else 63 if P[_pidx(p)] in _s()['force'] else 100 if P[_pidx(p)] in _s()['vision'] else 49)
 
 # ===================== huskylens (3系 / 2系 Python 対応) =====================
-def _hl_blocks(p):
-    return [types.SimpleNamespace(**b) for b in _get('vision', p)]
+def _hl_blocks(p, id=None, kind=None):
+    return [types.SimpleNamespace(**b, ID=b['id'], xCenter=b['x'], yCenter=b['y'],
+             learned=b['id']>0,type='ARROW' if b['kind']=='line' else 'BLOCK',
+             xTail=b.get('xOrigin'),yTail=b.get('yOrigin'),xHead=b.get('xTarget'),yHead=b.get('yTarget'))
+            for b in _get('vision',p)
+            if (id is None or b['id']==id) and (kind is None or b['kind']==kind)]
 
-def _hl_count(p):
-    return len(_hl_blocks(p))
+def _hl_count(p, id=None, kind=None):
+    return len(_hl_blocks(p,id,kind))
 
-def _hl_get_block(p, i=0):
-    bs = _hl_blocks(p)
+def _hl_get_block(p, i=0, id=None, kind=None):
+    bs = _hl_blocks(p,id,kind)
     return bs[i] if 0 <= i < len(bs) else None
+
+def _hl_find(p,id):
+    return _hl_get_block(p,id=id)
+
+def _hl_arrow(p,i=0,id=None):
+    return _hl_get_block(p,i,id,'line')
+
+def _hl_value(p,field,i=0,id=None,kind=None):
+    return getattr(_hl_get_block(p,i,id,kind),field,0)
 
 class HuskyLens:
     def __init__(s, port='F'):
         s.p = _pidx(port)
-    def blocks(s): return _hl_blocks(s.p)
-    def count(s): return _hl_count(s.p)
-    def get_block(s, i=0): return _hl_get_block(s.p, i)
+    def blocks(s,id=None,kind=None): return _hl_blocks(s.p,id,kind)
+    def count(s,id=None,kind=None): return _hl_count(s.p,id,kind)
+    def get_block(s,i=0,id=None,kind=None): return _hl_get_block(s.p,i,id,kind)
+    def get_by_id(s,id): return _hl_find(s.p,id)
+    def get_arrow(s,i=0,id=None): return _hl_arrow(s.p,i,id)
 
-_mod('huskylens', blocks=_hl_blocks, count=_hl_count, get_block=_hl_get_block, HuskyLens=HuskyLens)
+_mod('huskylens', blocks=_hl_blocks, count=_hl_count, get_block=_hl_get_block, get_by_id=_hl_find, get_arrow=_hl_arrow, value=_hl_value, HuskyLens=HuskyLens)
+
+# Public sensor-facing API. Transport and inference are handled by the simulator.
+class Block:
+    type = 'BLOCK'
+    def __init__(self, x, y, width, height, ID):
+        self.x, self.y, self.width, self.height = x, y, width, height
+        self.ID, self.learned = ID, ID > 0
+
+class Arrow:
+    type = 'ARROW'
+    def __init__(self, xTail, yTail, xHead, yHead, ID):
+        self.xTail, self.yTail, self.xHead, self.yHead = xTail, yTail, xHead, yHead
+        self.ID, self.learned = ID, ID > 0
+
+_hl_modes = {'ALGORITHM_OBJECT_TRACKING':'object', 'ALGORITHM_OBJECT_RECOGNITION':'object',
+             'ALGORITHM_COLOR_RECOGNITION':'color', 'ALGORITHM_LINE_TRACKING':'line'}
+_hl_seq = 0
+
+async def _camera_result(value):
+    seq = _hl_seq
+    limit = time.monotonic()+5
+    while _s().get('cameraAck',0)<seq:
+        if time.monotonic()>limit: raise TimeoutError('HUSKYLENS 応答待ち')
+        await asyncio.sleep(.005)
+    if seq and _s().get('cameraFail')==seq:
+        return []
+    return value
+
+class HuskyLensCamera:
+    def __init__(self,port=0,baudrate=115200,debug=True):
+        self.p = P[_pidx(port)]
+        self.baudrate,self.DEBUG = baudrate,debug
+        self.knock()
+    def knock(self):
+        _get('vision',self.p)
+        return 'OK'
+    def _command(self,action,**params):
+        global _hl_seq
+        self.knock()
+        _hl_seq+=1
+        _send(type='lensCommand',port=self.p,action=action,seq=_hl_seq,**params)
+        return 'OK'
+    def algorithm(self,alg):
+        if alg not in _hl_modes:
+            raise NotImplementedError('未対応の認識モード: '+str(alg))
+        return self._command('mode',mode=_hl_modes[alg])
+    def learn(self,x):
+        if not isinstance(x,int) or not 1<=x<=65535: raise ValueError('ID')
+        return self._command('learn',id=x)
+    def forget(self): return self._command('forget')
+    def setCustomName(self,name,idV): return self._command('name',text=str(name),id=idV)
+    def customText(self,nameV,xV,yV): return self._command('text',text=str(nameV),x=xV,y=yV)
+    def clearText(self): return self._command('clear')
+    def requestAll(self):
+        results=[]
+        for v in _hl_blocks(self.p):
+            if v.kind=='line':
+                results.append(Arrow(v.xOrigin,v.yOrigin,v.xTarget,v.yTarget,v.id))
+            else:
+                results.append(Block(v.x,v.y,v.width,v.height,v.id))
+        return results
+    def blocks(self): return [o for o in self.requestAll() if isinstance(o,Block)]
+    def arrows(self): return [o for o in self.requestAll() if isinstance(o,Arrow)][0]
+    def learned(self): return [o for o in self.requestAll() if o.learned][0]
+    def learnedBlocks(self): return [o for o in self.blocks() if o.learned][0]
+    def learnedArrows(self): return [o for o in self.requestAll() if isinstance(o,Arrow) and o.learned][0]
+    def getObjectByID(self,idVal): return [o for o in self.requestAll() if o.ID==idVal][0]
+    def getBlocksByID(self,idVal): return [o for o in self.blocks() if o.ID==idVal]
+    def getArrowsByID(self,idVal): return [o for o in self.requestAll() if isinstance(o,Arrow) and o.ID==idVal][0]
+    def count(self): return len(self.requestAll())
+    def learnedObjCount(self): return _get('cameraInfo',self.p)['learned']
+    def frameNumber(self): return _get('cameraInfo',self.p)['frame']
+
+_hl_module=sys.modules['huskylens']
+for _k in ('Block','Arrow','HuskyLensCamera'):
+    setattr(_hl_module,_k,globals()[_k])
+for _k in _hl_modes: setattr(_hl_module,_k,_k)
+for _k in ('HuskyLens_SPIKE','HuskyLensSPIKE','HuskyLens','huskylens_spike'):
+    sys.modules[_k]=_hl_module
 
 # ===================== hub (3系) =====================
 _yaw = [0]
@@ -1013,8 +1164,8 @@ _mod('tracklab',
 # Simulator endpoints. Hardware-only values remain local to this virtual hub.
 _hub=sys.modules['hub']
 _hub.device_uuid=lambda: _s()['uuid']
-_hub.hardware_id=lambda: 'TrackLab-virtual-prime'
-_hub.temperature=lambda: 250
+_hub.hardware_id=lambda: _s().get('hardwareID','TrackLab-virtual-prime')
+_hub.temperature=lambda: int(_s().get('hubTemp',250))
 def _power_off():
     _send(type='shutdown')
     return 0
@@ -1378,10 +1529,10 @@ def _publish():
     def write(text, intensity = 100, time_per_character = 500): return _impl['hub.light_matrix.write'](text,intensity,time_per_character)
     sys.modules['hub.light_matrix'].write=write
     _impl['hub.motion_sensor.acceleration']=sys.modules['hub.motion_sensor'].acceleration
-    def acceleration(raw_unfiltered=False): return _impl['hub.motion_sensor.acceleration'](raw_unfiltered)
+    def acceleration(raw_unfiltered): return _impl['hub.motion_sensor.acceleration'](raw_unfiltered)
     sys.modules['hub.motion_sensor'].acceleration=acceleration
     _impl['hub.motion_sensor.angular_velocity']=sys.modules['hub.motion_sensor'].angular_velocity
-    def angular_velocity(raw_unfiltered=False): return _impl['hub.motion_sensor.angular_velocity'](raw_unfiltered)
+    def angular_velocity(raw_unfiltered): return _impl['hub.motion_sensor.angular_velocity'](raw_unfiltered)
     sys.modules['hub.motion_sensor'].angular_velocity=angular_velocity
     _impl['hub.motion_sensor.gesture']=sys.modules['hub.motion_sensor'].gesture
     def gesture(): return _impl['hub.motion_sensor.gesture']()
@@ -1666,6 +1817,21 @@ _sp.operator = _mod('spike.operator',
     equal_to=_op.eq, not_equal_to=_op.ne, greater_than=_op.gt,
     greater_than_or_equal_to=_op.ge, less_than=_op.lt, less_than_or_equal_to=_op.le)
 
+# Older projects omitted the argument. Only adapt calls to these two actual hub functions.
+def _legacy_imu(fn):
+    if fn is ms.acceleration or fn is ms.angular_velocity:return fn(False)
+    return fn()
+class _LegacyIMU(ast.NodeTransformer):
+    def visit_Module(self,node):
+        self.bare={a.asname or a.name for x in ast.walk(node)
+                   if isinstance(x,ast.ImportFrom) and x.module in ('motion_sensor','hub.motion_sensor')
+                   for a in x.names if a.name in ('angular_velocity','acceleration')}
+        return self.generic_visit(node)
+    def visit_Call(self,n):
+        self.generic_visit(n)
+        if not n.args and not n.keywords and ((isinstance(n.func,ast.Attribute) and n.func.attr in ('acceleration','angular_velocity')) or (isinstance(n.func,ast.Name) and n.func.id in self.bare)):
+            return ast.copy_location(ast.Call(ast.Name('_old_imu_',ast.Load()),[n.func],[]),n)
+        return n
 class _Await(ast.NodeTransformer):
     def visit_FunctionDef(s, n):
         if n.name.startswith('__') or any(isinstance(x, (ast.Yield, ast.YieldFrom)) for x in ast.walk(n)): return n
@@ -1682,12 +1848,50 @@ class _Await(ast.NodeTransformer):
         for x in (new, new.value, new.value.func): ast.copy_location(x, n)
         return new
 
+_camera_writes={'algorithm','learn','forget','customText','setCustomName','clearText'}
+
+# Let ordinary helper functions wait for frame updates without blocking the worker.
+def _camera_helpers(tree):
+    top={n.name:n for n in tree.body if isinstance(n,ast.FunctionDef) and not n.decorator_list
+        and not any(isinstance(t,(ast.Yield,ast.YieldFrom)) for t in ast.walk(n))}
+    pending=set()
+    while True:
+        size=len(pending)
+        for name,node in top.items():
+            if any(isinstance(t,ast.Call) and
+                   ((isinstance(t.func,ast.Attribute) and t.func.attr in _camera_writes)
+                    or (isinstance(t.func,ast.Name) and t.func.id in pending))
+                   for t in ast.walk(node)):
+                pending.add(name)
+        if size==len(pending):break
+    class Adapt(ast.NodeTransformer):
+        def visit_FunctionDef(self,n):
+            if n.name not in pending or top[n.name] is not n:return n
+            self.generic_visit(n)
+            return ast.copy_location(ast.AsyncFunctionDef(**{f:getattr(n,f,None) for f in n._fields}),n)
+        def visit_ClassDef(self,n):return n
+        def visit_Lambda(self,n):return n
+        def visit_Call(self,n):
+            self.generic_visit(n)
+            if isinstance(n.func,ast.Name) and n.func.id in pending:
+                return ast.copy_location(ast.Await(n),n)
+            return n
+    return Adapt().visit(tree) if pending else tree
+
 class _Yield(ast.NodeTransformer):
     ok = True
     def _scope(s, n, ok):
         old, s.ok = s.ok, ok; s.generic_visit(n); s.ok = old; return n
     def visit_FunctionDef(s, n): return s._scope(n, False)
     def visit_AsyncFunctionDef(s, n): return s._scope(n, True)
+    def visit_Lambda(s,n):return n
+    def visit_ClassDef(s,n):
+        return s._scope(n,False)
+    def visit_Call(s,n):
+        s.generic_visit(n)
+        if s.ok and isinstance(n.func,ast.Attribute) and n.func.attr in _camera_writes:
+            return ast.copy_location(ast.Await(ast.Call(ast.Name('_lens_ack_',ast.Load()),[n],[])),n)
+        return n
     def visit_While(s, n):
         s.generic_visit(n)
         if s.ok:
@@ -1743,15 +1947,15 @@ def _blocking_calls(tree):
 async def _run(src):
     _tasks.clear()
     _mode[0] = 'v2' if _is_v2_source(src) else 'v3'
-    tree = ast.parse(src, 'program.py')
+    tree = ast.fix_missing_locations(_LegacyIMU().visit(ast.parse(src, 'program.py')))
     if _mode[0] == 'v2':
         print('SPIKE App 2系として実行します（HUSKYLENS 利用可）')
         tree = _Await().visit(tree)
     else:
-        tree=_blocking_calls(tree)
+        tree=_camera_helpers(_blocking_calls(tree))
         print('SPIKE App 3系として実行します（HUSKYLENS 利用可）')
-    tree = _Yield().visit(tree)
-    c = eval(compile(tree, 'program.py', 'exec', flags=ast.PyCF_ALLOW_TOP_LEVEL_AWAIT), {'__name__': '__main__', '_aw_': _aw, '_timer_':asyncio.sleep})
+    tree = ast.fix_missing_locations(_Yield().visit(tree))
+    c = eval(compile(tree, 'program.py', 'exec', flags=ast.PyCF_ALLOW_TOP_LEVEL_AWAIT), {'__name__': '__main__', '_aw_': _aw, '_timer_':asyncio.sleep, '_lens_ack_':_camera_result, '_old_imu_':_legacy_imu})
     if inspect.iscoroutine(c):
         await c
     if _tasks:
@@ -2941,6 +3145,12 @@ function wire(){
     i.onchange=()=>{ obj[key]=type==='checkbox'?i.checked:type==='number'?Math.max(key.length===1?-9999:0,+i.value):i.value; if(obj===c.pos&&c.role==='force')c.manualTip=true; redo(); }; row(label,i); };
   box.append(`対象: 機体 #${d.id}`);
   sel('測定誤差（全ポート）',['標準','強め','オフ'],d.sensorMode||'標準',v=>d.sensorMode=v);
+  const hw=document.createElement('input'),temp=document.createElement('input');
+  hw.value=d.hardwareID||'TrackLab-virtual-prime';hw.maxLength=80;
+  hw.onchange=()=>{d.hardwareID=hw.value.trim()||'TrackLab-virtual-prime';hw.value=d.hardwareID};
+  temp.type='number';temp.step='0.1';temp.value=d.hubTemp??25;
+  temp.onchange=()=>{d.hubTemp=Number.isFinite(temp.valueAsNumber)?Math.round(temp.valueAsNumber*10)/10:25;temp.value=d.hubTemp};
+  row('仮想ハブの機種ID',hw);row('仮想ハブ温度 (℃)',temp);
   sel('ポート',PORTS,port,v=>port=v);
   sel('役割',ROLES,c.role,v=>c.role=v);
   ['X','Y','Z'].forEach((a,k)=>field(`位置 ${a} (mm)`,c.pos,String(k)));
@@ -3127,7 +3337,7 @@ while True:
     error = col.get_reflected_light() - 50
     pair.start(steering=max(-100, min(100, error)), speed=20)
 `};
-const primeSignatures=["app.bargraph.change(color, value) → None", "app.bargraph.clear_all() → None", "app.bargraph.get_value(color) → Awaitable", "app.bargraph.hide() → None", "app.bargraph.set_value(color, value) → None", "app.bargraph.show(fullscreen) → None", "app.display.hide() → None", "app.display.image(image) → None", "app.display.show(fullscreen) → None", "app.display.text(text) → None", "app.linegraph.clear(color) → None", "app.linegraph.clear_all() → None", "app.linegraph.get_average(color) → Awaitable", "app.linegraph.get_last(color) → Awaitable", "app.linegraph.get_max(color) → Awaitable", "app.linegraph.get_min(color) → Awaitable", "app.linegraph.hide() → None", "app.linegraph.plot(color, x, y) → None", "app.linegraph.show(fullscreen) → None", "app.music.play_drum(drum) → None", "app.music.play_instrument(instrument, note, duration) → None", "app.sound.play(sound_name, volume = 100, pitch = 0, pan = 0) → Awaitable", "app.sound.set_attributes(volume, pitch, pan) → None", "app.sound.stop() → None", "color_matrix.clear(port) → None", "color_matrix.get_pixel(port, x, y) → tuple[int, int]", "color_matrix.set_pixel(port, x, y, pixel) → None", "color_matrix.show(port, pixels) → None", "color_sensor.color(port) → int", "color_sensor.reflection(port) → int", "color_sensor.rgbi(port) → tuple[int, int, int, int]", "device.data(port) → tuple[int]", "device.id(port) → int", "device.get_duty_cycle(port) → int", "device.ready(port) → bool", "device.set_duty_cycle(port, duty_cycle) → None", "distance_sensor.clear(port) → None", "distance_sensor.distance(port) → int", "distance_sensor.get_pixel(port, x, y) → int", "distance_sensor.set_pixel(port, x, y, intensity) → None", "distance_sensor.show(port, pixels) → None", "force_sensor.force(port) → int", "force_sensor.pressed(port) → bool", "force_sensor.raw(port) → int", "hub.button.pressed(button) → int", "hub.light.color(light, color) → None", "hub.light_matrix.clear() → None", "hub.light_matrix.get_orientation() → int", "hub.light_matrix.get_pixel(x, y) → int", "hub.light_matrix.set_orientation(top) → int", "hub.light_matrix.set_pixel(x, y, intensity) → None", "hub.light_matrix.show(pixels) → None", "hub.light_matrix.show_image(image) → None", "hub.light_matrix.write(text, intensity = 100, time_per_character = 500) → Awaitable", "hub.motion_sensor.acceleration(raw_unfiltered=False) → tuple[int, int, int]", "hub.motion_sensor.angular_velocity(raw_unfiltered=False) → tuple[int, int, int]", "hub.motion_sensor.gesture() → int", "hub.motion_sensor.get_yaw_face() → int", "hub.motion_sensor.quaternion() → tuple[float, float, float, float]", "hub.motion_sensor.reset_tap_count() → None", "hub.motion_sensor.reset_yaw(angle) → None", "hub.motion_sensor.set_yaw_face(up) → bool", "hub.motion_sensor.stable() → bool", "hub.motion_sensor.tap_count() → int", "hub.motion_sensor.tilt_angles() → tuple[int, int, int]", "hub.motion_sensor.up_face() → int", "hub.sound.beep(freq = 440, duration = 500, volume = 100, *, attack = 0, decay = 0, sustain = 100, release = 0, transition = 10, waveform = 1, channel = -1) → Awaitable", "hub.sound.stop() → None", "hub.sound.volume(volume) → None", "hub.device_uuid() → str", "hub.hardware_id() → str", "hub.power_off() → int", "hub.temperature() → int", "motor.absolute_position(port) → int", "motor.get_duty_cycle(port) → int", "motor.relative_position(port) → int", "motor.reset_relative_position(port, position) → None", "motor.run(port, velocity, *, acceleration = 1000) → None", "motor.run_for_degrees(port, degrees, velocity, *, stop = 1, acceleration = 1000, deceleration = 1000) → Awaitable", "motor.run_for_time(port, duration, velocity, *, stop = 1, acceleration = 1000, deceleration = 1000) → Awaitable", "motor.run_to_absolute_position(port, position, velocity, *, direction = 2, stop = 1, acceleration = 1000, deceleration = 1000) → Awaitable", "motor.run_to_relative_position(port, position, velocity, *, stop = 1, acceleration = 1000, deceleration = 1000) → Awaitable", "motor.set_duty_cycle(port, pwm) → None", "motor.stop(port, *, stop = 1) → None", "motor.velocity(port) → int", "motor_pair.move(pair, steering, *, velocity = 360, acceleration = 1000) → None", "motor_pair.move_for_degrees(pair, degrees, steering, *, velocity = 360, stop = 1, acceleration = 1000, deceleration = 1000) → Awaitable", "motor_pair.move_for_time(pair, duration, steering, *, velocity = 360, stop = 1, acceleration = 1000, deceleration = 1000) → Awaitable", "motor_pair.move_tank(pair, left_velocity, right_velocity, *, acceleration = 1000) → None", "motor_pair.move_tank_for_degrees(pair, degrees, left_velocity, right_velocity, *, stop = 1, acceleration = 1000, deceleration = 1000) → Awaitable", "motor_pair.move_tank_for_time(pair, left_velocity, right_velocity, duration, *, stop = 1, acceleration = 1000, deceleration = 1000) → Awaitable", "motor_pair.pair(pair, left_motor, right_motor) → None", "motor_pair.stop(pair, *, stop = 1) → None", "motor_pair.unpair(pair) → None", "runloop.run(*functions) → None", "runloop.sleep_ms(duration) → Awaitable", "runloop.until(function, timeout = 0) → Awaitable"];
+const primeSignatures=["app.bargraph.change(color, value) → None", "app.bargraph.clear_all() → None", "app.bargraph.get_value(color) → Awaitable", "app.bargraph.hide() → None", "app.bargraph.set_value(color, value) → None", "app.bargraph.show(fullscreen) → None", "app.display.hide() → None", "app.display.image(image) → None", "app.display.show(fullscreen) → None", "app.display.text(text) → None", "app.linegraph.clear(color) → None", "app.linegraph.clear_all() → None", "app.linegraph.get_average(color) → Awaitable", "app.linegraph.get_last(color) → Awaitable", "app.linegraph.get_max(color) → Awaitable", "app.linegraph.get_min(color) → Awaitable", "app.linegraph.hide() → None", "app.linegraph.plot(color, x, y) → None", "app.linegraph.show(fullscreen) → None", "app.music.play_drum(drum) → None", "app.music.play_instrument(instrument, note, duration) → None", "app.sound.play(sound_name, volume = 100, pitch = 0, pan = 0) → Awaitable", "app.sound.set_attributes(volume, pitch, pan) → None", "app.sound.stop() → None", "color_matrix.clear(port) → None", "color_matrix.get_pixel(port, x, y) → tuple[int, int]", "color_matrix.set_pixel(port, x, y, pixel) → None", "color_matrix.show(port, pixels) → None", "color_sensor.color(port) → int", "color_sensor.reflection(port) → int", "color_sensor.rgbi(port) → tuple[int, int, int, int]", "device.data(port) → tuple[int]", "device.id(port) → int", "device.get_duty_cycle(port) → int", "device.ready(port) → bool", "device.set_duty_cycle(port, duty_cycle) → None", "distance_sensor.clear(port) → None", "distance_sensor.distance(port) → int", "distance_sensor.get_pixel(port, x, y) → int", "distance_sensor.set_pixel(port, x, y, intensity) → None", "distance_sensor.show(port, pixels) → None", "force_sensor.force(port) → int", "force_sensor.pressed(port) → bool", "force_sensor.raw(port) → int", "hub.button.pressed(button) → int", "hub.light.color(light, color) → None", "hub.light_matrix.clear() → None", "hub.light_matrix.get_orientation() → int", "hub.light_matrix.get_pixel(x, y) → int", "hub.light_matrix.set_orientation(top) → int", "hub.light_matrix.set_pixel(x, y, intensity) → None", "hub.light_matrix.show(pixels) → None", "hub.light_matrix.show_image(image) → None", "hub.light_matrix.write(text, intensity = 100, time_per_character = 500) → Awaitable", "hub.motion_sensor.acceleration(raw_unfiltered) → tuple[int, int, int]", "hub.motion_sensor.angular_velocity(raw_unfiltered) → tuple[int, int, int]", "hub.motion_sensor.gesture() → int", "hub.motion_sensor.get_yaw_face() → int", "hub.motion_sensor.quaternion() → tuple[float, float, float, float]", "hub.motion_sensor.reset_tap_count() → None", "hub.motion_sensor.reset_yaw(angle) → None", "hub.motion_sensor.set_yaw_face(up) → bool", "hub.motion_sensor.stable() → bool", "hub.motion_sensor.tap_count() → int", "hub.motion_sensor.tilt_angles() → tuple[int, int, int]", "hub.motion_sensor.up_face() → int", "hub.sound.beep(freq = 440, duration = 500, volume = 100, *, attack = 0, decay = 0, sustain = 100, release = 0, transition = 10, waveform = 1, channel = -1) → Awaitable", "hub.sound.stop() → None", "hub.sound.volume(volume) → None", "hub.device_uuid() → str", "hub.hardware_id() → str", "hub.power_off() → int", "hub.temperature() → int", "motor.absolute_position(port) → int", "motor.get_duty_cycle(port) → int", "motor.relative_position(port) → int", "motor.reset_relative_position(port, position) → None", "motor.run(port, velocity, *, acceleration = 1000) → None", "motor.run_for_degrees(port, degrees, velocity, *, stop = 1, acceleration = 1000, deceleration = 1000) → Awaitable", "motor.run_for_time(port, duration, velocity, *, stop = 1, acceleration = 1000, deceleration = 1000) → Awaitable", "motor.run_to_absolute_position(port, position, velocity, *, direction = 2, stop = 1, acceleration = 1000, deceleration = 1000) → Awaitable", "motor.run_to_relative_position(port, position, velocity, *, stop = 1, acceleration = 1000, deceleration = 1000) → Awaitable", "motor.set_duty_cycle(port, pwm) → None", "motor.stop(port, *, stop = 1) → None", "motor.velocity(port) → int", "motor_pair.move(pair, steering, *, velocity = 360, acceleration = 1000) → None", "motor_pair.move_for_degrees(pair, degrees, steering, *, velocity = 360, stop = 1, acceleration = 1000, deceleration = 1000) → Awaitable", "motor_pair.move_for_time(pair, duration, steering, *, velocity = 360, stop = 1, acceleration = 1000, deceleration = 1000) → Awaitable", "motor_pair.move_tank(pair, left_velocity, right_velocity, *, acceleration = 1000) → None", "motor_pair.move_tank_for_degrees(pair, degrees, left_velocity, right_velocity, *, stop = 1, acceleration = 1000, deceleration = 1000) → Awaitable", "motor_pair.move_tank_for_time(pair, left_velocity, right_velocity, duration, *, stop = 1, acceleration = 1000, deceleration = 1000) → Awaitable", "motor_pair.pair(pair, left_motor, right_motor) → None", "motor_pair.stop(pair, *, stop = 1) → None", "motor_pair.unpair(pair) → None", "runloop.run(*functions) → None", "runloop.sleep_ms(duration) → Awaitable", "runloop.until(function, timeout = 0) → Awaitable"];
 $('fnFilter').oninput=()=>{
   const q=$('fnFilter').value.toLowerCase().trim();
   $('fnList').replaceChildren(...primeSignatures.filter(s=>s.toLowerCase().includes(q)).map(s=>{
@@ -3204,9 +3414,16 @@ function runPy(opts={}){
     r.worker.onmessage=({data:m})=>{
       const n=`#${item.data.id}`;
       if(m.type==='ready'){
+        item.rt.visionBy=Object.fromEntries(allByRole(item.data,'vision').map(p=>[p,recognize(item,p)]));
         send(r); ready++;
         print(`${n} 準備完了 (${ready}/${runs.length})`);
         if(ready===runs.length){ runs.forEach(x=>x.worker.postMessage({type:'go'})); playing=true; print(`全 ${runs.length} 機 同時開始!`); }
+      }
+      if(m.type==='lensCommand'){
+        if(item.rt.run!==r)return;
+        try{r.cameraFail=cameraCommand(item,m)?0:m.seq}
+        catch(e){r.cameraFail=m.seq;print(n+' HUSKYLENS '+e.message)}
+        r.cameraAck=m.seq;send(r);return;
       }
       if(m.type==='log') print(`${n} ${m.text}`);
       if(m.type==='end'){ item.rt.vel={};item.rt.slew={};item.rt.hold={};print(`${n} 終了`); r.jobs={}; item.rt.cmd={}; }
@@ -3314,7 +3531,7 @@ function control(item,h){
   }
 }
 const rc=new THREE.Raycaster(); let pix={};
-function mountFrame(item,p){
+function mountFrame(item,p,basis=null){
   const {data:d,rt}=item,c=d.ports[p],m=d.model?.mounts?.[p];
   const origin=new THREE.Vector3(...c.pos).multiplyScalar(.01),dir=new THREE.Vector3(...AXES[c.dir]);
   if(m&&m.dir===c.dir&&String(c.pos)===String(m.pos)&&c.role===m.role){
@@ -3326,6 +3543,7 @@ function mountFrame(item,p){
       const q=pose?.q||new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(...n.axis),f[0]);
       origin.sub(pivot).applyQuaternion(q).add(pivot).add(pose?.shift||new THREE.Vector3(...f.slice(1)));
       dir.applyQuaternion(q);
+      if(basis){basis.dir.applyQuaternion(q);basis.up.applyQuaternion(q)}
     }
   }
   return {origin,dir};
@@ -3553,6 +3771,12 @@ function send(r){
   const s={uuid:'00000000-0000-4000-8000-'+String(d.id).padStart(12,'0'),...sensor,done:r.done,taps:r.taps||0,gesture:now-(r.lastTap??-1000)<140?(r.doubleTap?1:0):-1,result:r.result,
     ids:Object.fromEntries(PORTS.map(p=>[p,({color:61,distance:62,force:63,vision:100})[d.ports[p].role]??(d.ports[p].motor==='L'?49:48)])),
     btn:buttons.map(t=>t?Math.round(now-t):0),
+    hardwareID:d.hardwareID||'TrackLab-virtual-prime',hubTemp:Math.round((d.hubTemp??25)*10),
+    cameraAck:r.cameraAck||0,cameraFail:r.cameraFail||0,
+    cameraInfo:Object.fromEntries(allByRole(d,'vision').map(p=>{
+      const mem=hlMemory(d,p);
+      return [p,{frame:rt.cameraFrames?.[p]||0,learned:mem.samples.filter(s=>mem.mode==='all'||s.kind===mem.mode).length}];
+    })),
     vision:Object.fromEntries(allByRole(d,'vision').map(q=>[q,rt.visionBy?.[q]??[]])),
     stable:b.velocity.length()<.05&&b.angularVelocity.length()<.05,motors:{},arms:{},com:r.com??[0,0,0]};
   for(const p of PORTS){
@@ -3733,7 +3957,7 @@ function updateSpMonitor(d, rt){
       const r=d.ports[p].role;
       let val='—';
       if(['left','right','aux'].includes(r)) val=`${Math.round(rt?.pos?.[p]??0)}°`;
-      else if(r==='vision') val=`${rt?.vision?.length??0} 個`;
+      else if(r==='vision') val=`${rt?.visionBy?.[p]?.length??0} 個`;
       else if(item?.rt) val=sensorText(readSensors(item),p)||val;
       const c=document.createElement('div'); c.className='sp-mon-cell';
       c.innerHTML=`<b>ポート ${p} (${roleJp[r]||r})</b><span>${val}</span>`; return c;
@@ -3787,6 +4011,7 @@ function matches(a,b){
 function huskyBasis(c){
   const dir=new THREE.Vector3(...(AXES[c?.dir]||AXES['+X']));
   let up=Math.abs(dir.y)>0.99?new THREE.Vector3(1,0,0):new THREE.Vector3(0,1,0);
+  if(c.lens&&c.lens.dir===c.dir){dir.fromArray(c.lens.axis);up.fromArray(c.lens.up)}
   const right=new THREE.Vector3().crossVectors(dir,up).normalize();
   up.crossVectors(right,dir).normalize();
   const deg=Math.PI/180;
@@ -3806,8 +4031,10 @@ function syncHuskyAngleUI(c){
 }
 function capture(item,c){
   const m=item.mesh; m.updateMatrixWorld();
-  huskyCam.position.copy(m.localToWorld(new THREE.Vector3(...c.pos).divideScalar(100)));
-  const {dir:ld,up:lu}=huskyBasis(c);
+  const basis=huskyBasis(c),p=PORTS.find(k=>item.data.ports[k]===c);
+  const origin=p?mountFrame(item,p,basis).origin:new THREE.Vector3(...c.pos).divideScalar(100);
+  huskyCam.position.copy(m.localToWorld(origin));
+  const {dir:ld,up:lu}=basis;
   const dir=ld.applyQuaternion(m.quaternion);
   huskyCam.up.copy(lu).applyQuaternion(m.quaternion);
   huskyCam.lookAt(dir.add(huskyCam.position)); huskyCam.updateMatrixWorld();
@@ -3820,66 +4047,262 @@ function capture(item,c){
   hidden.forEach(o=>o.visible=true);
   for(let y=0;y<240;y++) frame.data.set(raw.subarray((239-y)*1280,(240-y)*1280),y*1280);
 }
-function objectBlocks(item,learned){
-  const out=[], from=huskyCam.position;
-  for(const o of W.items){
-    if(o===item||o.data.type==='zone') continue;
-    let mat; o.mesh.traverse(x=>{ if(x.isMesh) mat??=x.material; });
-    const n=mat.userData.hex??mat.color.getHex(), rgb=[n>>16,n>>8&255,n&255];
-    const id=learned.findIndex(c=>matches(rgb,c))+1;
-    if(!id) continue;
-    const box=new THREE.Box3().setFromObject(o.mesh,true), center=box.getCenter(new THREE.Vector3());
-    const dist=from.distanceTo(center);
-    if(dist>25) continue;
-    rc.set(from,center.clone().sub(from).normalize()); rc.far=dist+1;
-    const first=rc.intersectObjects(W.scene.children.filter(x=>(x.isMesh||x.isGroup)&&x!==item.mesh&&x.userData.item?.data.type!=='zone'),true).find(x=>x.object.isMesh);
-    let top=first?.object; while(top&&top!==o.mesh) top=top.parent;
-    if(!top) continue;
-    let x0=320,y0=240,x1=0,y1=0;
-    for(let k=0;k<8;k++){
-      const p=new THREE.Vector3(k&1?box.max.x:box.min.x,k&2?box.max.y:box.min.y,k&4?box.max.z:box.min.z).applyMatrix4(huskyCam.matrixWorldInverse);
-      p.z=Math.min(p.z,-huskyCam.near); p.applyMatrix4(huskyCam.projectionMatrix);
-      const x=Math.max(0,Math.min(320,(p.x+1)*160)), y=Math.max(0,Math.min(240,(1-p.y)*120));
-      x0=Math.min(x0,x); x1=Math.max(x1,x); y0=Math.min(y0,y); y1=Math.max(y1,y);
+const hlNames={color:'色',object:'物体',line:'ライン',all:'すべて'};
+function hlMemory(d,p){
+  const mem=d.hlMemory??={};
+  if(!mem[p]){
+    const samples=(d.learned||[]).map((rgb,i)=>({rgb,id:i+1,kind:'color'}));
+    mem[p]={samples,next:samples.length+1,mode:'color'};
+  }
+  return mem[p];
+}
+const hlMask=new Uint8Array(320*240*4),hlInk=new Map();
+function maskInk(n){
+  if(!hlInk.has(n))hlInk.set(n,new THREE.MeshBasicMaterial({color:new THREE.Color(n),side:THREE.DoubleSide,toneMapped:false}));
+  return hlInk.get(n);
+}
+// A depth-tested second pass gives visible silhouettes, including partial occlusion.
+function objectMask(item){
+  const saved=[],hidden=[],objects=W.items.filter(o=>o!==item&&o.data.type!=='zone');
+  const ids=new Map(objects.map((o,i)=>[o.mesh,i+1]));
+  const background=W.scene.background,rt=renderer.getRenderTarget();
+  try{
+    W.scene.background=new THREE.Color(0);
+    for(const o of W.scene.children){
+      if(!o.visible)continue;
+      if(o===item.mesh||o.userData.item?.data.type==='zone'||o===arrow||o.isLineSegments){hidden.push(o);o.visible=false;continue}
+      const ink=maskInk(ids.get(o)||0);
+      o.traverse(x=>{
+        if(x.isMesh){saved.push([x,x.material]);x.material=ink}
+        else if((x.isLine||x.isPoints||x.isSprite)&&x.visible){hidden.push(x);x.visible=false}
+      });
     }
-    if(x1-x0<1||y1-y0<1) continue;
-    out.push({id,name:`${NAMES[o.data.type]} #${o.data.id}`,kind:'object',x:Math.round((x0+x1)/2),y:Math.round((y0+y1)/2),width:Math.round(x1-x0),height:Math.round(y1-y0),distance:Math.round(dist*100),color:rgb});
+    renderer.setRenderTarget(huskyRT);renderer.render(W.scene,huskyCam);
+    renderer.readRenderTargetPixels(huskyRT,0,0,320,240,hlMask);
+  }finally{
+    renderer.setRenderTarget(rt);W.scene.background=background;
+    for(const [x,m] of saved)x.material=m;
+    for(const x of hidden)x.visible=true;
+  }
+  return objects;
+}
+function maskID(i){
+  const k=i*4;return hlMask[k]*65536+hlMask[k+1]*256+hlMask[k+2];
+}
+function describeObject(o){
+  let material;
+  o.mesh.traverse(x=>{if(x.isMesh&&!material)material=Array.isArray(x.material)?x.material[0]:x.material});
+  const n=material?.userData.hex??material?.color?.getHex()??0;
+  const size=o.data.model?.box||o.data.size,scale=Math.max(...size,1);
+  return {type:o.data.type,rgb:[n>>16,n>>8&255,n&255],shape:size.map(v=>v/scale)};
+}
+function similarObject(a,b){
+  return a.type===b.type&&a.shape.every((v,i)=>Math.abs(v-b.shape[i])<.14)&&
+    (matches(a.rgb,b.rgb)||a.rgb.every((v,i)=>Math.abs(v-b.rgb[i])<20));
+}
+function bounds(id,kind,x0,y0,x1,y1,color){
+  return {id,kind,name:hlNames[kind]+id,x:Math.round((x0+x1)/2),y:Math.round((y0+y1)/2),
+    width:x1-x0+1,height:y1-y0+1,color,distance:0};
+}
+function objectBlocks(item,samples){
+  const objects=objectMask(item),rows=new Map(),out=[];
+  for(let i=0;i<76800;i++){
+    const k=maskID(i);if(!k||!objects[k-1])continue;
+    const x=i%320,y=239-Math.floor(i/320);
+    let b=rows.get(k);
+    if(!b){b=[x,y,x,y,0];rows.set(k,b)}
+    b[0]=Math.min(x,b[0]);b[1]=Math.min(y,b[1]);b[2]=Math.max(x,b[2]);b[3]=Math.max(y,b[3]);b[4]++;
+  }
+  for(const [k,[x0,y0,x1,y1,n]] of rows){
+    if(n<18)continue;
+    const o=objects[k-1],f=describeObject(o),sample=samples.find(t=>similarObject(t,f));
+    if(!sample)continue;
+    const b=bounds(sample.id,'object',x0,y0,x1,y1,f.rgb);
+    b.name=NAMES[f.type];b.distance=Math.round(huskyCam.position.distanceTo(o.mesh.position)*100);
+    out.push(b);
   }
   return out.sort((a,b)=>a.distance-b.distance);
 }
-function colorBlocks(learned){
-  const label=new Uint8Array(76800), px=frame.data, out=[], stack=[];
-  const key=JSON.stringify(learned);
-  if(key!==lutKey){ // 色判定表は学習内容が変わったときだけ作る
-    lutKey=key; lut=new Uint8Array(32768);
-    for(let i=0;i<32768;i++){ const rgb=[(i>>10)*8+4,(i>>5&31)*8+4,(i&31)*8+4]; lut[i]=learned.findIndex(c=>matches(rgb,c))+1; }
+// Fit the dominant axis, then use the two end regions to estimate the line direction.
+function lineAxis(points){
+  let sx=0,sy=0,xx=0,xy=0,yy=0;
+  for(const i of points){const x=i%320,y=i/320|0;sx+=x;sy+=y;xx+=x*x;xy+=x*y;yy+=y*y}
+  const n=points.length;
+  xx-=sx*sx/n;xy-=sx*sy/n;yy-=sy*sy/n;
+  const span=Math.hypot(xx-yy,2*xy);
+  if(span<.48*(xx+yy))return null;
+  const angle=.5*Math.atan2(2*xy,xx-yy),u=Math.cos(angle),v=Math.sin(angle);
+  let lo=Infinity,hi=-Infinity;
+  for(const i of points){const t=(i%320)*u+(i/320|0)*v;lo=Math.min(lo,t);hi=Math.max(hi,t)}
+  if(hi-lo<20)return null;
+  let a=[0,0,0],b=[0,0,0];
+  for(const i of points){
+    const x=i%320,y=i/320|0,t=(x*u+y*v-lo)/(hi-lo),p=t<.12?a:t>.88?b:null;
+    if(p){p[0]+=x;p[1]+=y;p[2]++}
   }
-  for(let i=0;i<76800;i++) label[i]=lut[(px[i*4]>>3)<<10|(px[i*4+1]>>3)<<5|px[i*4+2]>>3];
-  for(let i=0;i<76800;i++){
-    const id=label[i]; if(!id) continue;
-    let x0=320,y0=240,x1=0,y1=0,n=0;
-    label[i]=0; stack.push(i);
-    while(stack.length){
-      const j=stack.pop(), x=j%320, y=j/320|0; n++;
-      x0=Math.min(x0,x); x1=Math.max(x1,x); y0=Math.min(y0,y); y1=Math.max(y1,y);
-      for(const k of [x>0?j-1:-1,x<319?j+1:-1,j-320,j+320]) if(label[k]===id){ label[k]=0; stack.push(k); }
+  for(const p of [a,b]){p[0]=Math.round(p[0]/p[2]);p[1]=Math.round(p[1]/p[2])}
+  if(Math.abs(a[1]-b[1])<3?a[0]>b[0]:a[1]<b[1])[a,b]=[b,a];
+  return {xOrigin:a[0],yOrigin:a[1],xTarget:b[0],yTarget:b[1],angle:Math.round(Math.atan2(b[0]-a[0],a[1]-b[1])*180/Math.PI)};
+}
+const hlTables=new WeakMap();
+function pixelBlocks(samples,kind,mem){
+  const label=new Uint8Array(76800),px=frame.data,out=[],stack=[];
+  let tables=hlTables.get(mem);if(!tables){tables={};hlTables.set(mem,tables)}
+  const key=JSON.stringify(samples);
+  if(tables[kind]?.key!==key){
+    const lut=new Uint8Array(32768);
+    for(let i=0;i<32768;i++){
+      const rgb=[(i>>10)*8+4,(i>>5&31)*8+4,(i&31)*8+4];
+      let best=Infinity;
+      for(let j=0;j<samples.length;j++){
+        const c=samples[j].rgb;
+        if(!matches(rgb,c))continue;
+        const dist=(rgb[0]-c[0])**2+(rgb[1]-c[1])**2+(rgb[2]-c[2])**2;
+        if(dist<best){best=dist;lut[i]=j+1}
+      }
     }
-    if(n>=40) out.push({n,id,name:`色${id}`,kind:'color',x:(x0+x1+1)>>1,y:(y0+y1+1)>>1,width:x1-x0+1,height:y1-y0+1,distance:0,color:learned[id-1]});
+    tables[kind]={key,lut};
+  }
+  const lut=tables[kind].lut;
+  for(let i=0;i<76800;i++)label[i]=lut[(px[i*4]>>3)<<10|(px[i*4+1]>>3)<<5|px[i*4+2]>>3];
+  const points=[];
+  for(let i=0;i<76800;i++){
+    const id=label[i];if(!id)continue;
+    let x0=320,y0=240,x1=0,y1=0;
+    points.length=0;label[i]=0;stack.push(i);
+    while(stack.length){
+      const j=stack.pop(),x=j%320,y=j/320|0;points.push(j);
+      x0=Math.min(x0,x);x1=Math.max(x1,x);y0=Math.min(y0,y);y1=Math.max(y1,y);
+      for(const k of [x?j-1:-1,x<319?j+1:-1,j-320,j+320])if(label[k]===id){label[k]=0;stack.push(k)}
+    }
+    if(points.length<32)continue;
+    const sample=samples[id-1],b=bounds(sample.id,kind,x0,y0,x1,y1,sample.rgb);
+    if(kind==='line'){
+      const axis=lineAxis(points);if(!axis)continue;
+      Object.assign(b,axis);
+    }
+    out.push({...b,n:points.length});
   }
   return out.sort((a,b)=>b.n-a.n).slice(0,20).map(({n,...b})=>b);
 }
+function cameraCommand(item,m){
+  if(item.data.ports[m.port]?.role!=='vision')return false;
+  const mem=hlMemory(item.data,m.port),rt=item.rt;
+  const selected=s=>mem.mode==='all'||s.kind===mem.mode;
+  switch(m.action){
+    case 'mode':
+      if(!['color','object','line'].includes(m.mode))return false;
+      mem.mode=m.mode;break;
+    case 'learn':
+      if(!trainVision(item,m.port,160,120,m.id))return false;
+      break;
+    case 'forget':
+      mem.samples=mem.samples.filter(s=>!selected(s));mem.focus=mem.samples[0]?.id;
+      if(!mem.samples.length)mem.next=1;
+      break;
+    case 'name':{
+      const s=mem.samples.find(s=>s.id===m.id&&selected(s));
+      if(!s)return false;
+      s.custom=String(m.text).slice(0,32);break;
+    }
+    case 'text':{
+      const lines=(rt.lensText??={})[m.port]??=[];
+      const i=lines.findIndex(t=>t.x===m.x&&t.y===m.y);
+      const entry={text:String(m.text).slice(0,64),x:m.x,y:m.y};
+      if(i>=0)lines[i]=entry;else lines.push(entry);
+      if(lines.length>16)lines.shift();break;
+    }
+    case 'clear':if(rt.lensText)rt.lensText[m.port]=[];break;
+    default:return false;
+  }
+  (rt.visionBy??={})[m.port]=recognize(item,m.port);
+  huskyAt=-Infinity;return true;
+}
+function recognize(item,p){
+  const frames=item.rt.cameraFrames??={};frames[p]=(frames[p]||0)+1;
+  const mem=hlMemory(item.data,p),out=[];
+  capture(item,item.data.ports[p]);
+  for(const kind of ['object','line','color']){
+    if(mem.mode!=='all'&&mem.mode!==kind)continue;
+    const samples=mem.samples.filter(s=>s.kind===kind);
+    if(samples.length)out.push(...(kind==='object'?objectBlocks(item,samples):pixelBlocks(samples,kind,mem)));
+  }
+  return out;
+}
+function trainVision(item,p,x,y,requested=null){
+  const mem=hlMemory(item.data,p),kind=mem.mode;
+  if(kind==='all'){showToast('学習する種類を選んでください');return}
+  capture(item,item.data.ports[p]);
+  let f;
+  if(kind==='object'){
+    const objects=objectMask(item),o=objects[maskID((239-y)*320+x)-1];
+    if(!o){showToast('フィールド上の物体をタップしてください');return}
+    f=describeObject(o);
+  }else{
+    const rgb=[0,0,0];
+    for(let dy=-1;dy<=1;dy++)for(let dx=-1;dx<=1;dx++){
+      const i=(THREE.MathUtils.clamp(y+dy,0,239)*320+THREE.MathUtils.clamp(x+dx,0,319))*4;
+      for(let k=0;k<3;k++)rgb[k]+=frame.data[i+k]/9;
+    }
+    f={rgb:rgb.map(Math.round)};
+  }
+  const prev=mem.samples.find(s=>s.kind===kind&&(kind==='object'?similarObject(s,f):s.rgb.every((c,i)=>Math.abs(c-f.rgb[i])<12)));
+  const existing=mem.samples.find(s=>s.id===requested&&s.kind===kind);
+  if(!existing&&!prev&&mem.samples.length>=32){showToast('学習枠がいっぱいです。不要なIDを削除してください');return}
+  const id=requested??prev?.id??mem.next++;
+  if(requested!==null){
+    mem.samples=mem.samples.filter(s=>s!==existing&&s!==prev);
+    mem.next=Math.max(mem.next,id+1);
+  }
+  if(requested!==null||!prev)mem.samples.push({...f,kind,id,custom:existing?.custom});
+  if(!activeExts.has('huskylens_ext')){
+    activeExts.add('huskylens_ext');if(bws)bws.updateToolbox(toolbox());
+  }
+  if(requested!==null){mem.focus=id;return true}
+  mem.focus=id;huskyAt=-Infinity;showToast(hlNames[kind]+' ID '+id+(prev?' は学習済みです':' を学習しました'));
+}
+function visionControls(item,p,mem){
+  const selector=$('hlPort'),ports=allByRole(item.data,'vision');
+  if(selector.dataset.ports!==ports.join()){
+    selector.replaceChildren(...ports.map(v=>new Option('ポート '+v,v)));selector.dataset.ports=ports.join();
+  }
+  selector.hidden=ports.length<2;selector.value=p;
+  selector.onchange=()=>{item.rt.camera=selector.value;huskyAt=-Infinity};
+  const mode=$('hlMode'),pick=$('hlPick'),view=$('huskyView');
+  mode.value=mem.mode;
+  mode.onchange=()=>{mem.mode=mode.value;huskyAt=-Infinity};
+  const key=JSON.stringify([item.data.id,p,mem.samples,mem.focus,mem.mode]);
+  if(pick.dataset.key!==key){
+    pick.dataset.key=key;
+    pick.replaceChildren(...mem.samples.map(s=>new Option('ID '+s.id+' '+hlNames[s.kind]+' '+(s.custom||''),s.kind+'-'+s.id)));
+    const focused=mem.samples.find(s=>s.id===mem.focus&&s.kind===mem.mode)||mem.samples.find(s=>s.id===mem.focus);
+    if(focused)pick.value=focused.kind+'-'+focused.id;
+  }
+  pick.onchange=()=>mem.focus=Number(pick.value.split('-')[1]);
+  $('forget').disabled=pick.disabled=!mem.samples.length;
+  $('learn').disabled=mem.mode==='all';
+  $('learn').onclick=()=>trainVision(item,p,160,120);
+  view.onclick=e=>{
+    const box=view.getBoundingClientRect();
+    trainVision(item,p,THREE.MathUtils.clamp(Math.floor((e.clientX-box.left)*320/box.width),0,319),THREE.MathUtils.clamp(Math.floor((e.clientY-box.top)*240/box.height),0,239));
+  };
+  $('forget').onclick=()=>{
+    mem.samples=mem.samples.filter(s=>s.kind+'-'+s.id!==pick.value);mem.focus=mem.samples[0]?.id;huskyAt=-Infinity;
+  };
+  $('hlClear').onclick=()=>{if(mem.samples.length&&confirm('このカメラの学習をすべて消去しますか？')){mem.samples=[];mem.focus=null;mem.next=1;huskyAt=-Infinity}};
+  $('hlResults').textContent=item.rt.vision.slice(0,4).map(b=>'ID '+b.id+' '+hlNames[b.kind]+'  X '+b.x+'  Y '+b.y+'  '+b.width+'×'+b.height+(b.kind==='line'?'  '+b.angle+'°':'')).join(String.fromCharCode(10))||'検出なし';
+}
 function vision(now){
-  if(now-huskyAt<200) return; huskyAt=now;
+  if(now-huskyAt<85) return; huskyAt=now;
   const shown=W.items.find(i=>i.rt&&i.data===(tab==='py'?robot():selected))??W.items.find(i=>i.rt);
   let drawn=false;
   for(const item of W.items.filter(i=>i.rt)){
-    const d=item.data, ps=allByRole(d,'vision'), p=ps.includes(port)?port:ps[0], view_=huskyOn&&item===(shown?.rt?shown:null);
+    const d=item.data, ps=allByRole(d,'vision'), p=ps.includes(item.rt.camera)?item.rt.camera:ps.includes(port)?port:ps[0], view_=huskyOn&&item===(shown?.rt?shown:null);
     if(!p||!(item.rt.py||view_)) continue;
-    const learned=d.learned??[];
+    const mem=hlMemory(d,p);
     item.rt.visionBy={};
     for(const q of [...ps.filter(x=>x!==p),p]){ // プレビュー対象を最後に撮る
-      capture(item,d.ports[q]);
-      item.rt.visionBy[q]=learned.length?[...objectBlocks(item,learned),...colorBlocks(learned)]:[];
+      item.rt.visionBy[q]=recognize(item,q);
     }
     item.rt.vision=item.rt.visionBy[p];
     if(view_){
@@ -3887,26 +4310,28 @@ function vision(now){
       const g=$('huskyView').getContext('2d');
       g.putImageData(frame,0,0); g.lineWidth=2; g.font='12px system-ui'; g.fillStyle='#fff';
       for(const b of item.rt.vision){
-        g.strokeStyle=b.kind==='object'?'#fff':'#ff0';
-        g.strokeRect(b.x-b.width/2,b.y-b.height/2,b.width,b.height);
-        g.fillText(`ID${b.id} ${b.kind==='object'?b.distance+'mm':''}`,b.x-b.width/2,Math.max(12,b.y-b.height/2-3));
+        g.strokeStyle=b.kind==='object'?'#50ffbb':b.kind==='line'?'#00cfff':'#ffdf45';
+        if(b.kind==='line'){
+          const a=Math.atan2(b.yTarget-b.yOrigin,b.xTarget-b.xOrigin);
+          g.beginPath();g.moveTo(b.xOrigin,b.yOrigin);g.lineTo(b.xTarget,b.yTarget);
+          for(const sign of [-1,1]){g.moveTo(b.xTarget,b.yTarget);g.lineTo(b.xTarget-13*Math.cos(a+sign*.55),b.yTarget-13*Math.sin(a+sign*.55))}
+          g.lineWidth=4;g.stroke();g.lineWidth=2;
+        }else g.strokeRect(b.x-b.width/2,b.y-b.height/2,b.width,b.height);
+        const x=Math.max(0,Math.min(254,b.x-b.width/2)),y=Math.max(14,b.y-b.height/2);
+        g.fillStyle='#112532';g.fillRect(x,y-14,66,16);g.fillStyle=g.strokeStyle;g.fillText((mem.samples.find(s=>s.id===b.id&&s.kind===b.kind)?.custom||hlNames[b.kind])+' ID '+b.id,x+2,y-2);
       }
       g.strokeStyle='#000'; g.lineWidth=4; const plus=()=>{ g.beginPath(); g.moveTo(150,120); g.lineTo(170,120); g.moveTo(160,110); g.lineTo(160,130); g.stroke(); };
       plus(); g.strokeStyle='#fff'; g.lineWidth=2; plus();
+      g.fillStyle='#ffffff';
+      for(const t of item.rt.lensText?.[p]||[])g.fillText(t.text,t.x,t.y+12);
       const hc=d.ports[p];
       const hp=Math.round(Number(hc.pitch)||0), hy=Math.round(Number(hc.yaw)||0);
-      $('huskyInfo').textContent=`機体 #${d.id} ポート${p}　学習 ${learned.length}色　検出 ${item.rt.vision.length}`;
+      $('huskyInfo').textContent=`機体 #${d.id} ポート${p}　学習 ${mem.samples.length}件　検出 ${item.rt.vision.length}`;
       syncHuskyAngleUI(hc);
       $('huskyPitch').oninput=e=>{ hc.pitch=+e.target.value||0; huskyAt=0; syncHuskyAngleUI(hc); };
       $('huskyYaw').oninput=e=>{ hc.yaw=+e.target.value||0; huskyAt=0; syncHuskyAngleUI(hc); };
       $('huskyAngReset').onclick=()=>{ hc.pitch=0; hc.yaw=0; hc.roll=0; huskyAt=0; syncHuskyAngleUI(hc); if(tab==='wire') wire(); };
-      $('learn').onclick=()=>{
-        capture(item,d.ports[p]);
-        const sum=[0,0,0];
-        for(let y=118;y<=122;y++) for(let x=158;x<=162;x++) for(let k=0;k<3;k++) sum[k]+=frame.data[(y*320+x)*4+k]/25;
-        (d.learned??=[]).push(sum.map(Math.round));
-      };
-      $('forget').onclick=()=>d.learned=[];
+      visionControls(item,p,mem);
     }
   }
   $('huskyBody').hidden=!huskyOn;
@@ -3921,6 +4346,43 @@ function initHusky(){
     ensure(d); Object.assign(d.ports.F,{role:'vision',pos:[90,70,0],dir:'+X'});
     rebuild(); select(d);
   };
+  TEMPLATE['実機用カメラAPI・色認識']=`from hub import port
+from HuskyLens_SPIKE import HuskyLensCamera
+
+camera = HuskyLensCamera(port.F, baudrate=9600, debug=False)
+camera.algorithm("ALGORITHM_COLOR_RECOGNITION")
+# 映像中央の色を ID 1 として学習
+camera.learn(1)
+for block in camera.getBlocksByID(1):
+    print(block.ID, block.x, block.y, block.width, block.height)
+`;
+  TEMPLATE['ライン追跡(3系・HL)']=`from hub import port
+import huskylens, motor_pair, runloop
+
+# Fのカメラを前方斜め下に向け、ライン追跡で線を学習
+pair = motor_pair.PAIR_1
+motor_pair.pair(pair, port.A, port.B)
+
+async def main():
+    while True:
+        line = huskylens.get_arrow(port.F)
+        if line:
+            turn = int((line.xTarget - 160) * 0.28 + line.angle * 0.25)
+            motor_pair.move(pair, max(-70, min(70, turn)), velocity=150)
+        else:
+            motor_pair.stop(pair)
+        await runloop.sleep_ms(40)
+
+runloop.run(main())
+`;
+  TEMPLATE['認識結果(3系・HL)']=`from hub import port
+import huskylens
+
+for b in huskylens.blocks(port.F):
+    print(b.kind, b.id, b.x, b.y, b.width, b.height)
+    if b.kind == 'line':
+        print(b.xOrigin, b.yOrigin, b.xTarget, b.yTarget, b.angle)
+`;
   TEMPLATE['追跡(2系・HL)']=`from spike import PrimeHub, MotorPair
 import huskylens
 
@@ -3954,7 +4416,15 @@ runloop.run(main())
   API.push(
     {cat:'HUSKYLENS (3系・2系)'},
     "import huskylens; huskylens.blocks(port.F)",
+    "from HuskyLens_SPIKE import HuskyLensCamera",
+    "cam = HuskyLensCamera(port.F, baudrate=9600, debug=False)",
+    "cam.algorithm('ALGORITHM_COLOR_RECOGNITION')",
+    "cam.learn(1)", "cam.getBlocksByID(1)", "cam.requestAll()", "cam.getArrowsByID(1)",
     "huskylens.count(port.F)",
+    "huskylens.get_by_id(port.F, 1)",
+    "huskylens.get_arrow(port.F)",
+    "huskylens.blocks(port.F, kind='object')",
+    "huskylens.value(port.F, 'xTarget', kind='line')",
     "huskylens.get_block(port.F, 0)",
     "hl = huskylens.HuskyLens(port.F); hl.get_block(0)",
     "huskylens.blocks('F')",
@@ -4298,6 +4768,7 @@ function expTick(dt){
 }
 
 function expStart(){
+  if(importFlag&&!confirm('受け取ったプロジェクトの採点用JavaScriptを実行します。内容を確認しましたか？'))return;
   const active = expState.scorers.filter(s => s.enabled);
   if (!active.length) {
     showToast('有効なスコア判定を1つ以上設定してください', 3500);
@@ -4602,23 +5073,97 @@ function setImage(img){
   if(img){ t=new THREE.Texture(img); t.colorSpace=THREE.SRGBColorSpace; t.needsUpdate=true; }
   image=img; W.setFloorTexture(t); field();
 }
-function save(kind){
-  const settings={};
-  for(const e of fieldInputs()) settings[e.id]=e.type==='checkbox'?e.checked:e.value;
-  let url=null;
-  if(image){ const c=document.createElement('canvas'); c.width=image.width; c.height=image.height; c.getContext('2d').drawImage(image,0,0); url=c.toDataURL(); }
-  const items=kind==='lab3d'?list:list.map(d=>d.type==='robot'?{id:d.id,type:d.type,pos:d.pos,rot:d.rot}:d);
+let builderDraft;
+const projectAssets=new WeakMap();
+function floorData(){
+  if(!image)return null;
+  if(!projectAssets.has(image)){
+    const c=document.createElement('canvas');c.width=image.width;c.height=image.height;
+    c.getContext('2d').drawImage(image,0,0);
+    projectAssets.set(image,c.toDataURL());
+  }
+  return projectAssets.get(image);
+}
+function captureProject(){
+  const field={};
+  for(const e of fieldInputs())field[e.id]=e.type==='checkbox'?e.checked:e.value;
+  if(bws&&!$('blocks').hidden&&robot()){
+    robot().blocks=Blockly.serialization.workspaces.save(bws);
+    robot().editorMode=spMode;
+  }
+  return {format:'lab3d',version:2,field,items:list,rules,pyId,selected:selected?.id,
+    builder:builderDraft?.read(),extensions:[...activeExts],fps:$('fps').value};
+}
+let exchange,importFlag=false;
+function safeFile(name){
+  const base=String(name||'TrackLab').replace(/[<>:"/\\|?*\x00-\x1f]/g,'_').replace(/[. ]+$/,'').slice(0,80)||'TrackLab';
+  return /^(con|prn|aux|nul|com\d|lpt\d)(\.|$)/i.test(base)?'_'+base:base;
+}
+function downloadFile(file){
   const a=document.createElement('a');
-  a.href=URL.createObjectURL(new Blob([JSON.stringify({format:kind,version:1,field:settings,image:url,rules,items})],{type:'application/json'}));
-  a.download=`project.${kind}`; a.click(); setTimeout(()=>URL.revokeObjectURL(a.href),1000);
+  a.href=URL.createObjectURL(file);a.download=file.name;a.click();
+  setTimeout(()=>URL.revokeObjectURL(a.href),30000);
+}
+function projectFile(j,name){
+  return new File([JSON.stringify({...j,name})],safeFile(name)+'.'+j.format,{type:'application/json'});
+}
+function save(kind){
+  try{
+    const j=exchange?.capture()||captureProject();j.image=floorData();
+    if(kind==='arena3d'){
+      j.format=kind;j.items=j.items.map(d=>d.type==='robot'?{id:d.id,type:d.type,pos:d.pos,rot:d.rot}:d);
+      for(const k of ['builder','extensions','pyId','selected','fps','experiment','imported'])delete j[k];
+    }
+    downloadFile(projectFile(j,exchange?.name()||'project'));
+  }catch(e){showToast('書き出せませんでした。'+e.message)}
 }
 async function load(file){
   try{
+    if(!/\.arena3d$/i.test(file.name)){
+      if(!exchange)throw Error('ブラウザ保存が利用できません');
+      await exchange.receive([file],true);return;
+    }
     const j=JSON.parse(await file.text());
+    if(j.format!=='arena3d')throw Error('競技パックの形式が違います');
+    if(confirm('現在の機体とコードを残し、フィールドとルールを競技パックの内容に変更しますか？'))await restoreProject(j);
+  }catch(e){showToast('読み込めませんでした。'+e.message)}
+}
+async function checkPortable(j){
+  const numbers=(a,n)=>Array.isArray(a)&&a.length===n&&a.every(Number.isFinite);
+  const vec=a=>numbers(a,3);
+  const require=(ok,text)=>{if(!ok)throw Error(text)};
+  require(j?.format==='lab3d'&&[1,2].includes(j.version??1)&&Array.isArray(j.items),'対応する .lab3d プロジェクトではありません');
+  const ids=new Set();
+  for(const d of j.items){
+    require(d&&Object.hasOwn(NAMES,d.type)&&vec(d.pos)&&vec(d.rot)&&vec(d.size)&&Number.isFinite(d.id)&&!ids.has(d.id),'配置データを確認してください');
+    ids.add(d.id);
+    if(d.model){
+      const m=d.model;
+      require(Array.isArray(m.p)&&Array.isArray(m.c)&&m.p.length===9*m.c.length&&vec(m.box)&&m.p.every(Number.isFinite)&&m.c.every(Number.isFinite),'機体の形状データが不正です');
+    }
+    if(d.chassis)require(numbers(d.chassis.box,6)&&d.chassis.wheels?.length===2&&Array.isArray(d.chassis.casters)&&[...d.chassis.wheels,...d.chassis.casters].every(v=>Array.isArray(v)&&numbers(v.slice(0,4),4)&&v[3]>0),'車輪または接地データが不正です');
+    if(d.type==='robot'){
+      require(d.code==null||typeof d.code==='string','Pythonデータが不正です');
+      if(d.ports)require(PORTS.every(p=>{const c=d.ports[p];return c&&ROLES.includes(c.role)&&vec(c.pos)&&Object.hasOwn(AXES,c.dir)}),'ポート設定が不正です');
+      if(d.hlMemory)for(const m of Object.values(d.hlMemory))require(Array.isArray(m.samples)&&m.samples.every(s=>vec(s.rgb)&&(s.kind!=='object'||vec(s.shape))),'カメラの学習データが不正です');
+    }
+  }
+  if(j.builder)require(builderDraft.valid(j.builder,vec),'ビルダーの部品または接続データが不正です');
+  if(j.rules)require(Array.isArray(j.rules.list)&&j.rules.list.every(r=>r&&typeof r==='object'),'ルールの形式が不正です');
+  if(j.experiment){
+    for(const k of ['trials','duration','speed','startVal','endVal','randAmp','nextScorerId'])require(Number.isFinite(j.experiment[k]),'実験設定が不正です');
+    require(Array.isArray(j.experiment.scorers)&&j.experiment.scorers.every(s=>typeof s?.code==='string'&&typeof s.name==='string'),'採点設定が不正です');
+  }
+  if(j.image){
+    require(typeof j.image==='string'&&/^data:image\/(png|jpe?g|webp|bmp);base64,/i.test(j.image),'コース画像が埋め込まれていません');
+    const img=new Image();img.src=j.image;await img.decode();
+  }
+}
+async function restoreProject(j){
     const vec3=v=>Array.isArray(v)&&v.length===3&&v.every(Number.isFinite);
     if(!['lab3d','arena3d'].includes(j.format)||!Array.isArray(j.items)||!j.items.every(d=>Object.hasOwn(NAMES,d.type)&&vec3(d.pos)&&vec3(d.rot))) throw new Error('対応していない形式です');
     let img=null;
-    if(j.image){ img=new Image(); img.src=j.image; await img.decode(); }
+    if(j.image){ img=new Image(); img.src=j.image; await img.decode();projectAssets.set(img,j.image); }
     let items=j.items;
     if(j.format==='arena3d'){ // 今の機体とコードを残し、開始位置だけ適用する
       const robots=list.filter(d=>d.type==='robot');
@@ -4629,8 +5174,14 @@ async function load(file){
     for(const e of fieldInputs()){ const v=j.field?.[e.id]; if(v===undefined) continue; if(e.type==='checkbox') e.checked=v; else e.value=v; }
     list=items; nextId=Math.max(0,...list.map(d=>d.id))+1; pyId=null;
     rules={...newRules(),...j.rules};
-    setImage(img); rebuild(); select(list[0]??null); pyPanel(); rulePanel();
-  }catch(e){ showToast(`読み込めませんでした: ${e.message}`); }
+    if(j.format==='lab3d'){
+      importFlag=!!j.imported;
+      pyId=j.pyId??null;
+      if(j.builder)builderDraft.set(j.builder);
+      if(Array.isArray(j.extensions)){activeExts.clear();for(const id of j.extensions)if(Object.hasOwn(EXTENSIONS,id))activeExts.add(id)}
+      if(['30','45','60'].includes(j.fps))$('fps').value=j.fps;
+    }
+    setImage(img); rebuild(); select(list.find(d=>d.id===j.selected)??list[0]??null); pyPanel(); rulePanel();
 }
 function initFiles(){
   $('open').onclick=()=>$('file').click();
@@ -4638,7 +5189,7 @@ function initFiles(){
   $('save').onclick=()=>save('lab3d');
   $('pack').onclick=()=>save('arena3d');
   addEventListener('keydown',e=>{ if((e.ctrlKey||e.metaKey)&&e.key.toLowerCase()==='s'){ e.preventDefault(); save('lab3d'); } });
-  $('new').onclick=()=>{ showToast('新規作成しました'); rules=newRules(); pyId=null; $('img').value=''; setImage(null); init(); pyPanel(); rulePanel(); };
+  $('new').onclick=()=>{ if(!confirm('新規作成すると現在の自動保存を置き換えます。ビルド途中の機体もクリアしますか？'))return;builderDraft.set(null);showToast('新規作成しました'); rules=newRules(); pyId=null; $('img').value=''; setImage(null); init(); pyPanel(); rulePanel(); };
 }
 // ===== OBJ / LDraw 読込 =====
 const GEARS={'3647':8,'10928':8,'32270':12,'6589':12,'94925':16,'4019':16,'32269':20,'32198':20,'18575':20,'3648':24,'46372':28,'32498':36,'3649':40};
@@ -4844,7 +5395,7 @@ async function readLDraw(text,localParts){
       if(type==='1'){
         const [x,y,z,A,B,C,D,E,F,G,H,I]=a.slice(2,14).map(Number);
         const child=mat.clone().multiply(new THREE.Matrix4().set(A,B,C,x,D,E,F,y,G,H,I,z,0,0,0,1));
-        const ref=norm(a.slice(14).join(' ')), fname=ref.split('/').pop().toLowerCase(), base=fname.match(/^\d+/)?.[0], kind=!marked&&(PARTS[base]||(GEARS[base]?'gear':undefined));
+        const ref=norm(a.slice(14).join(' ')), fname=ref.split('/').pop().toLowerCase(), base=fname.match(/^\d+/)?.[0], kind=!marked&&(localParts?.[partIndex]?.userData?.assembledKind||PARTS[base]||(GEARS[base]?'gear':undefined));
         if(/^4-4(edge|cyli|disc|ndis|ring\d*)\.dat$/.test(fname)){
           const e=child.elements, len=Math.hypot(e[4],e[5],e[6]);
           if(len){
@@ -5061,7 +5612,9 @@ async function importModel(file){
         const span=m.pads?.find(v=>v.index===t.index);
         return span?[span.start,span.end]:null;
       });
-      const d=ensure(robotData); d.model=model; delete d.chassis;
+      const d=ensure(robotData);
+      for(const p of PORTS)if(d.ports[p].lens?.previous&&d.ports[p].role==='vision')d.ports[p]=d.ports[p].lens.previous;
+      d.model=model; delete d.chassis;
       if(balance){
         d.mass=Math.max(1,Math.round(balance.grams*10)/10);d.mu=balance.mu;
         if(wheels)model.balance={center:origin.clone().sub(datum).toArray(),builderCenter:balance.center,grams:d.mass};
@@ -5528,13 +6081,16 @@ async function importModel(file){
       const src=builderSources.get(file),hubPart=src?.[src.hub];
       if(hubPart)model.hubRotation=new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0,1,0),spinYaw).multiply(hubPart.quaternion).toArray();
       model.mounts={};
-      const roleLabel={color:'カラー',distance:'距離',force:'力'};
-      for(const k of m.marks){
-        if(!['color','distance','force'].includes(k.kind)) continue;
+      const roleLabel={color:'カラー',distance:'距離',force:'力',vision:'HUSKYLENS'};
+      for(const k of [...m.marks].sort((a,b)=>Number(a.kind==='vision')-Number(b.kind==='vision'))){
+        if(!['color','distance','force','vision'].includes(k.kind)) continue;
         let p=byRole(d,k.kind);
+        if(k.kind==='vision'&&(!p||usedPorts.has(p)))p=['F','E','D','C','B','A'].find(x=>!usedPorts.has(x));
         if(!p||usedPorts.has(p)) p=PORTS.find(x=>!usedPorts.has(x)&&d.ports[x].role!=='vision');
-        if(!p) continue;
+        if(!p){detectedNotes.push(roleLabel[k.kind]+' 空きポートなし');continue}
         usedPorts.add(p);
+        const previous=k.kind==='vision'?structuredClone(d.ports[p]):null;
+        if(previous)delete previous.lens;
         d.ports[p].role=k.kind;
         d.ports[p].pos=rel(k.center).map(n=>Math.round(n*100));
         d.ports[p].dir=detectPartDir(k);
@@ -5542,9 +6098,11 @@ async function importModel(file){
         if(sensor){
           const turn=new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0,1,0),spinYaw);
           const axis=new THREE.Vector3(0,0,1).applyQuaternion(sensor.quaternion).applyQuaternion(turn);
-          const face=sensor.position.clone().applyQuaternion(turn).addScaledVector(axis,({color:12.08,distance:16.08,force:24})[k.kind]);
+          const face=sensor.position.clone().applyQuaternion(turn).addScaledVector(axis,({color:12.08,distance:16.08,force:24,vision:12})[k.kind]);
           d.ports[p].pos=rel(face.multiplyScalar(scale)).map(x=>Math.round(x*100));
           d.ports[p].dir=nearestAxisName(axis);
+          if(k.kind==='vision')Object.assign(d.ports[p],{yaw:0,pitch:0,roll:0,
+            lens:{previous,axis:axis.toArray(),up:new THREE.Vector3(0,1,0).applyQuaternion(sensor.quaternion).applyQuaternion(turn).toArray(),dir:d.ports[p].dir}});
           model.mounts[p]={role:k.kind,index:k.index,pos:[...d.ports[p].pos],dir:d.ports[p].dir,axis:axis.toArray()};
         }
         detectedNotes.push(`${p}=${roleLabel[k.kind]}(${d.ports[p].dir})`);
@@ -5898,7 +6456,7 @@ $('libFetchOnline').onclick=fetchMissingOnline;
 }
 // ===== ビジュアル(ブロック)エディター + 拡張機能 =====
 let bws=null;
-const activeExts=new Set(['tracklab_ext']);
+const activeExts=new Set(['tracklab_ext','huskylens_ext']);
 const PT='{d:P:A=A,B=B,C=C,D=D,E=E,F=F}', PAIR='motor_pair.PAIR_1', UNIT='{d:U:回転=360,度=1,cm=20.46}';
 const COL_OPTS='赤=RED,緑=GREEN,青=BLUE,黄=YELLOW,オレンジ=ORANGE,紫=PURPLE,水色=AZURE,黒=BLACK,白=WHITE';
 const IMG_OPTS='笑顔=1,ハート=2,悲しい=3,YES=4,NO=5,矢印↑=6,矢印→=7,矢印↓=8,矢印←=9,ダイヤ=10,四角=11,三角=12,驚き=13,睡眠=14';
@@ -5998,8 +6556,8 @@ const EXTENSIONS = {
       ['rgbi_g', '{d:P:D=D,A=A,B=B,C=C,E=E,F=F} の RGBI-G', 'n', 'color_sensor.rgbi(port.$P)[1]'],
       ['rgbi_b', '{d:P:D=D,A=A,B=B,C=C,E=E,F=F} の RGBI-B', 'n', 'color_sensor.rgbi(port.$P)[2]'],
       ['hsv_h', '{d:P:D=D,A=A,B=B,C=C,E=E,F=F} の色相(H)', 'n', 'color_sensor.hsv(port.$P)[0]'],
-      ['acc_x', '加速度 {d:A:X=0,Y=1,Z=2} (mG)', 'n', 'motion_sensor.acceleration()[$A]'],
-      ['gyro_a', '角速度 {d:A:X=0,Y=1,Z=2} (°/秒)', 'n', '(motion_sensor.angular_velocity()[$A] / 10)'],
+      ['acc_x', '加速度 {d:A:X=0,Y=1,Z=2} (mG)', 'n', 'motion_sensor.acceleration(False)[$A]'],
+      ['gyro_a', '角速度 {d:A:X=0,Y=1,Z=2} (°/秒)', 'n', '(motion_sensor.angular_velocity(False)[$A] / 10)'],
       ['is_stable', 'Hubが静止している', 'b', 'motion_sensor.stable()']
     ]
   },
@@ -6033,16 +6591,20 @@ const EXTENSIONS = {
   },
   huskylens_ext: {
     name: 'HUSKYLENS', color: '#ea580c',
-    desc: '学習した色・物体の検出数・ID・座標・サイズ・距離を取得（3系・2系対応）',
+    desc: '色・物体・ラインのID、位置、大きさ、矢印を取得（3系・2系対応）',
     blocks: [
+      ['hl_seen_id','{d:P:F=F,A=A,B=B,C=C,D=D,E=E} で ID {n:K:1} を検出した','b','huskylens.get_by_id(port.$P,int($K)) is not None'],
+      ['hl_read_id','{d:P:F=F,A=A,B=B,C=C,D=D,E=E} の ID {n:K:1} の {d:A:中心X=x,中心Y=y,幅=width,高さ=height,始点X=xOrigin,始点Y=yOrigin,終点X=xTarget,終点Y=yTarget,角度=angle}','n', "huskylens.value(port.$P,'$A',id=int($K))"],
+      ['hl_arrow','{d:P:F=F,A=A,B=B,C=C,D=D,E=E} のライン {n:I:0} 番目の {d:A:終点X=xTarget,終点Y=yTarget,始点X=xOrigin,始点Y=yOrigin,角度=angle,ID=id}','n', "huskylens.value(port.$P,'$A',int($I),kind='line')"],
+      ['hl_num_kind','{d:P:F=F,A=A,B=B,C=C,D=D,E=E} の {d:A:ライン=line,色=color,物体=object} の数','n',"huskylens.count(port.$P,kind='$A')"],
       ['hl_count', 'HUSKYLENS {d:P:F=F,A=A,B=B,C=C,D=D,E=E} の検出数', 'n', 'huskylens.count(port.$P)'],
       ['hl_found', 'HUSKYLENS {d:P:F=F,A=A,B=B,C=C,D=D,E=E} が検出している', 'b', 'huskylens.count(port.$P) > 0'],
-      ['hl_id', 'HUSKYLENS {d:P:F=F,A=A,B=B,C=C,D=D,E=E} の {n:I:0} 番目のID', 'n', '(huskylens.get_block(port.$P, int($I)).id if huskylens.get_block(port.$P, int($I)) else 0)'],
-      ['hl_x', 'HUSKYLENS {d:P:F=F,A=A,B=B,C=C,D=D,E=E} の {n:I:0} 番目のX座標', 'n', '(huskylens.get_block(port.$P, int($I)).x if huskylens.get_block(port.$P, int($I)) else 0)'],
-      ['hl_y', 'HUSKYLENS {d:P:F=F,A=A,B=B,C=C,D=D,E=E} の {n:I:0} 番目のY座標', 'n', '(huskylens.get_block(port.$P, int($I)).y if huskylens.get_block(port.$P, int($I)) else 0)'],
-      ['hl_w', 'HUSKYLENS {d:P:F=F,A=A,B=B,C=C,D=D,E=E} の {n:I:0} 番目の幅', 'n', '(huskylens.get_block(port.$P, int($I)).width if huskylens.get_block(port.$P, int($I)) else 0)'],
-      ['hl_h', 'HUSKYLENS {d:P:F=F,A=A,B=B,C=C,D=D,E=E} の {n:I:0} 番目の高さ', 'n', '(huskylens.get_block(port.$P, int($I)).height if huskylens.get_block(port.$P, int($I)) else 0)'],
-      ['hl_dist', 'HUSKYLENS {d:P:F=F,A=A,B=B,C=C,D=D,E=E} の {n:I:0} 番目の距離(mm)', 'n', '(huskylens.get_block(port.$P, int($I)).distance if huskylens.get_block(port.$P, int($I)) else 0)']
+      ['hl_id', 'HUSKYLENS {d:P:F=F,A=A,B=B,C=C,D=D,E=E} の {n:I:0} 番目のID', 'n', "huskylens.value(port.$P,'id',int($I))"],
+      ['hl_x', 'HUSKYLENS {d:P:F=F,A=A,B=B,C=C,D=D,E=E} の {n:I:0} 番目のX座標', 'n', "huskylens.value(port.$P,'x',int($I))"],
+      ['hl_y', 'HUSKYLENS {d:P:F=F,A=A,B=B,C=C,D=D,E=E} の {n:I:0} 番目のY座標', 'n', "huskylens.value(port.$P,'y',int($I))"],
+      ['hl_w', 'HUSKYLENS {d:P:F=F,A=A,B=B,C=C,D=D,E=E} の {n:I:0} 番目の幅', 'n', "huskylens.value(port.$P,'width',int($I))"],
+      ['hl_h', 'HUSKYLENS {d:P:F=F,A=A,B=B,C=C,D=D,E=E} の {n:I:0} 番目の高さ', 'n', "huskylens.value(port.$P,'height',int($I))"],
+      ['hl_dist', 'HUSKYLENS {d:P:F=F,A=A,B=B,C=C,D=D,E=E} の {n:I:0} 番目の距離(mm)', 'n', "huskylens.value(port.$P,'distance',int($I))"]
     ]
   }
 };
@@ -6343,22 +6905,22 @@ function updateSpPyNotice(){
   const box=$('spPyNotice'), txt=$('spPyModeText');
   if(!box||!txt) return;
   box.classList.toggle('v2',isV2);
-  txt.textContent=isV2?'SPIKE App 2系（同期記述 / HUSKYLENS 利用可）':'SPIKE App 3系（async / runloop / HUSKYLENS不可）';
+  txt.textContent=isV2?'SPIKE App 2系（同期記述 / HUSKYLENS 利用可）':'SPIKE App 3系（async / runloop / HUSKYLENS 利用可）';
 }
-function setSpMode(mode){
+function setSpMode(mode,restoring=false){
   spMode=mode;
   document.querySelectorAll('.sp-mode-tab').forEach(b=>b.classList.toggle('active',b.dataset.spmode===mode));
   $('spBlkPane').hidden=mode!=='blocks';
   $('spPyPane').hidden=mode==='blocks';
   $('bext').hidden=mode==='v2';
-  const d=robot();
+  const d=robot();if(d)d.editorMode=mode;
   if(mode==='blocks'){
     if(bws) setTimeout(()=>Blockly.svgResize(bws),30);
   }else{
     if(d){
-      if(mode==='v2'&&!/^\s*(from|import)\s+spike\b/m.test(d.code||'')){
+      if(!restoring&&mode==='v2'&&!/^\s*(from|import)\s+spike\b/m.test(d.code||'')){
         d.code=TEMPLATE['直進(2系)']||d.code;
-      }else if(mode==='v3'&&/^\s*(from|import)\s+spike\b/m.test(d.code||'')){
+      }else if(!restoring&&mode==='v3'&&/^\s*(from|import)\s+spike\b/m.test(d.code||'')){
         d.code=TEMPLATE['直進(3系)']||d.code;
       }
       $('spCode').value=d.code??='';
@@ -6443,7 +7005,7 @@ function openBlocks(){
   $('spCode').value=d.code??=TEMPLATE['直進(3系)'];
   $('spConsole').textContent=$('log').textContent;
   const isV2=/^\s*(from|import)\s+spike\b/m.test(d.code||'');
-  setSpMode(d.blocks?'blocks':(isV2?'v2':'v3'));
+  setSpMode(d.editorMode==='blocks'||(!d.editorMode&&d.blocks)?'blocks':(isV2?'v2':'v3'),true);
   Blockly.svgResize(bws);
   updateSpGutter(); updateSpPyNotice(); updateSpMonitor(d, W.items.find(i=>i.data===d)?.rt);
 }
@@ -6512,7 +7074,7 @@ function initBlocks(){
     registerAllMyBlocks();
     if(bws){ bws.updateToolbox(toolbox()); bws.clear(); Blockly.serialization.workspaces.load(d.blocks??{blocks:{languageVersion:0,blocks:[{type:'sp_start',x:40,y:40}]}},bws); }
     $('spCode').value=$('code').value=d.code??=TEMPLATE['直進(3系)'];
-    updateSpGutter(); updateSpPyNotice(); pyPanel();
+    setSpMode(d.editorMode||'blocks',true);updateSpGutter(); updateSpPyNotice(); pyPanel();
     select(d);
   };
   // Blockly toolbar actions
@@ -6744,6 +7306,8 @@ requestAnimationFrame(loop);
     d.name=labels[d.id];d.number=numbers[d.id]||d.id;
     d.col=Number(Object.keys(inventory[d.id])[0]);
   }
+  inventory.huskylens={0:{extra:1}};
+  MS_PARTS.unshift({id:'huskylens',number:'HUSKYLENS',name:'ハスキーレンズ',cat:'spike',set:'外付け',col:0,k:'box',w:52,h:44,d:18});
   const MS_MAP=Object.fromEntries(MS_PARTS.map(p=>[p.id,p]));
 
   const overlay=document.getElementById('msOverlay');
@@ -7113,6 +7677,30 @@ requestAnimationFrame(loop);
       if(!small)for(let j=0;j<6;j++)bore(s,8*Math.sin(j*turn/6),8*Math.cos(j*turn/6),2.35);
       add(solid(s,h,.04));for(const sign of [-1,1])add(loop(r-.08,r-1.43,.8),0,0,sign*(h/2-.4));return g;
     }
+    if(id==='huskylens'){
+      const plastic=color=>new THREE.MeshStandardMaterial({color,roughness:.42,metalness:.12});
+      const black=plastic(0x20262d),silver=plastic(0xb8c1c9),blue=plastic(0x126594),white=plastic(0xf4f2dd);
+      const box=(w,h,d,x,y,z,m)=>add(new THREE.BoxGeometry(w,h,d),x,y,z,0,0,0,m);
+      const cyl=(r,d,z,m,x=0,y=0)=>add(new THREE.CylinderGeometry(r,r,d,48),x,y,z,half,0,0,m);
+      const board=plate(52,44,3);
+      for(const x of [-22,22])for(const y of [-16,16])bore(board,x,y);
+      add(solid(board,1.6),0,0,0,0,0,0,black);
+      for(const x of [-22,22])for(const y of [-16,16]){
+        add(loop(3.6,2.4,8),x,y,0,0,0,0,silver);
+      }
+      box(36,33,5,0,0,-3.2,black);box(32,26,.6,0,0,-6,blue);
+      box(19,19,4,0,0,2.8,black);
+      cyl(8,5,7,black);cyl(6.5,1,9.6,silver);cyl(5.8,1.5,10,black);cyl(4.4,.8,10.9,blue);cyl(3.3,.4,11.4,black);
+      cyl(1,.3,11.7,white,-1,1);
+      for(const x of [-15,15]){
+        box(6,7,2,x,0,1.8,silver);box(4.6,5,1,x,0,3.1,white);
+        for(const y of [-10,-7,7,10])box(3,1.3,1,x,y,1.3,plastic(0xd8a75a));
+      }
+      box(13,6,5,-6,-17,3.2,white);box(9,5,4,8,-17,2.8,silver);
+      box(10,4,5,9,21,0,black);box(5,3,3,-9,22,0,plastic(0xdd4334));
+      return g;
+    }
+
     if(id==='61254'||id==='2815'){
       if(id==='2815')add(new THREE.TorusGeometry(13.6,1.6,12,64));
       else{
@@ -7843,6 +8431,14 @@ requestAnimationFrame(loop);
         if(f){for(const u of [-12,4])socket('y',-1,8*k,-11.8,u);socket('z',1,8*k,0,16)}
       }
     }
+    if(id==='huskylens')for(const x of [-22,22])for(const y of [-16,16])hole('z',x,y,0,8);
+    // Append to retain saved pin/shaft port indices.
+    const fit=({52629:['sphere','y',1,0],39370:['cup','y',-1,-15.5],61254:['tread','z',-1,0],56903:['rim','z',1,4],2815:['belt','z',-1,0],4185:['pulley','z',1,4]})[id];
+    if(fit){
+      const [kind,axis,sign,coord]=fit;
+      port(kind,axes[axis].clone().multiplyScalar(coord),axis,sign,4,true);
+      Object.assign(out.at(-1),{male:['sphere','tread','belt'].includes(kind),fit:true});
+    }
     portCache.set(id,out);return out;
   }
 
@@ -7856,7 +8452,7 @@ requestAnimationFrame(loop);
   const byUID=u=>msItems.find(i=>i.uid===u);
   const touches=(j,it)=>j.rod===it.uid||j.body===it.uid;
   const currentJoint=it=>it&&joints.slice().reverse().find(j=>touches(j,it));
-  const label=p=>({pin:'ピン',shaft:'十字軸',cross:'十字穴',round:'丸穴'})[p.kind];
+  const label=p=>({sphere:'キャスター球',cup:'球受け',rim:'リム',tread:'タイヤ内周',belt:'プーリータイヤ',pulley:'外周溝',pin:'ピン',shaft:'十字軸',cross:'十字穴',round:'丸穴'})[p.kind];
   function globalPorts(it){
     const key=it.pos.join()+':'+it.rot.join();
     const cached=socketCache.get(it);
@@ -7868,6 +8464,7 @@ requestAnimationFrame(loop);
   function compatible(a,b){
     if(a.male===b.male)return false;
     const plug=a.male?a:b,hole=a.male?b:a;
+    if(plug.fit||hole.fit)return ({sphere:'cup',tread:'rim',belt:'pulley'})[plug.kind]===hole.kind;
     return plug.kind==='shaft'||hole.kind==='round';
   }
   function assembly(it,except=null){
@@ -7913,6 +8510,7 @@ requestAnimationFrame(loop);
     return room;
   }
   function openPort(p,except=null){
+    if(p.fit)return !joints.some(j=>j!==except&&(p.male?j.rod===p.it.uid&&j.tip===p.index:j.body===p.it.uid&&j.slot===p.index));
     if(p.male)return availableLength(p,except)>=2.5;
     const local=ports(p.it.id)[p.index];
     for(const j of joints){
@@ -7924,11 +8522,13 @@ requestAnimationFrame(loop);
     return true;
   }
   function maxDepth(plug,hole,except=null){
+    if(plug.fit)return openPort(plug,except)&&openPort(hole,except)?4:0;
     let room=Math.min(availableLength(plug,except),hole.blind?hole.reach:Infinity);
     const local=ports(hole.it.id)[hole.index];
     for(const j of joints){
       if(j===except||j.body!==hole.it.uid)continue;
       const h=ports(hole.it.id)[j.slot];
+      if(h.fit)continue;
       if(h.index===local.index)return 0;
       if(h.n.dot(local.n)<-.999&&h.p.clone().addScaledVector(h.n,-h.reach).distanceTo(local.p)<.15)room=Math.min(room,h.reach-j.depth);
       if(Math.abs(h.n.dot(local.n))<.01){
@@ -7971,6 +8571,7 @@ requestAnimationFrame(loop);
     return {x:(1+v.x)*canvas.clientWidth/2,y:(1-v.y)*canvas.clientHeight/2,z:v.z};
   }
   function visible(t){
+    if(t.fit)return true;
     const d=t.p.clone().sub(msCam.position),len=d.length();
     if(t.n.dot(d)>len*.12)return false;
     const ray=new THREE.Raycaster(msCam.position,d.normalize(),.1,Math.max(0,len-.8));
@@ -8062,7 +8663,7 @@ requestAnimationFrame(loop);
         if(mode==='grid'){
           if(distance>5.25)continue;
         }else{
-          if(facing<-.08)continue;
+          if(!target.fit&&facing<-.08)continue;
           if(mode==='tap'?mouse>radius:Math.min(mouse,tipDistance)>radius)continue;
         }
         const plug=a.male?a:target,hole=a.male?target:a;
@@ -8108,10 +8709,11 @@ requestAnimationFrame(loop);
       const depth=joint.depth;
       const room=maxDepth(p,h,joint);
       document.getElementById('msIn').disabled=depth>=room-.02;
-      document.getElementById('msOut').disabled=depth<=minimumDepth(joint)+.01;
-      document.getElementById('msDepth').textContent=Number(depth.toFixed(2))+' mm';
+      document.getElementById('msOut').disabled=p.fit||depth<=minimumDepth(joint)+.01;
+      document.getElementById('msDepth').textContent=p.fit?'装着済':Number(depth.toFixed(2))+' mm';
       tipHud.textContent=assembly(it).size+'点を連結　'+MS_MAP[rod.id].name+' → '+MS_MAP[body.id].name+'・'+label(h)+(p.kind==='shaft'&&h.kind==='round'?'（空転）':'');
     }else tipHud.textContent=!autoMate?'自由配置　ドラッグで移動':ends.length?'緑は丸穴、橙は十字穴。ドラッグまたは輪をタップ':list.length?'ピン・軸に近づけて接続　／　空白をドラッグで視点回転':'部品をドラッグで移動　／　空白をドラッグで視点回転';
+    if(!joint&&list.some(a=>a.fit))tipHud.textContent='装着する相手の緑の輪に近づけるか、接続点を選んで「接続」';
     if(preferEnd!==null)tipHud.textContent='ピンクの輪が選択側　相手の接続点を選び「接続」';
     tipHud.classList.toggle('fit',!!joint);
     lastMatch=null;makeHints();
@@ -8125,12 +8727,17 @@ requestAnimationFrame(loop);
   function adjust(delta){
     const it=getSel(),j=currentJoint(it);if(!j)return;
     const rod=byUID(j.rod),h=globalPorts(byUID(j.body))[j.slot],p=globalPorts(rod)[j.tip];
+    if(p.fit&&delta!==null)return;
     const min=minimumDepth(j);
     if(delta===null&&min>1){showToast('先端側の部品を先に外してください');return}
     const depth=delta===null?-Math.max(5,msGrid):Math.max(min,Math.min(maxDepth(p,h,j),j.depth+delta));
     if(Math.abs(depth-j.depth)<.001)return;
     pushUndo();
     const pos=vec(...it.pos).addScaledVector(h.n,(it===rod?1:-1)*(j.depth-depth)).toArray();
+    if(p.fit&&delta===null){
+      const amount=p.kind==='sphere'?18:14;
+      vec(...it.pos).addScaledVector(h.n,(it===rod?1:-1)*amount).toArray(pos);
+    }
     if(!attempt(it,{pos,rot:it.rot},j))return;
     if(delta===null)joints=joints.filter(x=>x!==j);else j.depth=depth;
     updateSelBox();updateUI();
@@ -8308,6 +8915,10 @@ requestAnimationFrame(loop);
     return bounds.get(i.id).clone().applyMatrix4(i.mesh.matrixWorld);
   }
   function clash(a,b){
+    if([a.id,b.id].sort().join()==='39370,52629'){
+      const frame=a.id==='39370'?a:b,ball=frame===a?b:a;
+      if(frame.mesh.localToWorld(vec(0,-11.5,0)).distanceTo(ball.mesh.position)<.2)return false;
+    }
     const s=boxOf(a).intersect(boxOf(b)).getSize(vec());
     if(Math.min(s.x,s.y,s.z)<.36||contact(a,b))return false;
     let A=volume(a),B=volume(b);
@@ -8610,7 +9221,7 @@ requestAnimationFrame(loop);
   // Estimates in grams, including the installed hub battery. Remaining
   // pieces use the centroid and material volume of the local solid samples.
   const partGrams={'53444c01':165,'55422c01':55,'54675':105,'54696':65,'37308':20,'37312':19,'37316':27,'39881c01':25,
-    '39367':17,'49295':33,'52629':28,'39370':4,'61254':1.7,'56903':1.2};
+    huskylens:15,'39367':17,'49295':33,'52629':28,'39370':4,'61254':1.7,'56903':1.2};
   const massCache=new Map();
   function weigh(){
     const center=vec();let grams=0;
@@ -8912,7 +9523,13 @@ requestAnimationFrame(loop);
   }
 
   const setPicker=document.getElementById('msSet');
-  setPicker.onchange=renderPalette;
+  setPicker.onchange=()=>{
+    if(setPicker.value==='extra'){
+      msCat='spike';$('msFind').value='';
+      document.querySelectorAll('[data-mscat]').forEach(b=>b.classList.toggle('active',b.dataset.mscat==='spike'));
+    }
+    renderPalette();
+  };
   $('msFind').oninput=renderPalette;
   $('msFind').onkeydown=e=>{if(e.key==='Escape'){$('msFind').value='';renderPalette();$('msFind').blur();e.preventDefault()}};
   for(const strip of document.querySelectorAll('#msOverlay .ms-xform,#msTabs,#msPalette')){
@@ -8929,7 +9546,7 @@ requestAnimationFrame(loop);
     for(const d of MS_PARTS.filter(x=>term?normalize(x.name+' '+x.id+' '+x.number).includes(term):x.cat===msCat))for(const [color,counts] of Object.entries(inventory[d.id])){
       const set=setPicker.value;
       if(set&&!counts[set])continue;
-      const p={...d,col:Number(color),set:Object.entries(counts).filter(([k])=>!set||set===k).map(([k,q])=>(k==='45678'?'基本':'拡張')+'×'+q).join(' ')};
+      const p={...d,col:Number(color),set:Object.entries(counts).filter(([k])=>!set||set===k).map(([k,q])=>(k==='extra'?'外付け':k==='45678'?'基本':'拡張')+'×'+q).join(' ')};
       
       const btn=document.createElement('button');
       btn.className='ms-part';
@@ -8974,7 +9591,8 @@ requestAnimationFrame(loop);
     addItem('39367', 0, [24, 28, -58], [0,0,0], false);       // 左ホイール56×14 (45678)
     addItem('39367', 0, [24, 28, 58], [0,0,0], false);        // 右ホイール56×14 (45678)
     addItem('39370', 322, [-48, 21, 0], [0,Math.PI/2,0], false);      // キャスター枠 (共通)
-    addItem('52629', 15, [-48, 9.5, 0], [0,0,0], false);      // キャスター球19mm (共通)
+    const ball=addItem('52629',15,[-48,9.5,0],[0,0,0],false);
+    joints.push({rod:ball.uid,tip:0,body:msItems[5].uid,slot:ports('39370').find(p=>p.fit).index,depth:4});      // キャスター球19mm (共通)
     addItem('37308', 0, [32, 28, 0], [Math.PI/2,0,0], false);         // カラーセンサー (共通)
     for(const side of [-1,1]){
       const rod=addItem('4519',14,[24,28,53*side],[0,0,0],false);
@@ -9042,8 +9660,37 @@ requestAnimationFrame(loop);
     msRaf=requestAnimationFrame(msLoop);
   }
 
+  let pendingBuild=null;
+  const buildControls=['msGrip','msRPM','msLoad','msFric'];
+  builderDraft={
+    valid(data,vec){
+      return Array.isArray(data.items)&&Array.isArray(data.links)&&
+        data.items.every(it=>it&&Object.hasOwn(MS_MAP,it.id)&&vec(it.pos)&&vec(it.rot))&&
+        data.links.every(j=>j&&Number.isInteger(j.rod)&&Number.isInteger(j.body)&&data.items[j.rod]&&data.items[j.body]&&
+          Number.isFinite(j.depth)&&Number.isInteger(j.tip)&&Number.isInteger(j.slot)&&
+          ports(data.items[j.rod].id)[j.tip]&&ports(data.items[j.body].id)[j.slot]);
+    },
+    read(){
+      if(pendingBuild)return pendingBuild;
+      return {...snapshot(),grid:msGrid,snap:autoMate,controls:Object.fromEntries(buildControls.map(id=>[id,$(id).value]))};
+    },
+    set(data){
+      pendingBuild=data||{items:[],links:[],selected:-1};
+      msUndoStack=[];redoStack=[];
+    },
+    resume(){
+      if(!pendingBuild)return;
+      const data=pendingBuild;
+      for(const id of buildControls)$(id).value=data.controls?.[id]??$(id).defaultValue;
+      $('msGrip').oninput();
+      msGrid=data.grid===4?4:8;$('msGridBtn').textContent=msGrid+'mm';
+      autoMate=data.snap!==false;snapButton.setAttribute('aria-pressed',String(autoMate));
+      snapButton.textContent=autoMate?'スナップ ON':'スナップ OFF';
+      restoreSnapshot(data);pendingBuild=null;
+    }
+  };
   function openMs(){
-    initRenderer();
+    initRenderer();builderDraft.resume();
     overlay.hidden=false;
     msOpen=true;
     resizeMs();
@@ -9243,6 +9890,8 @@ requestAnimationFrame(loop);
     const file=new File([ldr], 'mini_studio.ldr', {type:'text/plain'});
     const parts=msItems.map(it=>it.mesh.clone(true)),trains=[];parts.forEach((m,i)=>{
       const it=msItems[i];
+      if(it.id==='huskylens')m.userData.assembledKind='vision';
+      if(['61254','2815'].includes(it.id)&&joints.some(j=>j.rod===it.uid))m.userData.assembledKind='tyre';
       Object.assign(m.userData,{support:it.support||'',partID:it.id,partName:MS_MAP[it.id].name});
     });parts.balance=weigh();parts.hub=msItems.findIndex(it=>it.id==='53444c01');
     for(const root of msItems.filter(motor)){
@@ -9264,6 +9913,523 @@ requestAnimationFrame(loop);
     showToast('簡易ビルダーの機体を反映しました');
   };
 })();
+async function startAutosave(){
+  const root=location.pathname,dbName='tracklab-projects-v2',catalogKey=[root,'catalog'];
+  let key=root,rescueKey,currentName;
+  const panel=$('projectsDialog'),host=$('projectRows'),title=$('projectsBtn');
+  function showName(name){
+    currentName=name;title.textContent='プロジェクト ▾　'+name;title.title=name+'（一覧・複製・名前の変更）';
+  }
+  const projectId=()=>root+'#'+(crypto.randomUUID?.()||Array.from(crypto.getRandomValues(new Uint32Array(4))).join('-'));
+  const blankName='無題のプロジェクト';
+  if(!navigator.share)$('shareNow').textContent='現在の1件をZIPで保存';
+  function catalog(action){
+    return new Promise((ok,fail)=>{
+      const tx=db.transaction(['revision','data'],'readwrite'),meta=tx.objectStore('revision'),data=tx.objectStore('data');
+      let result,problem;
+      const req=meta.get(catalogKey);
+      req.onsuccess=()=>{
+        const cat=req.result||{active:root,rows:[{key:root,name:blankName}]};
+        try{result=action(cat,meta,data);meta.put(cat,catalogKey)}
+        catch(e){problem=e;tx.abort()}
+      };
+      tx.oncomplete=()=>ok(result);tx.onabort=()=>fail(problem||tx.error);
+    });
+  }
+  async function sync(){
+    if(!ready)throw Error('自動保存を利用できません。ファイルに保存してください。');
+    flush();
+    while(busy)await new Promise(done=>setTimeout(done,25));
+    if(!ready||last!==stampNow(draft()))throw Error('保存を完了できませんでした。');
+  }
+  function unique(rows,base){
+    base=base.slice(0,64);
+    let n=base,i=2;while(rows.some(x=>x.name===n)){const suffix=' ('+(i++)+')';n=base.slice(0,64-suffix.length)+suffix}return n;
+  }
+  async function manage(action,source,name){
+    if(panel.dataset.busy)return;
+    panel.dataset.busy='1';$('projectError').textContent='';
+    try{
+      await sync();
+      const go=await catalog((cat,meta,data)=>{
+        const row=cat.rows.find(x=>x.key===source);
+        if(!row)throw Error('別のタブでプロジェクトが変更されました。');
+        const check=()=>{
+          name=name.trim();
+          if(!name)throw Error('プロジェクト名を入力してください。');
+          if(cat.rows.some(x=>x.name===name&&(action!=='rename'||x!==row)))throw Error('同じ名前が使われています。');
+        };
+        if(action==='rename'){check();row.name=name;return false}
+        if(action==='open'){cat.active=source;return source!==key}
+        if(action==='delete'){
+          cat.rows=cat.rows.filter(x=>x!==row);
+          const revRead=meta.get(source);
+          revRead.onsuccess=()=>{meta.put(1,[source,(revRead.result||0)+1]);meta.delete(source)};
+          data.delete(source);
+          if(!cat.rows.length)cat.rows.push({key:projectId(),name:blankName});
+          if(cat.active===source||source===key)cat.active=cat.rows[0].key;
+          return source===key;
+        }
+        if(action==='copy')name=unique(cat.rows,row.name+' のコピー');
+        check();
+        const dest=projectId();
+        cat.rows.push({key:dest,name});
+        if(action!=='new'){
+          const read=data.get(source);
+          read.onsuccess=()=>{
+            if(!read.result){data.transaction.abort();return}
+            data.put({...read.result,now:Date.now()},dest);
+          };
+
+        }
+        if(action==='copy')return false;
+        cat.active=dest;return true;
+      });
+      if(action==='delete')try{localStorage.removeItem('tracklab-recovery:'+source)}catch{}
+      if(go){ready=false;document.body.inert=true;location.reload();return}
+      if(action==='open'){panel.close();return}
+      await renderProjects();
+    }catch(e){$('projectError').textContent=e.message||'保存容量を確認してください。'}
+    finally{delete panel.dataset.busy}
+  }
+  const note=(msg,bad=false)=>{
+    const e=$('projectError');e.textContent=msg;e.style.color=bad?'#ae2821':'#11634d';
+    if(!panel.open)showToast(msg,5000);
+  };
+  async function readProject(row){
+    if(row.key===key){const j=draft();j.image=floorData();return j}
+    const tx=db.transaction('data'),req=tx.objectStore('data').get(row.key);
+    const j=await new Promise((ok,fail)=>{req.onsuccess=()=>ok(req.result?.j);req.onerror=()=>fail(req.error)});
+    if(!j)throw Error('プロジェクトが見つかりません。一覧を更新してください。');
+    return j;
+  }
+  async function sendFile(row){
+    try{downloadFile(projectFile(await readProject(row),row.name));note('「'+row.name+'」を書き出しました。')}
+    catch(e){note(e.message,true)}
+  }
+  async function archive(rows,share=false){
+    if(!rows.length)return;
+    try{
+      const files={};
+      for(const [idx,row] of rows.entries()){
+        const j=await readProject(row);
+        files[String(idx+1).padStart(2,'0')+'_'+safeFile(row.name)+'.lab3d']=strToU8(JSON.stringify({...j,name:row.name}));
+      }
+      const base=rows.length===1?safeFile(rows[0].name):'TrackLab_'+rows.length;
+      const file=new File([zipSync(files,{level:5})],base+'.zip',{type:'application/zip'});
+      if(share&&navigator.canShare?.({files:[file]})){
+        try{await navigator.share({files:[file],title:base});return}
+        catch(e){if(e.name==='AbortError')return}
+      }
+      downloadFile(file);
+      note('ZIPを書き出しました。受け取った側ではそのままインポートできます。');
+    }catch(e){note('書き出し失敗　'+e.message,true)}
+  }
+  async function receive(files,open=false){
+    if(!files.length||panel.dataset.busy)return;
+    panel.dataset.busy='1';
+    try{
+      if(!panel.open)panel.showModal();
+      note('ファイルを確認しています…');
+      const batch=[];let bytes=0;
+      async function parse(text,filename){
+        let j;
+        try{j=JSON.parse(text)}catch{throw Error(filename+' のデータを読み取れません')}
+        await checkPortable(j);
+        const name=(typeof j.name==='string'&&j.name.trim()||filename.replace(/\.lab3d$/i,'')).slice(0,64);
+        batch.push({j:{...j,imported:true},name:name||blankName});
+      }
+      const budget=size=>{
+        bytes+=size;if(bytes>256*1024*1024)throw Error('展開後の合計が256 MBを超えます。ファイルを分けてください。');
+      };
+      for(const f of files){
+        if(/\.zip$/i.test(f.name)){
+          if(f.size>256*1024*1024)throw Error('ZIPが大きすぎます');
+          const contents=unzipSync(new Uint8Array(await f.arrayBuffer()),{filter:e=>{
+            if(!/\.lab3d$/i.test(e.name)||/(^|\/)(__MACOSX|\._)/i.test(e.name))return false;
+            budget(e.originalSize);return true;
+          }});
+          if(!Object.keys(contents).length)throw Error('ZIPに .lab3d が含まれていません');
+          for(const [name,buf] of Object.entries(contents))await parse(strFromU8(buf),name.split('/').pop());
+        }else{budget(f.size);await parse(await f.text(),f.name)}
+      }
+      await sync();
+      const switching=open&&batch.length===1;
+      const added=await catalog((cat,meta,data)=>{
+        const created=[];
+        for(const {j,name} of batch){
+          const dest=projectId(),row={key:dest,name:unique(cat.rows,name)};
+          data.add({j,now:Date.now()},dest);cat.rows.push(row);created.push(row);
+        }
+        if(switching)cat.active=created[0].key;
+        return created;
+      });
+      if(switching){ready=false;document.body.inert=true;location.reload();return}
+      await renderProjects();
+      const imported=Array.from(host.children).slice(-added.length);
+      for(const row of imported)row.classList.add('received');
+      imported[0]?.scrollIntoView({block:'nearest'});
+      note(added.length+' 件を追加しました。「開く」で切り替えられます。');
+    }catch(e){note('インポート失敗　'+e.message,true)}
+    finally{delete panel.dataset.busy}
+  }
+  exchange={capture:draft,name:()=>currentName,receive};
+  $('projectImport').onclick=()=>$('shareFiles').click();
+  $('shareFiles').onchange=e=>{const files=[...e.target.files];e.target.value='';receive(files)};
+  $('shareNow').onclick=()=>archive([{key,name:currentName}],true);
+  $('projectZip').onclick=async()=>{
+    try{const rows=await catalog(cat=>cat.rows);await archive(rows)}catch(e){note(e.message,true)}
+  };
+  panel.addEventListener('dragover',e=>{if(e.dataTransfer.types.includes('Files')){e.preventDefault();e.dataTransfer.dropEffect='copy'}});
+  panel.addEventListener('drop',e=>{e.preventDefault();receive([...e.dataTransfer.files])});
+  const kindEl=$('partKind'),targetEl=$('partTarget');
+  const help={
+    field:'床画像・寸法・壁・地面・配置物を置換。機体の位置は維持します。',
+    robot:'形状・ポート・センサー設定を移します。置換先の位置とプログラムは維持します。',
+    program:'Python・ブロック・自作ブロックを置換し、拡張機能を追加します。.py も取り込めます。',
+    rules:'制限時間・競技モード・得点条件を置換。対象は同じ種類の中での順番で対応付けます。',
+    builder:'簡易ビルダーの作業内容だけを置換します。配置済みの機体には影響しません。'
+  };
+  const bots=j=>j.items.filter(d=>d.type==='robot');
+  const sourceEl=$('localSource'),sourceBot=$('localBot'),direct=$('localApply'),localInfo=$('localInfo');
+  let sourceMeta=null,sourceSeq=0;
+  function localStatus(){
+    const k=kindEl.value,needsBot=['robot','program'].includes(k);
+    $('destLabel').hidden=!needsBot;
+    sourceBot.hidden=!needsBot||!sourceMeta?.ids.length;
+    direct.disabled=true;
+    if(!sourceEl.value)localInfo.textContent=sourceEl.options.length>1?'取り込み元を選んでください。':'ほかの保存済みプロジェクトがありません。';
+    else if(!sourceMeta)localInfo.textContent='読み込み中…';
+    else if(needsBot&&!sourceBot.value)localInfo.textContent='取り込み元に機体がありません。';
+    else if(k==='builder'&&!sourceMeta.builder)localInfo.textContent='取り込み元にビルダーの保存データがありません。';
+    else{
+      direct.disabled=$('partIn').disabled;
+      localInfo.textContent=sourceMeta.summary+'　取り込み元は変更されません。';
+    }
+  }
+  sourceEl.onchange=async()=>{
+    const seq=++sourceSeq;
+    sourceMeta=null;sourceBot.replaceChildren();localStatus();
+    if(!sourceEl.value)return;
+    try{
+      const src=await readProject({key:sourceEl.value});
+      if(seq!==sourceSeq)return;
+      const ids=bots(src).map(o=>o.id);
+      sourceMeta={ids,builder:!!src.builder,summary:'機体 '+ids.length+' 台・配置物 '+(src.items.length-ids.length)+' 件・得点条件 '+(src.rules?.list?.length||0)+' 件'};
+      sourceBot.replaceChildren(...ids.map(id=>new Option('機体 #'+id,id)));
+      if(ids.includes(src.pyId))sourceBot.value=String(src.pyId);
+      localStatus();
+    }catch(e){if(seq===sourceSeq)localInfo.textContent=e.message}
+  };
+  function listSources(rows){
+    const prev=sourceEl.value,others=rows.filter(row=>row.key!==key);
+    sourceEl.replaceChildren(new Option('プロジェクトを選択',''),...others.map(row=>new Option(row.name,row.key)));
+    sourceEl.disabled=!others.length;
+    if(others.some(row=>row.key===prev))sourceEl.value=prev;
+    sourceEl.onchange();
+  }
+  direct.onclick=()=>{
+    if(!direct.disabled&&sourceEl.value&&sourceEl.value!==key)
+      applyPart({localKey:sourceEl.value,bot:sourceBot.value,name:'「'+sourceEl.selectedOptions[0].text+'」'+(sourceBot.hidden?'':' の機体 #'+sourceBot.value)});
+  };
+  function refreshParts(){
+    const k=kindEl.value,rs=bots({items:list}),prev=+targetEl.value;
+    targetEl.replaceChildren(...rs.map(d=>new Option('機体 #'+d.id,d.id)));
+    if(k==='robot'&&rs.length<MAX_ROBOTS)targetEl.add(new Option('新しく追加','add'));
+    targetEl.hidden=!['robot','program'].includes(k);
+    const id=rs.find(d=>d.id===prev)?.id??robot()?.id;
+    if(id!=null)targetEl.value=String(id);
+    $('partHelp').textContent=help[k];
+    $('partFile').accept='.tlpart,.lab3d'+(k==='program'?',.py':'');
+    targetEl.onchange();
+  }
+  targetEl.onchange=()=>{
+    $('partOut').disabled=!targetEl.hidden&&(!targetEl.value||targetEl.value==='add');
+    $('partIn').disabled=!targetEl.hidden&&!targetEl.value;
+    localStatus();
+    if(!targetEl.hidden&&!targetEl.value)$('partHelp').textContent='先に機体を追加してください。';
+  };
+  kindEl.onchange=refreshParts;
+  const progKeys=['code','blocks','editorMode','myBlocks'];
+  const programOf=d=>Object.fromEntries(progKeys.filter(k=>Object.hasOwn(d,k)).map(k=>[k,d[k]]));
+  function extract(j,k,id){
+    const d=bots(j).find(o=>o.id===id);
+    if(k==='field')return {field:j.field,image:j.image,items:j.items.filter(o=>o.type!=='robot')};
+    if(k==='rules')return {rules:j.rules,refs:j.items.map(({id,type})=>({id,type}))};
+    if(k==='builder'){
+      if(!j.builder)throw Error('ビルダーの保存データがありません');
+      return {builder:j.builder};
+    }
+    if(!d)throw Error('対象の機体がありません');
+    if(k==='program')return {program:{code:TEMPLATE["直進(3系)"],...programOf(d)},extensions:j.extensions||[]};
+    const body={...d};for(const key of progKeys)delete body[key];
+    return {body};
+  }
+  $('partOut').onclick=()=>{
+    try{
+      const k=kindEl.value,j=draft(),id=+targetEl.value;
+      if(k==='field')j.image=floorData();
+      const label=kindEl.selectedOptions[0].text+(!targetEl.hidden?'_'+id:'');
+      downloadFile(projectFile({format:'tlpart',version:1,kind:k,payload:extract(j,k,id)},currentName+'_'+label));
+      note(label+' を保存しました。');
+    }catch(e){note(e.message,true)}
+  };
+  function remapRules(rules,src,dest){
+    const map=new Map(),counts=new Map();
+    for(const o of src){
+      const n=counts.get(o.type)||0;counts.set(o.type,n+1);
+      map.set(o.id,dest.filter(t=>t.type===o.type)[n]);
+    }
+    const lines=new Set();
+    for(const r of rules.list)for(const side of ['a','b']){
+      const obj=map.get(r[side]);
+      if(!obj)throw Error('得点条件の対象 #'+(r[side]??'?')+' が不足しています。先に対応する機体や配置物を用意してください。');
+      lines.add(NAMES[obj.type]+' #'+r[side]+' → #'+obj.id);r[side]=obj.id;
+    }
+    return [...lines].join('、');
+  }
+  async function applyPart(file){
+    if(!file||panel.dataset.busy)return;
+    panel.dataset.busy='1';
+    try{
+      if(file.size>256*1024*1024)throw Error('ファイルが大きすぎます');
+      const k=kindEl.value,target=targetEl.value,text=file.localKey?null:await file.text();
+      let v;
+      if(file.localKey){
+        const src=await readProject({key:file.localKey});
+        v=extract(src,k,Number(file.bot));
+      }else if(k==='program'&&/\.py$/i.test(file.name))v={program:{code:text,editorMode:/^\s*(from|import)\s+spike\b/m.test(text)?'v2':'v3'},extensions:[],py:true};
+      else{
+        const src=JSON.parse(text);
+        if(src.format==='lab3d'){
+          await checkPortable(src);
+          const rs=bots(src);let id=rs[0]?.id;
+          if(rs.length>1&&['program','robot'].includes(k)){
+            const ans=prompt('読み込み元の機体番号を入力してください。候補 '+rs.map(r=>r.id).join(', '),String(src.pyId??id));
+            if(ans===null)return;id=Number(ans);
+          }
+          v=extract(src,k,id);
+        }else{
+          if(src.format!=='tlpart'||src.version!==1||src.kind!==k||!src.payload)throw Error('選んだ項目に対応するファイルを指定してください。');
+          v=src.payload;
+        }
+      }
+      await sync();
+      const j=structuredClone(draft());j.image=floorData();
+      const d=bots(j).find(o=>o.id===Number(target));
+      let next=Math.max(0,...j.items.map(o=>o.id))+1,refs='';
+      const invalid=()=>{throw Error('個別データの形式が不正です')};
+      if(k==='field'){
+        if(!v.field||!v.field.w||!v.field.d||!Array.isArray(v.items)||v.items.some(o=>o.type==='robot'))invalid();
+        const old=j.items;
+        j.items=[...bots(j),...v.items.map(o=>({...o,id:next++}))];
+        refs=remapRules(j.rules,old,j.items);
+        j.field=v.field;j.image=v.image||null;
+        if(!j.items.some(o=>o.id===j.selected))j.selected=j.items[0]?.id;
+      }else if(k==='rules'){
+        if(!Array.isArray(v.refs)||!Array.isArray(v.rules?.list)||v.rules.list.some(r=>!Object.hasOwn(KIND,r.kind)))invalid();
+        j.rules=v.rules;refs=remapRules(j.rules,v.refs,j.items);
+      }else if(k==='builder'){
+        if(!v.builder)invalid();j.builder=v.builder;
+      }else if(k==='robot'){
+        if(v.body?.type!=='robot')invalid();
+        const body={...v.body};for(const key of progKeys)delete body[key];
+        if(target==='add'&&bots(j).length<MAX_ROBOTS){
+          const idx=bots(j).length,[x,z]=ROBOT_SLOTS[idx]??[-600,idx*200-200];
+          body.pos=[x,body.pos[1],z];body.id=next;body.rindex=idx+1;j.items.push(body);j.selected=next;j.pyId=next;
+        }else if(d)j.items[j.items.indexOf(d)]={...body,id:d.id,pos:d.pos,rot:d.rot,rindex:d.rindex,...programOf(d)};
+        else invalid();
+      }else{
+        if(!d||!v.program||!Array.isArray(v.extensions)||(!v.program.blocks&&typeof v.program.code!=='string')||
+          (v.program.myBlocks!=null&&!Array.isArray(v.program.myBlocks)))invalid();
+        if(!v.py)for(const key of progKeys)delete d[key];
+        Object.assign(d,programOf(v.program));j.pyId=d.id;
+        j.extensions=[...new Set([...j.extensions,...v.extensions.filter(x=>Object.hasOwn(EXTENSIONS,x))])];
+      }
+      await checkPortable(j);
+      if(k!==kindEl.value||target!==targetEl.value||(file.localKey&&(sourceEl.value!==file.localKey||sourceBot.value!==file.bot)))throw Error('取り込み先が変わりました。もう一度選んでください');
+      const label=kindEl.selectedOptions[0].text;
+      if(!confirm(file.name+' から「'+label+'」を取り込みますか？\n'+(targetEl.hidden?'':targetEl.selectedOptions[0].text+'\n')+
+        (refs?'得点条件の対応（種類と順番）\n'+refs+'\n':'')+
+        '変更前のコピーを残して再読み込みします。'+(k==='program'?'実行前にコードを確認してください。':'')))return;
+      ready=false;
+      try{
+        await catalog((cat,meta,data)=>{
+          if(file.localKey&&!cat.rows.some(row=>row.key===file.localKey))throw Error('取り込み元が削除されました');
+          if(cat.active!==key)throw Error('別タブでプロジェクトが切り替わりました');
+          const dest=projectId();
+          cat.rows.push({key:dest,name:unique(cat.rows,'取込前・'+currentName)});
+          data.add({j:{...draft(),image:floorData()},now:Date.now()},dest);
+          meta.add(1,[key,rev+1]);meta.put(rev+1,key);
+          data.put({j,now:Date.now()},key);
+        });
+      }catch(e){ready=true;throw e}
+      document.body.inert=true;location.reload();
+    }catch(e){note('取り込み失敗　'+e.message,true)}
+    finally{delete panel.dataset.busy}
+  }
+  $('partIn').onclick=()=>$('partFile').click();
+  $('partFile').onchange=e=>{const file=e.target.files[0];e.target.value='';applyPart(file)};
+  async function renderProjects(){
+    const rows=await catalog(cat=>cat.rows);
+    listSources(rows);
+    host.replaceChildren();
+    for(const row of rows){
+      const div=document.createElement('div'),label=document.createElement('input');
+      div.className='projectRow';label.value=row.name;label.maxLength=64;label.setAttribute('aria-label','プロジェクト名');
+      div.append(label);
+      const add=(text,fn)=>{const b=document.createElement('button');b.textContent=text;b.onclick=fn;div.append(b);return b};
+      if(row.key===key){showName(row.name);div.classList.add('here')}
+      add(row.key===key?'編集中':'開く',()=>manage('open',row.key));
+      add('名前を変更',()=>manage('rename',row.key,label.value));
+      add('複製',()=>manage('copy',row.key));
+      add('書き出し',()=>sendFile(row)).title='このプロジェクトを .lab3d で保存';
+      add('削除',()=>{if(confirm('「'+row.name+'」を削除しますか？ この操作は取り消せません。'))manage('delete',row.key)}).style.color='#b42318';
+      host.append(div);
+    }
+    $('projectName').value=unique(rows,blankName);
+  }
+  title.onclick=async()=>{
+    refreshParts();panel.showModal();$('projectError').textContent='';
+    try{await sync();await renderProjects()}catch(e){$('projectError').textContent=e.message}
+  };
+  $('new').onclick=()=>title.click();
+  $('projectNew').onclick=()=>manage('new',key,$('projectName').value);
+  $('projectAs').onclick=()=>manage('as',key,$('projectName').value);
+  $('projectClose').onclick=()=>panel.close();
+
+  const status=(text,bad=false)=>{
+    for(const el of document.querySelectorAll('[data-draft]')){
+      el.textContent=text;el.style.background=bad?'#982c24':'#115d52';
+    }
+  };
+  const assetIds=new WeakMap();let index=0;
+  const stamp=j=>JSON.stringify(j,(k,v)=>{
+    if((k==='model'||k==='image')&&v&&typeof v==='object'){
+      if(!assetIds.has(v))assetIds.set(v,++index);
+      return assetIds.get(v);
+    }
+    return v;
+  });
+  const time=t=>new Date(t).toLocaleTimeString('ja-JP',{hour12:false});
+  let db,ready=false,last='',rev=0,timer,busy=false,changed=false;
+  const error=e=>{
+    console.warn('Autosave',e);
+    status('自動保存失敗',true);
+    showToast('ブラウザに保存できません。「保存」でファイルを残してください。',6500);
+  };
+  const experimentKeys=['trials','duration','speed','param','mode','startVal','endVal','randAmp','runPython','scorers','nextScorerId'];
+  function draft(){
+    const j=captureProject();if(importFlag)j.imported=true;
+    j.experiment=Object.fromEntries(experimentKeys.map(k=>[k,expState[k]]));
+    if(expState.running&&expState.backup)j.items=list.map(d=>({...d,...expState.backup.find(v=>v.id===d.id)}));
+    return j;
+  }
+  const stampNow=j=>stamp({...j,image});
+
+  let committedImage=null,models=new Map(),pendingToken=null,inFlightImage,inFlightModels;
+  function assets(j){
+    return new Map(j.items.filter(d=>d.model).map(d=>[d.id,d.model]));
+  }
+  function rescue(){
+    if(!ready)return;
+    try{
+      const j=draft();
+      if(stampNow(j)===last&&!busy)return;
+      const reuseImage=image===committedImage&&(!busy||image===inFlightImage);
+      if(!reuseImage)j.image=floorData();
+      const refs=[];
+      j.items=j.items.map(d=>{
+        if(!d.model||models.get(d.id)!==d.model||(busy&&inFlightModels?.get(d.id)!==d.model))return d;
+        refs.push(d.id);return {...d,model:null};
+      });
+      localStorage.setItem(rescueKey,JSON.stringify({j,rev,refs,reuseImage,pendingToken}));
+    }catch(e){console.warn('Recovery cache',e)}
+  }
+  function flush(force=false){
+    if(!ready)return;
+    clearTimeout(timer);
+    if(busy){changed=true;return}
+    try{
+      const j=draft(),sig=stampNow(j);
+      if(!force&&sig===last)return;
+      j.image=floorData();
+      const now=Date.now(),id=rev+1,picture=image,refs=assets(j);
+      inFlightImage=picture;inFlightModels=refs;
+      const token=pendingToken=now+'-'+Math.random();
+      const tx=db.transaction(['data','revision'],'readwrite');
+      busy=true;status('保存中…');
+      const meta=tx.objectStore('revision');
+      // Queue all writes synchronously so a pagehide save does not depend on another callback.
+      meta.add(1,[key,id]);meta.put(id,key);
+      tx.oncomplete=()=>{
+        committedImage=picture;models=refs;pendingToken=null;last=sig;busy=false;rev=id;status('自動保存済 '+time(now));
+        try{
+          const raw=localStorage.getItem(rescueKey);
+          if(raw&&JSON.parse(raw).rev<rev&&!document.hidden)localStorage.removeItem(rescueKey);
+        }catch{}
+        if(changed){changed=false;flush()}
+      };
+      tx.onabort=()=>{
+        busy=false;
+        if(tx.error?.name==='ConstraintError')ready=false;
+        if(ready)error(tx.error);
+        else{status('別タブで更新',true);showToast('別タブの保存を保護するため自動保存を停止しました。現在の編集は「保存」でファイルに残せます。',8000)}
+      };
+      try{tx.objectStore('data').put({j,now,token},key)}catch(e){tx.abort();throw e}
+    }catch(e){busy=false;error(e)}
+  }
+  function request(){
+    if(!ready)return;
+    clearTimeout(timer);timer=setTimeout(()=>flush(),420);
+  }
+  for(const el of document.querySelectorAll('[data-draft]'))el.onclick=()=>flush(true);
+  document.body.inert=true;
+  try{
+    db=await new Promise((ok,fail)=>{
+      const op=indexedDB.open(dbName,1);
+      op.onupgradeneeded=()=>{for(const name of ['data','revision'])op.result.createObjectStore(name)};
+      op.onerror=()=>fail(op.error);op.onblocked=()=>fail(new Error('blocked'));op.onsuccess=()=>ok(op.result);
+    });
+    db.onversionchange=()=>{db.close();ready=false;status('再読込が必要',true)};
+    const active=await catalog(cat=>cat.rows.find(x=>x.key===cat.active)||cat.rows[0]);
+    key=active.key;rescueKey='tracklab-recovery:'+key;showName(active.name);
+    const tx=db.transaction(['data','revision']);
+    const rec=tx.objectStore('data').get(key),meta=tx.objectStore('revision').get(key);
+    await new Promise((ok,fail)=>{tx.oncomplete=ok;tx.onabort=()=>fail(tx.error)});
+    rev=meta.result||0;
+    let recovery=null;
+    try{
+      const raw=localStorage.getItem(rescueKey);
+      if(raw){
+        const v=JSON.parse(raw);
+        if(v.rev===rev||v.pendingToken&&v.pendingToken===rec.result?.token){
+          const base=rec.result?.j;
+          if(v.reuseImage)v.j.image=base?.image||null;
+          for(const id of v.refs)v.j.items.find(d=>d.id===id).model=base.items.find(d=>d.id===id).model;
+          recovery={j:v.j,now:Date.now()};
+        }
+      }
+    }catch(e){console.warn('Recovery cache',e)}
+    if(rec.result||recovery){
+      const {j,now}=recovery||rec.result;
+      if(j.experiment)for(const k of experimentKeys)if(Object.hasOwn(j.experiment,k))expState[k]=j.experiment[k];
+      await restoreProject(j);
+      status('自動保存済 '+time(now));
+      showToast(importFlag?'「'+currentName+'」を開きました。受け取ったプログラムは実行前に内容を確認してください。':'前回の作業を復元しました。ビルド途中の機体は「簡易ビルダー」で開けます。',4000);
+    }
+    last=stampNow(draft());
+    ready=true;
+    if(!recovery){committedImage=image;models=assets({items:list})}
+    if(!rec.result||recovery)flush(true);
+    for(const event of ['input','change','click','pointerup','keyup'])document.addEventListener(event,request,true);
+    addEventListener('pagehide',()=>{rescue();flush()});
+    document.addEventListener('visibilitychange',()=>{if(document.hidden){rescue();flush()}});
+    setInterval(()=>{if(!document.hidden)flush()},2000);
+  }catch(e){error(e)}
+  finally{document.body.inert=false}
+}
+startAutosave();
 
 </script>
 </body></html>
