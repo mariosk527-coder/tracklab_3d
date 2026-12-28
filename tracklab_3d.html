@@ -618,8 +618,8 @@ body{height:100vh;height:100dvh;padding-top:env(safe-area-inset-top);padding-bot
   <div class="ms-xform" style="flex:none;white-space:nowrap;color:#9fead7;font-size:12px;gap:7px">
     <select id="msMotor" aria-label="試運転するモーター" style="width:auto;flex:none"></select>
     <button id="msRun" class="ms-btn primary">▶ 回す</button>
-    <button id="msReverse" class="ms-btn">逆転</button>
-    <input id="msRPM" type="range" min="-120" max="120" step="5" value="30" aria-label="回転速度 rpm" style="width:108px;flex:none">
+    <button id="msReverse" class="ms-btn">逆転</button><span id="msCW"></span>
+    <input id="msRPM" title="大きい出力軸を正面から見て、＋は時計回り、−は反時計回り" type="range" min="-120" max="120" step="5" value="30" aria-label="回転速度 rpm" style="width:108px;flex:none">
     <button class="ms-btn" id="msSpatial" title="直交する2本のピンを使った自由振動の作例">立体リンク</button><button class="ms-btn" id="msChain" title="二組のリンクを連動させる作例。戻すで復元">六節リンク</button>
     <button class="ms-btn" id="msArm" title="走行用モーター2個とアーム用モーター1個。戻すで復元">アーム作例</button>
     <button class="ms-btn" id="msBevel" title="直角伝達の作例に切替。戻すで復元できます">直角ギア作例</button>
@@ -787,17 +787,20 @@ def _get(kind, p):
 # ===================== motor (3系) =====================
 _off = {}
 _stop_action = {}
+def _shaft_velocity(p,v):
+    motor=_s().get('motors',{}).get(P[_pidx(p)],())
+    return -v if len(motor)>2 and motor[2]==-1 else v
 def _pos(p): return _get('motors',p)[0]
 def rel(p): return round(_pos(p) - _off.get(_pidx(p), 0))
 def absp(p): return (round(_pos(p)) + 179) % 360 - 179
 def m_run(p, velocity, *, acceleration=1000, **kw):
-    _cmd([[P[_pidx(p)], velocity, None]])
+    _cmd([[P[_pidx(p)], _shaft_velocity(p,velocity), None]])
 def m_stop(p, *, stop=1, **kw):
     _cmd([[P[_pidx(p)], 0, None]])
 def m_rft(p, duration, velocity, *, stop=1, acceleration=1000, deceleration=1000, **kw):
-    return _cmd([[P[_pidx(p)], velocity, None]], duration)
+    return _cmd([[P[_pidx(p)], _shaft_velocity(p,velocity), None]], duration)
 def m_rfd(p, degrees, velocity, *, stop=1, acceleration=1000, deceleration=1000, **kw):
-    return _cmd([[P[_pidx(p)], abs(velocity) * _sg(degrees) * _sg(velocity), abs(degrees)]])
+    return _cmd([[P[_pidx(p)], _shaft_velocity(p,velocity) * _sg(degrees), abs(degrees)]])
 def m_rrel(p, position, velocity, *, stop=1, acceleration=1000, deceleration=1000, **kw):
     return m_rfd(p, position - rel(p), abs(velocity))
 def m_rabs(p, position, velocity, *, direction=2, stop=1, acceleration=1000, deceleration=1000, **kw):
@@ -2812,6 +2815,15 @@ function motorSpec(d,c){
   const [t,rpm]=MOTORS[c.motor]??[c.stall,c.rpm], v=d.volt/7.3;
   return {ratio, stall:t*v*eff/Math.abs(ratio), free:rpm*v*Math.PI/30*Math.abs(ratio)};
 }
+// Internal wheel coordinates are positive for forward travel. Single-motor
+// commands and encoders instead use the large output face as the reference.
+function driveCW(d,p){
+  const c=d.ports[p];
+  if(!['left','right'].includes(c.role))return 1;
+  const mount=d.model?.driveCW?.[p];
+  if(mount===1||mount===-1)return mount;
+  return c.dir==='-Z'?-1:c.dir==='+Z'?1:c.role==='left'?-1:1;
+}
 const byRole=(d,r)=>PORTS.find(p=>d.ports[p].role===r);
 const allByRole=(d,r)=>PORTS.filter(p=>d.ports[p].role===r);
 
@@ -3264,8 +3276,8 @@ function telemetry(){
   ['左','右'].forEach((n,i)=>t+=`\n${n}タイヤ  接地${item.rt.contact[i]}点  ${(item.rt.load[i]*.1).toFixed(2)} N`);
   if(item.rt.py&&item.rt.slew){
     for(const p of PORTS)if(['left','right'].includes(d.ports[p].role)){
-      const speed=(item.rt.speeds?.[p]||0)*180/Math.PI;
-      t+='\n'+p+' モーター　加減速後の指令 '+Math.round(item.rt.slew[p]||0)+'°/秒　実測 '+Math.round(speed)+'°/秒';
+      const speed=driveCW(d,p)*(item.rt.speeds?.[p]||0)*180/Math.PI;
+      t+='\n'+p+' モーター　加減速後の指令 '+Math.round(driveCW(d,p)*(item.rt.slew[p]||0))+'°/秒　実測 '+Math.round(speed)+'°/秒';
     }
   }
   if(d.model?.balance){t='組立時の重心 XYZ  '+d.model.balance.builderCenter.map(x=>x.toFixed(1)).join(' / ')+' mm'+t.slice(t.indexOf(String.fromCharCode(10)))}
@@ -3349,6 +3361,7 @@ function wire(){
   if(['left','right','aux'].includes(c.role)){
     sel('モーター',['L','M','S','カスタム'],c.motor,v=>c.motor=v);
     if(c.motor==='カスタム'){ field('停止トルク Nm',c,'stall'); field('無負荷 rpm',c,'rpm'); }
+    box.append('大きい出力軸を正面から見て、正回転は時計回り');
     field('逆回転',c,'rev','checkbox');
     field('ギア段',c,'gears','text');
     box.append('書式 駆動:従動:効率:方向 例 12:36:0.9:1, 8:24');
@@ -3963,7 +3976,11 @@ function send(r,frame){
     stable:b.velocity.length()<.05&&b.angularVelocity.length()<.05,motors:{},arms:{},com:r.com??[0,0,0]};
   for(const p of PORTS){
     const c=d.ports[p];
-    if(['left','right','aux'].includes(c.role)) s.motors[p]=[rt.pos[p]??0,rt.speeds?.[p]!=null?rt.speeds[p]*180/Math.PI:(rt.cmd[p]??0)*motorSpec(d,c).free/Math.abs(motorSpec(d,c).ratio)*180/Math.PI];
+    if(['left','right','aux'].includes(c.role)){
+      const sign=driveCW(d,p),spec=motorSpec(d,c);
+      const rate=rt.speeds?.[p]??(rt.cmd[p]??0)*spec.free/Math.abs(spec.ratio);
+      s.motors[p]=[sign*(rt.pos[p]??0),sign*rate*180/Math.PI,sign];
+    }
     if(rt.arms[p]){ const a=rt.arms[p]; s.arms[p]=[a.angle*180/Math.PI,a.torque,a.pct]; }
   }
   let M=d.mass; const sum=(d.model?.balance?.center||[0,0,0]).map(x=>x*M);
@@ -4138,7 +4155,7 @@ function updateSpMonitor(d, rt){
     grid.replaceChildren(...PORTS.map(p=>{
       const r=d.ports[p].role;
       let val='—';
-      if(['left','right','aux'].includes(r)) val=`${Math.round(rt?.pos?.[p]??0)}°`;
+      if(['left','right','aux'].includes(r)) val=`${Math.round(driveCW(d,p)*(rt?.pos?.[p]??0))}°`;
       else if(r==='vision') val=`${rt?.visionBy?.[p]?.length??0} 個`;
       else if(item?.rt) val=sensorText(readSensors(item),p)||val;
       const c=document.createElement('div'); c.className='sp-mon-cell';
@@ -5883,7 +5900,7 @@ async function importModel(file){
         const shaft=m.motion?.find(n=>n.index===mk.index&&n.rotor);
         if(shaft){
           const v=a=>new THREE.Vector3(...a).applyAxisAngle(new THREE.Vector3(0,1,0),spinYaw);
-          mk.shaft={pos:v(shaft.pivot).multiplyScalar(scale),dir:v(shaft.axis)};
+          mk.shaft={pos:v(shaft.pivot).multiplyScalar(scale),dir:v(shaft.axis).negate()};
         }
       }
       if(wheels){
@@ -6263,6 +6280,7 @@ async function importModel(file){
           if(root?.load)model.loads[mk.port]=root.load;
           const tyre=m.motion.find(n=>n.source===mk.index&&tyres.some(t=>t.index===n.index));
           direction[mk.port]=tyre&&spin(tyre.axis).z>0?-1:1;
+          if(tyre)(model.driveCW??={})[mk.port]=direction[mk.port];
         }
         model.motion=m.motion.map(n=>{
           const port=motors.find(k=>k.index===n.source)?.port;
@@ -6707,10 +6725,10 @@ const BLOCKS={
   ['broadcast','メッセージ {t:M:msg1} を送る','s','_broadcast(str($M))'],
   ['onmsg','メッセージ {t:M:msg1} を受け取ったとき','h','str($M)']]],
 'モーター':['#0090F5',[
-  ['mfor',`モーター ${PT} を {d:D:正=1,逆=-1} 方向に {n:V:1} ${UNIT} 回す`,'s','await motor.run_for_degrees(port.$P, int($V*$U), $D*msp)'],
-  ['msec',`モーター ${PT} を {d:D:正=1,逆=-1} 方向に {n:V:1} 秒回す`,'s','await motor.run_for_time(port.$P, int($V*1000), $D*msp)'],
+  ['mfor',`モーター ${PT} を {d:D:右回転=1,左回転=-1} 方向に {n:V:1} ${UNIT} 回す`,'s','await motor.run_for_degrees(port.$P, int($V*$U), $D*msp)'],
+  ['msec',`モーター ${PT} を {d:D:右回転=1,左回転=-1} 方向に {n:V:1} 秒回す`,'s','await motor.run_for_time(port.$P, int($V*1000), $D*msp)'],
   ['mpos_go',`モーター ${PT} を {d:R:最短経路=SHORTEST_PATH,時計回り=CLOCKWISE,反時計回り=COUNTERCLOCKWISE} で {n:V:0} 度にする`,'s','await motor.run_to_absolute_position(port.$P, int($V), msp, direction=motor.$R)'],
-  ['mon',`モーター ${PT} を {d:D:正=1,逆=-1} 方向に回し始める`,'s','motor.run(port.$P, $D*msp)'],
+  ['mon',`モーター ${PT} を {d:D:右回転=1,左回転=-1} 方向に回し始める`,'s','motor.run(port.$P, $D*msp)'],
   ['moff',`モーター ${PT} を止める`,'s','motor.stop(port.$P)'],
   ['mspd','モーターの速度を {n:V:75} %にする','s','msp = int($V*10)'],
   ['mreset',`モーター ${PT} の位置を {n:V:0} にリセット`,'s','motor.reset_relative_position(port.$P, int($V))'],
@@ -9492,6 +9510,9 @@ requestAnimationFrame(loop);
       const next={it,axis,pivot:k<0?it.mesh.position.clone():node.pivot,ratio,stages:node.stages+(k<0?1:0)};
       seen.set(it,next);q.push(next);
     }
+    // The large drive disk faces local +Z. Clockwise viewed from the disk
+    // is a right-hand rotation around -Z. Flip the solved train as a unit.
+    for(const n of q)n.axis=n.axis.clone().negate();
     return q;
   }
   // Estimates in grams, including the installed hub battery. Remaining
@@ -9578,6 +9599,7 @@ requestAnimationFrame(loop);
   }
   function speedInfo(){
     $('msNm').textContent=brake.value+' N·cm';$('msFactor').textContent=friction.value+' 倍';
+    $('msCW').textContent='大きい出力軸側から '+(+rpm.value>0?'↻ 右回転':+rpm.value<0?'↺ 左回転':'停止');
     $('msTorque').textContent='';motorStep(0);
     const last=plan.at(-1);
     if(running&&swinging){info.textContent='自由関節 '+swinging.world.constraints.length+' 軸　駆動 '+rpm.value+' rpm';return}
