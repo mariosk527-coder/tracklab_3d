@@ -839,15 +839,23 @@ def _st(s, v):
     if not -100 <= s <= 100:
         raise ValueError('steering は -100〜100 で指定してください')
     return v * (1 + min(0, s) / 50), v * (1 - max(0, s) / 50)
+def _pair_drive(ports, left, right, *, duration=None, degrees=None):
+    # Pair order sets which output face turns counterclockwise for forward travel.
+    a,b = ports
+    speeds = (_shaft_velocity(a,-left), _shaft_velocity(b,right))
+    if degrees is None:
+        return _cmd([[a,speeds[0],None],[b,speeds[1],None]],duration)
+    top = max(abs(left),abs(right)) or 1
+    return _cmd([[p,v*_sg(degrees),abs(degrees*v/top)] for p,v in zip(ports,speeds)])
+
 def tank(i, l, r, **kw):
-    _cmd([[_pairs[i][0], l, None], [_pairs[i][1], r, None]])
+    _pair_drive(_pairs[i],l,r)
 def move(i, steering, *, velocity=360, acceleration=1000, **kw):
     tank(i, *_st(steering, velocity))
 def tank_time(i, l, r, duration, **kw):
-    return _cmd([[_pairs[i][0], l, None], [_pairs[i][1], r, None]], duration)
+    return _pair_drive(_pairs[i],l,r,duration=duration)
 def tank_deg(i, degrees, l, r, **kw):
-    top = max(abs(l), abs(r)) or 1
-    return _cmd([[p, v * _sg(degrees), abs(degrees * v / top)] for p, v in zip(_pairs[i], (l, r)) ])
+    return _pair_drive(_pairs[i],l,r,degrees=degrees)
 
 _mod('motor_pair',
     PAIR_1=0, PAIR_2=1, PAIR_3=2,
@@ -1743,16 +1751,15 @@ class MotorPair:
     def _v(s, v): return 10 * (s.speed if v is None else v)
     def _go(s, amount, unit, l, r):
         if unit == 'seconds':
-            return _cmd([[s.p[0], l, None], [s.p[1], r, None]], amount * 1000)
+            return _pair_drive(s.p,l,r,duration=amount*1000)
         deg = amount * {'cm': 360 / s.cm, 'in': 914.4 / s.cm, 'rotations': 360, 'degrees': 1}[unit]
-        top = max(abs(l), abs(r)) or 1
-        return _cmd([[p, v * _sg(deg), abs(deg * v / top)] for p, v in zip(s.p, (l, r)) if v])
+        return _pair_drive(s.p,l,r,degrees=deg)
     def move(s, amount, unit='cm', steering=0, speed=None):
         return s._go(amount, unit, *_st(steering, s._v(speed)))
     def move_tank(s, amount, unit='cm', left_speed=None, right_speed=None):
         return s._go(amount, unit, s._v(left_speed), s._v(right_speed))
     def start_tank(s, left_speed, right_speed):
-        _cmd([[s.p[0], left_speed * 10, None], [s.p[1], right_speed * 10, None]])
+        _pair_drive(s.p,left_speed*10,right_speed*10)
     def start_tank_at_power(s, left_power, right_power):
         s.start_tank(_clip(left_power, -100, 100), _clip(right_power, -100, 100))
     def start(s, steering=0, speed=None):
