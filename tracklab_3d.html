@@ -2233,6 +2233,50 @@ function modelMesh(model, size) {
   if (size) m.scale.set(...size.map((n, i) => n / model.box[i]));
   return m;
 }
+// kg, dm, s in Cannon. Moments are about the body origin, never a world AABB.
+function chassisInertia(b,d){
+  if(!b.mass)return;
+  const saved=d.model?.balance, wheels=b.shapes.slice(1,3);
+  const tensor=saved?.specificInertia, m=b.mass;
+  const valid=Array.isArray(tensor)&&tensor.length===9&&tensor.every(Number.isFinite);
+  const I=new THREE.Matrix3().multiplyScalar(0);
+  const diag=(x,y,z)=>new THREE.Matrix3().set(x,0,0,0,y,0,0,0,z);
+  const add=(t,w)=>{for(let j=0;j<9;j++)I.elements[j]+=t.elements[j]*w};
+  const offset=(x,y,z)=>new THREE.Matrix3().set(y*y+z*z,-x*y,-x*z,-x*y,x*x+z*z,-y*z,-x*z,-y*z,x*x+y*y);
+  const wheelMass=wheels.map((w,i)=>{
+    const spec=saved?.wheelSpin?.[i],r=w.radius;
+    const grams=r>.35?33:17;
+    const mass=Math.min(grams*.001,m*.15);
+    // Approximate an unknown wheel by an annular cylinder.
+    const spin=mass*(r*.1)**2*(1+.65**2)/2;
+    w.spinInertia=valid&&Number.isFinite(spec)&&spec>0?spec*m:spin;
+    return mass;
+  });
+  if(valid)I.fromArray(tensor).multiplyScalar(m);
+  else{
+    const h=b.shapes[0].halfExtents;
+    if(!h)return;
+    const core=m-wheelMass[0]-wheelMass[1];
+    add(diag(h.y*h.y+h.z*h.z,h.x*h.x+h.z*h.z,h.x*h.x+h.y*h.y),core/3);
+    wheels.forEach((w,i)=>{
+      const {x,y,z}=b.shapeOffsets[i+1],mass=wheelMass[i];
+      const axial=w.spinInertia*100,radial=axial/2+mass*w.width**2/12;
+      add(diag(radial,radial,axial),1);add(offset(x,y,z),mass);
+    });
+  }
+  const e=I.elements;
+  if(!(e[0]>0&&e[0]*e[4]>e[1]*e[1]&&I.determinant()>0))return;
+  b.inertia.set(e[0],e[4],e[8]);
+  const inv=I.clone().invert(),R=new THREE.Matrix3(),world=new THREE.Matrix3(),rot=new THREE.Matrix4(),q=new THREE.Quaternion();
+  b.invInertia.set(inv.elements[0],inv.elements[4],inv.elements[8]);
+  b.updateInertiaWorld=function(){
+    R.setFromMatrix4(rot.makeRotationFromQuaternion(q.copy(this.quaternion)));
+    world.multiplyMatrices(R,inv).multiply(R.transpose());
+    const a=world.elements,t=this.invInertiaWorld.elements;
+    for(let i=0;i<9;i++)t[i]=a[i];
+  };
+  b.updateInertiaWorld();
+}
 function makeRobot(body, data) {
   const g = new THREE.Group();
   const k = data.chassis;
@@ -2360,11 +2404,22 @@ function makeItem(data) {
   if(data.type==='slope'||data.type==='step'||(data.type==='block'&&data.fixed)){
     body.shapes[0].collisionFilterGroup=8;body.terrain=true;body.roadScale=data.fric/.8;
   }
+  if(body?.mass&&(data.type==='ball'||data.type==='cylinder')){
+    const r2=w*w/4, mass=body.mass;
+    const axial=mass*r2*(data.type==='ball'?.4:.5);
+    const radial=data.type==='ball'?axial:mass*(3*r2+h*h)/12;
+    if(radial>0&&axial>0){
+      body.inertia.set(radial,axial,radial);
+      body.invInertia.set(1/radial,1/axial,1/radial);
+      body.updateInertiaWorld(true);
+    }
+  }
   decorate(m, data);
   m.position.set(...data.pos.map(n => n / U));
   m.rotation.set(...data.rot.map(THREE.MathUtils.degToRad));
   if (body) { body.position.copy(m.position); body.quaternion.copy(m.quaternion); physics.addBody(body); }
   scene.add(m);
+
   const item = { data, mesh: m, body };
   m.userData.item = item;
   return item;
@@ -2384,7 +2439,7 @@ function step(dt, pre) {
   }
 }
 
-return { U, scene, physics, roadProfile, buildField, buildItems, step, setFloorTexture,
+return { U, scene, physics, chassisInertia, roadProfile, buildField, buildItems, step, setFloorTexture,
   get surfaces(){return statics.map(x=>x.mesh).filter(m=>m?.isMesh)}, get items() { return items; }, get floorTexture() { return floorTexture; } };
 })();
 
@@ -2868,6 +2923,7 @@ function setup(){
       b.addShape(shape,vec(origin.addScaledVector(dir,-.05).toArray()));
       return {p,i,shape,load:0,pressed:false};
     });
+    W.chassisInertia(b,d);
     rt.flex=hingeRig(d.model?.flex?structuredClone(d.model.flex):null,10);
     if(rt.flex){
       for(const {row,b:part} of rt.flex.bars.values()){
@@ -3073,6 +3129,11 @@ function moveArm(item,p,h){
 // Wheel dynamics in SI. Cannon uses decimetres, hence the factors of ten.
 // Solve the longitudinal contact impulse for a rolling wheel, then cap
 // the combined longitudinal and lateral forces by available road grip.
+function contactInvMass(body,lever,dir){
+  if(!body.invMass)return 0;
+  const t=lever.cross(dir);
+  return body.invMass+t.dot(body.invInertiaWorld.vmult(t));
+}
 function tread(item,role,i,h,shape,o,n){
   const {data:d,rt,body:b}=item;
   const row=rt.traction??=[0,1].map(()=>({speed:0,pct:0}));
@@ -3105,7 +3166,9 @@ function tread(item,role,i,h,shape,o,n){
   a.connected=!!ports.length;
   const motors=ports.map(p=>({p,m:motorSpec(d,d.ports[p])}));
   // Wheel and reflected motor inertia, expressed as equivalent tread mass.
-  const inertia=(r>.035?.024:.012)+motors.reduce((s,{m})=>s+.000018/(r*m.ratio)**2,0);
+  const wheelJ=shape.spinInertia??.012*(shape.radius*.1)**2;
+  const inertia=motors.reduce((s,{m})=>s+.000018/(m.ratio*m.ratio),wheelJ)/(r*r);
+  let brakeSlope=0;
   let driveForce=0; a.pct=0;a.blocked=false;
   for(const {p,m} of motors){
     const load=d.model?.loads?.[p],cmd=(rt.cmd[p]||0)*Math.sign(m.ratio);
@@ -3127,18 +3190,23 @@ function tread(item,role,i,h,shape,o,n){
     const pull=idle?0:(error+offset)*r*gain/(1+gain*h/inertia);
     const opposing=pull*target>0?drag:0;
     const force=Math.sign(pull)*Math.min(Math.abs(pull),m.stall/r*Math.max(0,capacity-opposing));
-    driveForce+=force;
+    if(!idle&&!cmd&&Math.abs(force-pull)<1e-8)brakeSlope+=gain;
+    else driveForce+=force;
     a.pct=Math.max(a.pct,100*Math.min(1,Math.abs(force)*r/Math.max(.0001,m.stall)+(cmd?drag:0)));
     if(cmd&&Math.abs(a.speed)<.05&&a.pct>98)a.blocked=true;
   }
-  const predicted=a.speed*r+h*driveForce/inertia;
+  // Implicit viscous motor braking: a loaded wheel also receives the
+  // reaction impulse from the road during this same integration step.
+  const effective=inertia+h*brakeSlope;
+  const predicted=(a.speed*r*inertia+h*driveForce)/effective;
   let drag=0,slip=0;
   for(const c of contacts){
     const w=c.load/sum,normal=Math.min(sum,rt.load[i])*w*.1;
     const pressure=Math.max(.1,rt.load[i]*.1/(shape.width/.14));
     const grip=Math.max(0,d.mu)*c.ground*normal*Math.min(1.12,Math.max(.76,(1.5/pressure)**.065))*
       (1-.14*Math.min(1,Math.abs(predicted-c.road)/.25));
-    const needed=(predicted-c.road)*w/(h*(1/inertia+2/b.mass));
+    const invContact=contactInvMass(b,c.rel,c.x)+contactInvMass(c.other,c.offset,c.x);
+    const needed=(predicted-c.road)*w/(h*(1/effective+invContact));
     const lateral=Math.max(-grip,Math.min(grip,-c.side*b.mass*.20*w/h));
     const limit=Math.sqrt(Math.max(0,grip**2-lateral**2));
     const F=Math.max(-limit,Math.min(limit,needed));
@@ -3147,7 +3215,7 @@ function tread(item,role,i,h,shape,o,n){
     b.applyForce(force,c.rel);
     if(c.other.mass)c.other.applyForce(force.negate(),c.offset);
   }
-  a.speed=(predicted-h*drag/inertia)/r;
+  a.speed=(predicted-h*drag/effective)/r;
   for(const c of contacts)slip+=c.load/sum*Math.abs(a.speed*r-c.road);
   a.slip=a.airborne?Math.abs(a.speed*r)>.015:slip>.04;
   for(const {p,m} of motors){
@@ -5874,6 +5942,11 @@ async function importModel(file){
       if(balance){
         d.mass=Math.max(1,Math.round(balance.grams*10)/10);d.mu=balance.mu;
         if(wheels)model.balance={center:origin.clone().sub(datum).toArray(),builderCenter:balance.center,grams:d.mass};
+        if(wheels&&balance.tensor){
+          const R=new THREE.Matrix3().setFromMatrix4(new THREE.Matrix4().makeRotationY(spinYaw));
+          model.balance.specificInertia=new THREE.Matrix3().multiplyMatrices(R,balance.tensor).multiply(R.transpose()).multiplyScalar((scale/100)**2).toArray();
+          model.balance.wheelSpin=tyres.map(t=>balance.spin[t.index]*(scale/1000)**2);
+        }
       }
       const nearestAxisName=v=>{
         let best='+X', bd=-Infinity;
@@ -9527,7 +9600,25 @@ requestAnimationFrame(loop);
   const partGrams={'53444c01':165,'55422c01':55,'54675':105,'54696':65,'37308':20,'37312':19,'37316':27,'39881c01':25,
     huskylens:15,'39367':17,'49295':33,'52629':28,'39370':4,'61254':1.7,'56903':1.2};
   const massCache=new Map();
-  function weigh(){
+  // Integrate each part's 1 mm solid cells once. Preserve the catalog mass
+  // and the same local mass center used by the balance calculation.
+  function partTensor(it,entry){
+    if(entry.tensor)return entry.tensor;
+    const pts=volume(it).points,c=entry.c;
+    let xx=0,yy=0,zz=0,xy=0,xz=0,yz=0;
+    for(let j=0;j<pts.length;j+=3){
+      const x=pts[j]-c.x,y=pts[j+1]-c.y,z=pts[j+2]-c.z;
+      xx+=x*x;yy+=y*y;zz+=z*z;xy-=x*y;xz-=x*z;yz-=y*z;
+    }
+    const n=pts.length/3;
+    if(!n){
+      const size=new THREE.Box3().setFromObject(it.mesh).getSize(vec());
+      xx=size.x**2/12;yy=size.y**2/12;zz=size.z**2/12;
+    }
+    const cube=n/6;
+    return entry.tensor=new THREE.Matrix3().set(yy+zz+cube,xy,xz,xy,xx+zz+cube,yz,xz,yz,xx+yy+cube).multiplyScalar(1/(n||1));
+  }
+  function weigh(withTensor=false){
     const center=vec();let grams=0;
     for(const it of msItems){
       if(!massCache.has(it.id)){
@@ -9544,7 +9635,19 @@ requestAnimationFrame(loop);
       center.addScaledVector(c.clone().applyQuaternion(it.mesh.quaternion).add(vec(...it.pos)),g);grams+=g;
     }
     center.divideScalar(grams||1);
-    return {grams,center:center.toArray(),mu:+$('msGrip').value};
+    const result={grams,center:center.toArray(),mu:+$('msGrip').value};
+    if(!withTensor||!grams)return result;
+    const I=new THREE.Matrix3().multiplyScalar(0);
+    result.spin=msItems.map(it=>{
+      const entry=massCache.get(it.id),local=partTensor(it,entry);
+      const R=new THREE.Matrix3().setFromMatrix4(new THREE.Matrix4().makeRotationFromQuaternion(it.mesh.quaternion));
+      const part=new THREE.Matrix3().multiplyMatrices(R,local).multiply(R.transpose());
+      const {x,y,z}=entry.c.clone().applyQuaternion(it.mesh.quaternion).add(vec(...it.pos)).sub(center);
+      const shift=[y*y+z*z,-x*y,-x*z,-x*y,x*x+z*z,-y*z,-x*z,-y*z,x*x+y*y];
+      for(let k=0;k<9;k++)I.elements[k]+=(part.elements[k]+shift[k])*entry.g/grams;
+      return local.elements[8]*entry.g/grams;
+    });
+    result.tensor=I;return result;
   }
   // Represent a moving beam by short boxes along its actual outline.
   // Sample the travel of the rigid arm against stationary builder parts.
@@ -10198,7 +10301,7 @@ requestAnimationFrame(loop);
       if(it.id==='huskylens')m.userData.assembledKind='vision';
       if(['61254','2815'].includes(it.id)&&joints.some(j=>j.rod===it.uid))m.userData.assembledKind='tyre';
       Object.assign(m.userData,{support:it.support||'',partID:it.id,partName:MS_MAP[it.id].name});
-    });parts.balance=weigh();parts.hub=msItems.findIndex(it=>it.id==='53444c01');
+    });parts.balance=weigh(true);parts.hub=msItems.findIndex(it=>it.id==='53444c01');
     for(const root of msItems.filter(motor)){
       const train=transmission(root);if(train.locked)continue;buildChain(train);trains.push(train);const limits=train.limits||travel(train);
       for(const {it,pivot,axis,ratio,stages,path} of train){
