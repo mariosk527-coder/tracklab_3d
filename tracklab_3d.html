@@ -40,6 +40,11 @@ label{display:flex;justify-content:space-between;align-items:center;gap:4px;marg
 #tpl button{font-size:11px;padding:2px 6px}
 .hub-row{display:flex;align-items:center;gap:8px;margin:4px 0}
 #statusLight{width:18px;height:18px;border-radius:50%;background:#ffffff;border:2px solid #213542;box-shadow:0 0 6px #ffffff88;flex:0 0 auto}
+.simPanel{margin:4px 0;padding:7px;background:#0f2037;color:#f4f9ff;border-radius:7px;font:13px system-ui;overflow-wrap:anywhere;text-align:center}
+.simPanel[data-kind=bars]{text-align:left}
+#spDevices{max-height:28vh;overflow:auto}
+.simWide:not([hidden]){position:fixed;inset:18% 15%;z-index:9800;display:flex;flex-direction:column;justify-content:center;align-items:stretch;box-shadow:0 12px 80px #1118;overflow:auto}
+.simWide:not([hidden])::after{content:"クリックで縮小";font-size:12px}
 #graphBox{margin:6px 0;background:#fff;border:1px solid #b9c4cc;padding:4px}
 #graphBox[hidden]{display:none}
 #graphCanvas{position:static;width:100%;height:110px;display:block}
@@ -274,6 +279,23 @@ body{height:100vh;height:100dvh;padding-top:env(safe-area-inset-top);padding-bot
 @media (max-width:600px){
   .ms-btn{padding:6px 8px;font-size:11px}
   .ms-title{display:none}
+  #msEnd{width:34vw!important}#msTarget{width:40vw!important}
+  .ms-top{gap:4px;padding:4px}
+  #msOverlay .ms-btn{min-height:32px;padding:4px 7px}
+}
+#msXform select{border:1px solid #475569;border-radius:6px;background:#142337;color:#e2e8f0;font-size:12px;min-height:32px}
+#msXform select:disabled{opacity:.58}
+#msMate:not(:disabled){background:#0284c7}
+#msOverlay .ms-xform{scrollbar-width:thin;scrollbar-color:#486482 #162032}
+#msOverlay .ms-xform::-webkit-scrollbar{display:block;height:5px}
+#msOverlay .ms-xform::-webkit-scrollbar-thumb{background:#486482;border-radius:5px}
+@media(max-height:540px){
+  .ms-top{flex-wrap:nowrap;overflow-x:auto}
+  #msOverlay .ms-xform{min-height:29px;padding-block:1px}
+  #msOverlay .ms-btn{min-height:26px;padding-block:2px}
+  #msOverlay .ms-part{padding:1px}
+  #msOverlay .ms-tabs{padding-block:1px}
+  #msOverlay .ms-palette{padding-block:1px}
 }
 </style>
 <script src="https://cdn.jsdelivr.net/npm/blockly@11.2.2/blockly_compressed.js"></script>
@@ -288,7 +310,7 @@ body{height:100vh;height:100dvh;padding-top:env(safe-area-inset-top);padding-bot
 </head><body>
 <header>
 <button id="panelToggle">☰ パネル</button><button id="new">新規</button><button id="open">開く</button><button id="save">保存</button><button id="pack">競技パック保存</button><input type="file" id="file" accept=".lab3d,.arena3d" hidden>
-<button id="play">物理再生</button><button id="stop">停止</button><button id="reset">初期位置</button><button id="run">Python実行</button><button id="bMiniStudioTop" title="簡易ビルダー（テクニック/SPIKE/タイヤ/ホイール）">簡易ビルダー</button>
+<button id="play">物理再生</button><button id="stop">停止</button><button id="reset">初期位置</button><button id="run">Python実行</button><button id="mainKeys" title="ショートカット一覧">操作 ?</button><button id="bMiniStudioTop" title="簡易ビルダー（テクニック/SPIKE/タイヤ/ホイール）">簡易ビルダー</button>
 <select id="fps" aria-label="FPS上限"><option>30</option><option>45</option><option selected>60</option></select>
 </header>
 <aside>
@@ -301,6 +323,12 @@ body{height:100vh;height:100dvh;padding-top:env(safe-area-inset-top);padding-bot
   <button id="openExtSide">拡張機能</button>
 </div>
 <div id="tpl"></div>
+<details><summary>SPIKE 3系の関数を検索</summary>
+<input id="fnFilter" type="search" placeholder="例　move_tank、get_pixel" style="width:100%">
+<div id="fnList" style="max-height:200px;overflow:auto;overflow-wrap:anywhere;font:12px/1.6 monospace"></div>
+<a href="https://spike.legoeducation.com/prime/help/lls-help-python" target="_blank" rel="noopener">LEGO 公式ヘルプ</a>
+<p style="font-size:11px">温度・識別子・生データは仮想値です。画像や音は簡易表現です。</p></details>
+<button id="openSource">.py を読み込む</button><input id="sourceFile" type="file" accept=".py,text/x-python" hidden>
 <div style="display:flex;gap:4px;margin:4px 0">
   <button id="openBlocks" class="open-ide-btn">⚡ SPIKE エディタを開く（ブロック / Python）</button>
   <button id="clearGraphBtn">グラフ消去</button>
@@ -317,7 +345,7 @@ body{height:100vh;height:100dvh;padding-top:env(safe-area-inset-top);padding-bot
     <label style="margin-top:4px">音を鳴らす<input type="checkbox" id="sound"></label>
   </div>
 </div>
-<div id="graphBox" hidden><canvas id="graphCanvas" width="272" height="110"></canvas></div>
+<div id="pyDevices"></div><div id="graphBox" hidden><canvas id="graphCanvas" width="272" height="110"></canvas></div>
 <pre id="log"></pre>
 <details><summary>APIリファレンス（押すと挿入）</summary><div id="api"></div></details>
 </div>
@@ -456,7 +484,7 @@ body{height:100vh;height:100dvh;padding-top:env(safe-area-inset-top);padding-bot
           <button id="spConClear" class="sp-top-btn" style="flex:1">クリア</button>
           <button id="spConCopy" class="sp-top-btn" style="flex:1">コピー</button>
         </div>
-        <pre id="spConsole"></pre>
+        <div id="spDevices"></div><pre id="spConsole"></pre>
       </div>
       <div id="spTabKb" class="sp-side-body" hidden>
         <input id="spKbSearch" class="sp-kb-search" type="search" placeholder="APIを検索… (例: motor, color, huskylens)">
@@ -517,7 +545,7 @@ body{height:100vh;height:100dvh;padding-top:env(safe-area-inset-top);padding-bot
     <span class="ms-title">簡易ビルダー（Technic / SPIKE）</span>
     <button id="msSnap" class="ms-btn" aria-pressed="true" title="ピンや軸を接続。Altを押したままドラッグで一時解除">スナップ ON</button>
     <button id="msGridBtn"  class="ms-btn" title="移動スナップ切替">8mm</button>
-    <button id="msUndo" class="ms-btn" title="元に戻す">↶ 戻す</button>
+    <button id="msKeys" class="ms-btn">操作一覧 ?</button><button id="msRedo" class="ms-btn">↷ やり直す</button><button id="msUndo" class="ms-btn" title="元に戻す">↶ 戻す</button>
     <button id="msRealBtn" class="ms-btn primary" title="セット別の収録数を確認">収録情報</button>
     <button id="msThemeBtn" class="ms-btn" title="Studio背景の明暗を切替">暗背景</button>
     <button id="msStarter" class="ms-btn" title="基本シャーシを読み込む">基本形</button>
@@ -532,7 +560,7 @@ body{height:100vh;height:100dvh;padding-top:env(safe-area-inset-top);padding-bot
     <button id="msRun" class="ms-btn primary">▶ 回す</button>
     <button id="msReverse" class="ms-btn">逆転</button>
     <input id="msRPM" type="range" min="-120" max="120" step="5" value="30" aria-label="回転速度 rpm" style="width:108px;flex:none">
-    <button class="ms-btn" id="msChain" title="二組のリンクを連動させる作例。戻すで復元">六節リンク</button>
+    <button class="ms-btn" id="msSpatial" title="直交する2本のピンを使った自由振動の作例">立体リンク</button><button class="ms-btn" id="msChain" title="二組のリンクを連動させる作例。戻すで復元">六節リンク</button>
     <button class="ms-btn" id="msArm" title="走行用モーター2個とアーム用モーター1個。戻すで復元">アーム作例</button>
     <button class="ms-btn" id="msBevel" title="直角伝達の作例に切替。戻すで復元できます">直角ギア作例</button>
     <span id="msDriveInfo" aria-live="off"></span><button id="msExample" class="ms-btn" style="margin-left:auto" title="ギアの作例に切替。戻すで復元できます">ギア作例</button>
@@ -558,7 +586,9 @@ body{height:100vh;height:100dvh;padding-top:env(safe-area-inset-top);padding-bot
   </div>
   <div class="ms-bottom">
     <div id="msXform" class="ms-xform">
-      <button class="ms-btn" id="msEnd" hidden title="使う端を切り替える">両端</button>
+      <select id="msEnd" aria-label="動かす部品の接続点" style="flex:none;width:164px"></select>
+      <select id="msTarget" aria-label="相手の接続点" style="flex:none;width:205px"></select>
+      <button class="ms-btn" id="msMate">接続</button>
       <div class="ms-grp" id="msJoint" hidden>
         <button class="ms-btn" id="msCycle" hidden></button><span id="msDepth"></span>
         <button class="ms-btn" id="msIn">押し込む</button>
@@ -585,6 +615,7 @@ body{height:100vh;height:100dvh;padding-top:env(safe-area-inset-top);padding-bot
       </div>
     </div>
     <div id="msTabs" class="ms-tabs"><select id="msSet" aria-label="セット選択" class="ms-btn"><option value="">両セット</option><option value="45678">基本 45678</option><option value="45681">拡張 45681</option></select>
+      <input id="msFind" type="search" aria-label="部品を検索" placeholder="部品名・番号  /" style="width:130px;flex:none;background:#f8fafc;color:#142337;border-radius:7px">
       <button class="ms-tab active" data-mscat="spike">SPIKE</button>
       <button class="ms-tab" data-mscat="wheel">タイヤ/ベルト</button>
       <button class="ms-tab" data-mscat="gear">ギア</button>
@@ -627,9 +658,9 @@ _clip = lambda v, a, b: max(a, min(b, v))
 _sg = lambda v: -1 if v < 0 else 1
 
 def _pidx(p):
-    if isinstance(p, str):
-        return P.index(p.upper())
-    return int(p)
+    n=P.index(p.upper()) if isinstance(p,str) else int(p)
+    if not 0<=n<len(P): raise ValueError('ポートは A〜F の範囲で指定してください')
+    return n
 
 class _Job:
     def __init__(s, i):
@@ -637,11 +668,12 @@ class _Job:
     def __await__(s):
         while s.i not in _s()['done']:
             yield from asyncio.sleep(.005).__await__()
-        return 0
+        return _s().get('result',{}).get(str(s.i),0)
 
 def _cmd(ports, ms=None):
+    for name,*_ in ports: _duty.pop(_pidx(name),None)
     _n[0] += 1
-    _send(type='cmd', id=_n[0], ports=ports, ms=ms)
+    _send(type='cmd', id=_n[0], ports=ports, ms=ms, options=_motion_opts)
     return _Job(_n[0])
 
 def _get(kind, p):
@@ -654,9 +686,9 @@ def _get(kind, p):
 # ===================== motor (3系) =====================
 _off = {}
 _stop_action = {}
-def _pos(p): return _s()['motors'][P[_pidx(p)]][0]
+def _pos(p): return _get('motors',p)[0]
 def rel(p): return round(_pos(p) - _off.get(_pidx(p), 0))
-def absp(p): return (round(_pos(p)) + 180) % 360 - 180
+def absp(p): return (round(_pos(p)) + 179) % 360 - 179
 def m_run(p, velocity, *, acceleration=1000, **kw):
     _cmd([[P[_pidx(p)], velocity, None]])
 def m_stop(p, *, stop=1, **kw):
@@ -674,8 +706,15 @@ def m_rabs(p, position, velocity, *, direction=2, stop=1, acceleration=1000, dec
     elif direction == 3: d = d - 360 if d <= 180 and d else d
     return m_rfd(p, d, abs(velocity))
 def m_rreset(p, position=0): _off[_pidx(p)] = _pos(p) - position
-def m_duty(p, pwm): m_run(p, _clip(int(pwm), -100, 100) * 10)
-def m_get_duty(p): return round(_s()['motors'][P[_pidx(p)]][1] / 10)
+_duty={}
+def m_duty(p, pwm):
+    i=_pidx(p)
+    pwm=_clip(int(pwm),-10000,10000)
+    m_run(i, pwm*(1050 if _s()['ids'][P[i]]==49 else 810)/10000)
+    _duty[i]=pwm
+def m_get_duty(p):
+    i=_pidx(p)
+    return _duty.get(i,_clip(round(_get('motors',i)[1]*10000/(1050 if _s()['ids'][P[i]]==49 else 810)),-10000,10000))
 
 motor = _mod('motor',
     run=m_run, stop=m_stop, run_for_time=m_rft, run_for_degrees=m_rfd,
@@ -689,7 +728,9 @@ motor = _mod('motor',
 
 # ===================== motor_pair (3系) =====================
 _pairs = {}
-def pair(i, l, r): _pairs[i] = (P[_pidx(l)], P[_pidx(r)])
+def pair(i, l, r):
+    if i not in (0,1,2) or _pidx(l)==_pidx(r): raise ValueError('pair')
+    _pairs[i] = (P[_pidx(l)], P[_pidx(r)])
 def _st(s, v):
     if not -100 <= s <= 100:
         raise ValueError('steering は -100〜100 で指定してください')
@@ -702,7 +743,7 @@ def tank_time(i, l, r, duration, **kw):
     return _cmd([[_pairs[i][0], l, None], [_pairs[i][1], r, None]], duration)
 def tank_deg(i, degrees, l, r, **kw):
     top = max(abs(l), abs(r)) or 1
-    return _cmd([[p, v * _sg(degrees), abs(degrees * v / top)] for p, v in zip(_pairs[i], (l, r)) if v])
+    return _cmd([[p, v * _sg(degrees), abs(degrees * v / top)] for p, v in zip(_pairs[i], (l, r)) ])
 
 _mod('motor_pair',
     PAIR_1=0, PAIR_2=1, PAIR_3=2,
@@ -742,7 +783,7 @@ _mod('distance_sensor',
 _mod('force_sensor',
     force=lambda p: _get('force', p),
     raw=lambda p: _get('force', p) * 10,
-    pressed=lambda p: _get('force', p) > 0)
+    pressed=lambda p: bool(_get('pressed', p)))
 
 _mod('device',
     ready=lambda p: any(P[_pidx(p)] in _s()[k] for k in ('motors', 'color', 'dist', 'force', 'vision')),
@@ -771,7 +812,7 @@ _mod('huskylens', blocks=_hl_blocks, count=_hl_count, get_block=_hl_get_block, H
 # ===================== hub (3系) =====================
 _yaw = [0]
 def _wrap(a): return (a + 1800) % 3600 - 1800
-def reset_yaw(angle=0): _yaw[0] = _s()['tilt'][0] - angle
+def reset_yaw(angle=0): _reset_heading(angle)
 
 def _get_gesture():
     ax, ay, az = _s()['acc']
@@ -780,18 +821,28 @@ def _get_gesture():
     if mag > 2200: return 2 # SHAKEN
     return -1
 
+_face=[0]
+_tap_offset=[0]
 def _up_face():
-    _, pitch, roll = _s()['tilt']
-    if abs(pitch) > 550: return 0 if pitch < 0 else 2  # FRONT / BACK
-    if abs(roll) > 550: return 3 if roll > 0 else 1    # RIGHT / LEFT
-    return 4  # TOP
+    return _s()['up']
 
 led = [0] * 25
-def _led(): _send(type='led', px=led)
-def show(px):
+_orientation=[0]
+def _led():
+    pixels=list(led)
+    for _ in range(_orientation[0]%4):
+        pixels=[pixels[(4-x)*5+y] for y in range(5) for x in range(5)]
+    _send(type='led',px=pixels)
+def _orient(top):
+    _orientation[0]=top
+    _led()
+_mod('orientation',UP=0,RIGHT=1,DOWN=2,LEFT=3)
+def show(pixels):
+    px=pixels
     led[:] = (list(px) + [0]*25)[:25]
     _led()
-def set_pixel(x, y, v=100):
+def set_pixel(x, y, intensity=100):
+    v=intensity
     if 0 <= x < 5 and 0 <= y < 5:
         led[y * 5 + x] = _clip(int(v), 0, 100)
         _led()
@@ -839,27 +890,42 @@ light = _mod('light', POWER=0, CONNECT=1, color=_set_light_color)
 ms = _mod('motion_sensor',
     tilt_angles=lambda: (_wrap(_s()['tilt'][0] - _yaw[0]), *_s()['tilt'][1:]),
     reset_yaw=reset_yaw,
-    acceleration=lambda raw_unfiltered=False: tuple(_s()['acc']),
-    angular_velocity=lambda raw_unfiltered=False: tuple(_s()['gyro']),
+    acceleration=lambda raw_unfiltered=False: tuple(_s()['rawAcc' if raw_unfiltered else 'acc']),
+    angular_velocity=lambda raw_unfiltered=False: tuple(_s()['rawGyro' if raw_unfiltered else 'gyro']),
     stable=lambda: _s()['stable'],
-    gesture=lambda: _get_gesture(),
+    gesture=lambda: _s()['gesture'] if _s()['gesture']>=0 else _get_gesture(),
+    tap_count=lambda: _s()['taps']-_tap_offset[0],
+    reset_tap_count=lambda: _tap_offset.__setitem__(0,_s()['taps']),
     up_face=lambda: _up_face(),
-    get_yaw_face=lambda: 4,
-    set_yaw_face=lambda face: None,
-    quaternion=lambda: (1000, 0, 0, 0),
-    FRONT=0, LEFT=1, BACK=2, RIGHT=3, TOP=4, BOTTOM=5,
+    get_yaw_face=lambda: _face[0],
+    set_yaw_face=lambda up: _face.__setitem__(0,up),
+    quaternion=lambda: tuple(_s()["quat"]),
+    FRONT=1, LEFT=5, BACK=4, RIGHT=2, TOP=0, BOTTOM=3,
     TAPPED=0, DOUBLE_TAPPED=1, SHAKEN=2, FALLING=3, UNKNOWN=-1)
 
 lm = _mod('light_matrix',
     set_pixel=set_pixel, get_pixel=lambda x, y: led[y * 5 + x],
     show=show, clear=lambda: show([0]*25), write=write,
     show_image=lambda i: show([100 * int(c) for c in _IMG.get(i, _IMG[1])]),
-    set_orientation=lambda o: 0, get_orientation=lambda: 0,
+    set_orientation=_orient, get_orientation=lambda: _orientation[0],
     IMAGE_HAPPY=1, IMAGE_HEART=2, IMAGE_SAD=3, IMAGE_YES=4, IMAGE_NO=5,
     IMAGE_ARROW_N=6, IMAGE_ARROW_E=7, IMAGE_ARROW_S=8, IMAGE_ARROW_W=9,
     IMAGE_DIAMOND=10, IMAGE_SQUARE=11, IMAGE_TRIANGLE=12,
     IMAGE_SURPRISED=13, IMAGE_ASLEEP=14, IMAGE_DUCK=15, IMAGE_HOUSE=16, IMAGE_RABBIT=17, IMAGE_TORTOISE=18, IMAGE_PACMAN=19, IMAGE_GHOST=20, IMAGE_SWORD=21, IMAGE_UMBRELLA=22, IMAGE_SKULL=23, IMAGE_TARGET=24, IMAGE_MUSIC_QUAVER=25)
 
+
+_icons=[3,1,5,13,14,27,29,31,33,42,44,39,9,8,57,58,46,59,53,62,63,66,65,54,49]
+
+for name,value in list(vars(lm).items()):
+    if name.startswith('IMAGE_'): setattr(lm,name,_icons[value-1])
+def _image(image):
+    if image in _icons: show([100*int(c) for c in _IMG[_icons.index(image)+1]])
+    elif image==4: show([100*int(c) for c in '0000001010000001000101110'])
+    elif image==2: show([100*int(c) for c in '0000001010011100010000000'])
+    else: raise ValueError('この画像番号はシミュレーター未対応です')
+lm.show_image=_image
+lm.IMAGE_SMILE=4
+lm.IMAGE_HEART_SMALL=2
 btn = _mod('button', LEFT=1, RIGHT=2, pressed=lambda b: _s()['btn'][b - 1])
 def _beep(freq=440, duration=500, volume=100, **kw):
     _send(type='beep', f=freq, ms=duration, v=volume)
@@ -867,6 +933,34 @@ def _beep(freq=440, duration=500, volume=100, **kw):
 snd = _mod('sound', beep=_beep, stop=lambda: None, volume=lambda v=100: None)
 _mod('hub', port=port, light=light, motion_sensor=ms, light_matrix=lm, button=btn, sound=snd)
 
+# Keep the original positional forms and accept the public keyword names.
+def _names(module,names,aliases):
+    for name in names.split():
+        fn=getattr(module,name)
+        def wrapped(*args,_f=fn,**kwargs):
+            for public,internal in aliases.items():
+                if public in kwargs: kwargs[internal]=kwargs.pop(public)
+            return _f(*args,**kwargs)
+        setattr(module,name,wrapped)
+_names(motor,'run stop run_for_degrees run_for_time run_to_absolute_position run_to_relative_position absolute_position relative_position reset_relative_position velocity set_duty_cycle get_duty_cycle',{'port':'p'})
+_mp=sys.modules['motor_pair']
+_names(_mp,'pair',{'pair':'i','left_motor':'l','right_motor':'r'})
+_names(_mp,'unpair move move_for_time move_for_degrees stop',{'pair':'i'})
+_names(_mp,'move_tank move_tank_for_time move_tank_for_degrees',{'pair':'i','left_velocity':'l','right_velocity':'r'})
+_dev=sys.modules['device']
+def _device_id(port):
+    if not _dev.ready(port): raise OSError('未接続のポートです')
+    return _s()['ids'][P[_pidx(port)]]
+_dev.id=_dev.device_id=_device_id
+_dev.get_duty_cycle=motor.get_duty_cycle
+_dev.set_duty_cycle=lambda port,duty_cycle:m_duty(port,duty_cycle)
+for _module,_fields in [('color_sensor','reflection color rgbi hsv'),('force_sensor','pressed force raw'),('distance_sensor','distance show get_pixel set_pixel clear'),('device','ready')]:
+    _names(sys.modules[_module],_fields,{'port':'p'})
+_names(light,'color',{'light':'target','color':'col'})
+_names(sys.modules['distance_sensor'],'show',{'pixels':'px'})
+_names(btn,'pressed',{'button':'b'})
+for _name in ('port','light','motion_sensor','light_matrix','button','sound'):
+    sys.modules['hub.'+_name]=sys.modules[_name]
 # ===================== app (拡張機能: グラフ / サウンド) =====================
 def _lg_plot(col, x, y):
     key = str(col)
@@ -883,8 +977,9 @@ _appsnd = _mod('app.sound', play=lambda name, volume=100: _beep(523, 180, volume
 _mod('app', linegraph=_linegraph, bargraph=_bargraph, sound=_appsnd)
 
 # ===================== runloop / time / tracklab =====================
-async def sleep_ms(t): await asyncio.sleep(max(0, t) / 1000)
-async def until(fn, timeout=0):
+async def sleep_ms(duration): await asyncio.sleep(max(0, duration) / 1000)
+async def until(function, timeout=0):
+    fn=function
     t = time.monotonic()
     while not fn():
         if timeout and (time.monotonic() - t) * 1000 >= timeout:
@@ -897,6 +992,9 @@ time.ticks_ms = lambda: int(time.monotonic() * 1000)
 time.ticks_diff = lambda a, b: a - b
 time.ticks_add = lambda a, b: a + b
 time.sleep_ms = lambda t: time.sleep(max(0, t) / 1000)
+time.sleep_us = lambda t: time.sleep(max(0,t) / 1000000)
+time.ticks_us = lambda: int(time.monotonic()*1000000)
+sys.modules['utime']=time
 
 _mod('tracklab',
     center_of_mass=lambda: tuple(_s()['com']),
@@ -904,6 +1002,505 @@ _mod('tracklab',
     plot=lambda name, y, color='#0ea5e9': _send(type='graph', series=str(name), color=str(color), x=time.ticks_ms()/1000, y=float(y)),
     clear_graph=_lg_clear_all,
     log=lambda *args: print(*args))
+
+# Simulator endpoints. Hardware-only values remain local to this virtual hub.
+_hub=sys.modules['hub']
+_hub.device_uuid=lambda: _s()['uuid']
+_hub.hardware_id=lambda: 'TrackLab-virtual-prime'
+_hub.temperature=lambda: 250
+def _power_off():
+    _send(type='shutdown')
+    return 0
+_hub.power_off=_power_off
+
+def _raw(port):
+    p=P[_pidx(port)]
+    snap=_s()
+    if p in snap['motors']:
+        return (motor.get_duty_cycle(port),motor.velocity(port),rel(port),absp(port))
+    if p in snap['color']: return tuple(snap['color'][p]['rgbi'])
+    if p in snap['dist']: return (snap['dist'][p],)
+    if p in snap['force']: return (snap['force'][p]*10,)
+    if _pidx(port) in _grids: return tuple(c*101+i for c,i in _grids[_pidx(port)])
+    raise OSError('device not connected')
+_dev.data=_raw
+_ready_old=_dev.ready
+_dev.ready=lambda port: bool(_ready_old(port) or _pidx(port) in _grids)
+_dev.id=lambda port: 64 if _pidx(port) in _grids else _device_id(port)
+_dev.get_duty_cycle=lambda port:abs(m_get_duty(port))
+_dev.set_duty_cycle=lambda port,duty_cycle:m_duty(port,_clip(duty_cycle,0,10000))
+_grids={}
+def _grid(p):
+    return _grids.setdefault(_pidx(p),[(0,0)]*9)
+def _pix(x,y,n=3):
+    if not 0<=x<n or not 0<=y<n: raise ValueError('pixel outside matrix')
+    return y*n+x
+def _gridshow(port,pixels):
+    if len(pixels)!=9: raise ValueError('expected 9 pixels')
+    _grid(port)[:]=[(int(c),_clip(int(i),0,10)) for c,i in pixels]
+    _send(type='matrix',port=P[_pidx(port)],pixels=[[_COLOR_HEX.get(c,'#000000'),i] for c,i in _grid(port)])
+def _gridset(port,x,y,pixel):
+    data=_grid(port)[:]
+    data[_pix(x,y)]=pixel
+    _gridshow(port,data)
+_mod('color_matrix',show=_gridshow,clear=lambda port:_gridshow(port,[(0,0)]*9),
+     set_pixel=_gridset,get_pixel=lambda port,x,y:_grid(port)[_pix(x,y)])
+def _distshow(port,pixels):
+    if len(pixels)!=4: raise ValueError('expected 4 pixels')
+    _dp[_pidx(port)]=[_clip(int(i),0,100) for i in pixels]
+    _send(type='distance_lights',port=P[_pidx(port)],pixels=_dp[_pidx(port)])
+def _distset(port,x,y,intensity):
+    data=_dp.get(_pidx(port),[0]*4)[:]
+    data[_pix(x,y,2)]=intensity
+    _distshow(port,data)
+_ds=sys.modules['distance_sensor']
+_ds.show=_distshow
+_ds.set_pixel=_distset
+_ds.clear=lambda port:_distshow(port,[0]*4)
+_ds.get_pixel=lambda port,x,y:_dp.get(_pidx(port),[0]*4)[_pix(x,y,2)]
+
+# Orientation uses the simulator chassis basis, with Y vertical.
+def _angles():
+    yaw,pitch,roll=_s()['faces'][_face[0]]
+    return (_wrap(yaw-_yaw[0]),pitch,roll)
+def _setface(up):
+    if up not in range(6):return False
+    _face[0]=up
+    _yaw[0]=0
+    _send(type='heading',face=up,offset=0)
+    return True
+ms.set_yaw_face=_setface
+ms.tilt_angles=_angles
+def _reset_heading(angle):
+    _yaw[0]=_s()['faces'][_face[0]][0]-angle
+    _send(type='heading',face=_face[0],offset=_yaw[0])
+ms.reset_yaw=_reset_heading
+ms.up_face=lambda:_s()['up']
+ms.quaternion=lambda:tuple(map(float,_s()['quat']))
+def _orientation_set(top):
+    if top not in range(4):raise ValueError('orientation')
+    _orient(top)
+    return top
+lm.set_orientation=_orientation_set
+# Hand-designed glyph approximations on the simulated 5 x 5 display.
+_more={6:[0,10,0,7,24],7:[17,10,0,14,17],10:[0,10,0,31,6],11:[31,10,0,17,14],12:[0,10,0,31,0],
+ 28:[15,3,5,8,16],30:[16,8,5,3,15],32:[1,2,20,24,30],34:[30,24,20,2,1],
+ 35:[4,2,31,2,4],36:[4,8,31,8,4],37:[4,14,21,4,4],38:[4,4,21,14,4],
+ 40:[1,3,5,9,31],41:[21,10,21,10,21],43:[0,4,10,4,0],45:[0,14,10,14,0],
+ 47:[17,31,10,14,4],48:[4,6,4,12,12],50:[15,9,9,27,27],51:[21,21,14,4,4],
+ 52:[4,14,4,31,4],55:[27,31,14,14,14],56:[24,24,31,31,10],
+ 60:[17,27,14,27,17],61:[4,31,4,10,17],64:[10,6,4,28,20],67:[7,4,31,1,30]}
+def _draw_icon(image):
+    if image in _more:return show([100*((row>>j)&1) for row in _more[image] for j in range(4,-1,-1)])
+    if 15<=image<=26:
+        a=(image-15)*math.pi/6
+        points={(round(2+k*math.sin(a)),round(2-k*math.cos(a))) for k in range(3)}
+        return show([100*int((x,y) in points) for y in range(5) for x in range(5)])
+    return _image(image)
+lm.show_image=_draw_icon
+
+# Store graph values separately for each Python runner.
+_lines={}
+_bars={}
+def _plot(color,x,y):
+    _lines.setdefault(color,[]).append(float(y))
+    _lg_plot(color,x,y)
+def _erase(color):
+    _lines.pop(color,None)
+    _lg_clear(color)
+def _eraseall():
+    _lines.clear()
+    _lg_clear_all()
+async def _stat(color,op):
+    values=_lines.get(color,[])
+    return float(op(values)) if values else 0.0
+def _bar(color,value):
+    _bars[color]=float(value)
+    _send(type='bars',bars=[[_COLOR_HEX.get(c,'#4c87bb'),v] for c,v in _bars.items()])
+def _barclear():
+    _bars.clear()
+    _send(type='bars',bars=[])
+async def _barval(color):return _bars.get(color,0.0)
+def _panel(name,visible,fullscreen=False):
+    _send(type='panel',name=name,visible=visible,full=bool(fullscreen))
+_linegraph.plot=_plot
+_linegraph.clear=_erase
+_linegraph.clear_all=_eraseall
+_linegraph.get_average=lambda color:_stat(color,lambda v:sum(v)/len(v))
+_linegraph.get_last=lambda color:_stat(color,lambda v:v[-1])
+_linegraph.get_min=lambda color:_stat(color,min)
+_linegraph.get_max=lambda color:_stat(color,max)
+_bargraph.set_value=_bar
+_bargraph.change=lambda color,value:_bar(color,_bars.get(color,0)+value)
+_bargraph.clear_all=_barclear
+_bargraph.get_value=_barval
+_app=sys.modules['app']
+_app.display=_mod('app.display',text=lambda text:_send(type='display',value=str(text)),
+    image=lambda image:_send(type='display',image=int(image)))
+for _module,_panelname in [(_app.display,'display'),(_linegraph,'lines'),(_bargraph,'bars')]:
+    _module.show=lambda fullscreen=False,k=_panelname:_panel(k,True,fullscreen)
+    _module.hide=lambda k=_panelname:_panel(k,False)
+
+# Sound effects are synthesized locally; no device recordings are included.
+_audio_levels=[100,0,0]
+_hub_volume=[100]
+_audio_wait={}
+def _silence(source):
+    _send(type='mute',source=source)
+    for key,(wait,event) in list(_audio_wait.items()):
+        if key[0]==source:
+            wait.cancel()
+            if not event.done():event.set_result(motor.CANCELLED)
+            del _audio_wait[key]
+def _tone(freq=440,duration=500,volume=100,*,source='hub',channel=-1,**opts):
+    duration=max(0,int(duration))
+    key=(source,channel)
+    loop=asyncio.get_running_loop()
+    if channel==-2:key=(source,next((k for k in range(16) if (source,k) not in _audio_wait),0))
+    if key in _audio_wait:
+        handle,prior=_audio_wait.pop(key);handle.cancel()
+        if not prior.done():prior.set_result(motor.CANCELLED)
+    event=loop.create_future()
+    def done():
+        _audio_wait.pop(key,None)
+        if not event.done():event.set_result(motor.READY)
+    _audio_wait[key]=(loop.call_later(duration/1000,done),event)
+    _send(type='beep',source=source,channel=key[1],f=freq,ms=duration,v=volume*(_hub_volume[0]/100 if source=='hub' else 1),**opts)
+    return event
+snd.beep=_tone
+snd.stop=lambda:_silence('hub')
+snd.volume=lambda volume:_hub_volume.__setitem__(0,_clip(volume,0,100))
+def _attr(volume,pitch,pan):_audio_levels[:]=volume,pitch,pan
+def _effect(sound_name,volume=100,pitch=0,pan=0):
+    f=180+sum(ord(c) for c in str(sound_name))%520
+    return _tone(f*2**((pitch+_audio_levels[1])/120),260,volume*_audio_levels[0]/100,source='app',pan=pan+_audio_levels[2],decay=160,sustain=15)
+_appsnd.play=_effect
+_appsnd.set_attributes=_attr
+_appsnd.stop=lambda:_silence('app')
+def _instrument(instrument,note,duration):
+    _tone(440*2**((note-69)/12),duration,65,source='instrument',waveform=(instrument%3)+1,channel=-2,release=35)
+def _drum(drum):
+    _tone(65+drum*16,100,60,source='drum',waveform=3,decay=85,sustain=0,channel=-2)
+_app.music=_mod('app.music',play_instrument=_instrument,play_drum=_drum)
+
+_motion_opts={}
+def _motor_api(fn,args,opts):
+    global _motion_opts
+    prev=_motion_opts
+    _motion_opts=opts
+    try:
+        for key in ('acceleration','deceleration'):
+            if key in opts and not 1<=opts[key]<=10000: raise ValueError(key)
+        if opts.get('stop',1) not in range(6):raise ValueError('stop')
+        return fn(*args,**opts)
+    finally:_motion_opts=prev
+def _publish():
+    vars(sys.modules['app.display']).update({'IMAGE_ROBOT_1': 1, 'IMAGE_ROBOT_2': 2, 'IMAGE_ROBOT_3': 3, 'IMAGE_ROBOT_4': 4, 'IMAGE_ROBOT_5': 5, 'IMAGE_HUB_1': 6, 'IMAGE_HUB_2': 7, 'IMAGE_HUB_3': 8, 'IMAGE_HUB_4': 9, 'IMAGE_AMUSEMENT_PARK': 10, 'IMAGE_BEACH': 11, 'IMAGE_HAUNTED_HOUSE': 12, 'IMAGE_CARNIVAL': 13, 'IMAGE_BOOKSHELF': 14, 'IMAGE_PLAYGROUND': 15, 'IMAGE_MOON': 16, 'IMAGE_CAVE': 17, 'IMAGE_OCEAN': 18, 'IMAGE_POLAR_BEAR': 19, 'IMAGE_PARK': 20, 'IMAGE_RANDOM': 21})
+    vars(sys.modules['app.music']).update({'DRUM_BASS': 2, 'DRUM_BONGO': 13, 'DRUM_CABASA': 15, 'DRUM_CLAVES': 9, 'DRUM_CLOSED_HI_HAT': 6, 'DRUM_CONGA': 14, 'DRUM_COWBELL': 11, 'DRUM_CRASH_CYMBAL': 4, 'DRUM_CUICA': 18, 'DRUM_GUIRO': 16, 'DRUM_HAND_CLAP': 8, 'DRUM_OPEN_HI_HAT': 5, 'DRUM_SIDE_STICK': 3, 'DRUM_SNARE': 1, 'DRUM_TAMBOURINE': 7, 'DRUM_TRIANGLE': 12, 'DRUM_VIBRASLAP': 17, 'DRUM_WOOD_BLOCK': 10, 'INSTRUMENT_BASS': 6, 'INSTRUMENT_BASSOON': 14, 'INSTRUMENT_CELLO': 8, 'INSTRUMENT_CHOIR': 15, 'INSTRUMENT_CLARINET': 10, 'INSTRUMENT_ELECTRIC_GUITAR': 5, 'INSTRUMENT_ELECTRIC_PIANO': 2, 'INSTRUMENT_FLUTE': 12, 'INSTRUMENT_GUITAR': 4, 'INSTRUMENT_MARIMBA': 19, 'INSTRUMENT_MUSIC_BOX': 17, 'INSTRUMENT_ORGAN': 3, 'INSTRUMENT_PIANO': 1, 'INSTRUMENT_PIZZICATO': 7, 'INSTRUMENT_SAXOPHONE': 11, 'INSTRUMENT_STEEL_DRUM': 18, 'INSTRUMENT_SYNTH_LEAD': 20, 'INSTRUMENT_SYNTH_PAD': 21, 'INSTRUMENT_TROMBONE': 9, 'INSTRUMENT_VIBRAPHONE': 16, 'INSTRUMENT_WOODEN_FLUTE': 13})
+    vars(sys.modules['color']).update({'BLACK': 0, 'MAGENTA': 1, 'PURPLE': 2, 'BLUE': 3, 'AZURE': 4, 'TURQUOISE': 5, 'GREEN': 6, 'YELLOW': 7, 'ORANGE': 8, 'RED': 9, 'WHITE': 10, 'UNKNOWN': -1})
+    vars(sys.modules['hub.button']).update({'LEFT': 1, 'RIGHT': 2})
+    vars(sys.modules['hub.light']).update({'POWER': 0, 'CONNECT': 1})
+    vars(sys.modules['hub.light_matrix']).update({'IMAGE_HEART': 1, 'IMAGE_HEART_SMALL': 2, 'IMAGE_HAPPY': 3, 'IMAGE_SMILE': 4, 'IMAGE_SAD': 5, 'IMAGE_CONFUSED': 6, 'IMAGE_ANGRY': 7, 'IMAGE_ASLEEP': 8, 'IMAGE_SURPRISED': 9, 'IMAGE_SILLY': 10, 'IMAGE_FABULOUS': 11, 'IMAGE_MEH': 12, 'IMAGE_YES': 13, 'IMAGE_NO': 14, 'IMAGE_CLOCK12': 15, 'IMAGE_CLOCK1': 16, 'IMAGE_CLOCK2': 17, 'IMAGE_CLOCK3': 18, 'IMAGE_CLOCK4': 19, 'IMAGE_CLOCK5': 20, 'IMAGE_CLOCK6': 21, 'IMAGE_CLOCK7': 22, 'IMAGE_CLOCK8': 23, 'IMAGE_CLOCK9': 24, 'IMAGE_CLOCK10': 25, 'IMAGE_CLOCK11': 26, 'IMAGE_ARROW_N': 27, 'IMAGE_ARROW_NE': 28, 'IMAGE_ARROW_E': 29, 'IMAGE_ARROW_SE': 30, 'IMAGE_ARROW_S': 31, 'IMAGE_ARROW_SW': 32, 'IMAGE_ARROW_W': 33, 'IMAGE_ARROW_NW': 34, 'IMAGE_GO_RIGHT': 35, 'IMAGE_GO_LEFT': 36, 'IMAGE_GO_UP': 37, 'IMAGE_GO_DOWN': 38, 'IMAGE_TRIANGLE': 39, 'IMAGE_TRIANGLE_LEFT': 40, 'IMAGE_CHESSBOARD': 41, 'IMAGE_DIAMOND': 42, 'IMAGE_DIAMOND_SMALL': 43, 'IMAGE_SQUARE': 44, 'IMAGE_SQUARE_SMALL': 45, 'IMAGE_RABBIT': 46, 'IMAGE_COW': 47, 'IMAGE_MUSIC_CROTCHET': 48, 'IMAGE_MUSIC_QUAVER': 49, 'IMAGE_MUSIC_QUAVERS': 50, 'IMAGE_PITCHFORK': 51, 'IMAGE_XMAS': 52, 'IMAGE_PACMAN': 53, 'IMAGE_TARGET': 54, 'IMAGE_TSHIRT': 55, 'IMAGE_ROLLERSKATE': 56, 'IMAGE_DUCK': 57, 'IMAGE_HOUSE': 58, 'IMAGE_TORTOISE': 59, 'IMAGE_BUTTERFLY': 60, 'IMAGE_STICKFIGURE': 61, 'IMAGE_GHOST': 62, 'IMAGE_SWORD': 63, 'IMAGE_GIRAFFE': 64, 'IMAGE_SKULL': 65, 'IMAGE_UMBRELLA': 66, 'IMAGE_SNAKE': 67})
+    vars(sys.modules['hub.motion_sensor']).update({'TAPPED': 0, 'DOUBLE_TAPPED': 1, 'SHAKEN': 2, 'FALLING': 3, 'UNKNOWN': -1, 'TOP': 0, 'FRONT': 1, 'RIGHT': 2, 'BOTTOM': 3, 'BACK': 4, 'LEFT': 5})
+    vars(sys.modules['hub.port']).update({'A': 0, 'B': 1, 'C': 2, 'D': 3, 'E': 4, 'F': 5})
+    vars(sys.modules['hub.sound']).update({'ANY': -2, 'DEFAULT': -1, 'WAVEFORM_SINE': 1, 'WAVEFORM_SAWTOOTH': 3, 'WAVEFORM_SQUARE': 2, 'WAVEFORM_TRIANGLE': 1})
+    vars(sys.modules['motor']).update({'READY': 0, 'RUNNING': 1, 'STALLED': 2, 'CANCELLED': 3, 'ERROR': 4, 'DISCONNECTED': 5, 'COAST': 0, 'BRAKE': 1, 'HOLD': 2, 'CONTINUE': 3, 'SMART_COAST': 4, 'SMART_BRAKE': 5, 'CLOCKWISE': 0, 'COUNTERCLOCKWISE': 1, 'SHORTEST_PATH': 2, 'LONGEST_PATH': 3})
+    vars(sys.modules['motor_pair']).update({'PAIR_1': 0, 'PAIR_2': 1, 'PAIR_3': 2})
+    vars(sys.modules['orientation']).update({'UP': 0, 'RIGHT': 1, 'DOWN': 2, 'LEFT': 3})
+    motor.CANCELED=motor.CANCELLED
+    _impl['app.bargraph.change']=sys.modules['app.bargraph'].change
+    def change(color, value): _impl['app.bargraph.change'](color,value)
+    sys.modules['app.bargraph'].change=change
+    _impl['app.bargraph.clear_all']=sys.modules['app.bargraph'].clear_all
+    def clear_all(): _impl['app.bargraph.clear_all']()
+    sys.modules['app.bargraph'].clear_all=clear_all
+    _impl['app.bargraph.get_value']=sys.modules['app.bargraph'].get_value
+    def get_value(color): return _impl['app.bargraph.get_value'](color)
+    sys.modules['app.bargraph'].get_value=get_value
+    _impl['app.bargraph.hide']=sys.modules['app.bargraph'].hide
+    def hide(): _impl['app.bargraph.hide']()
+    sys.modules['app.bargraph'].hide=hide
+    _impl['app.bargraph.set_value']=sys.modules['app.bargraph'].set_value
+    def set_value(color, value): _impl['app.bargraph.set_value'](color,value)
+    sys.modules['app.bargraph'].set_value=set_value
+    _impl['app.bargraph.show']=sys.modules['app.bargraph'].show
+    def show(fullscreen): _impl['app.bargraph.show'](fullscreen)
+    sys.modules['app.bargraph'].show=show
+    _impl['app.display.hide']=sys.modules['app.display'].hide
+    def hide(): _impl['app.display.hide']()
+    sys.modules['app.display'].hide=hide
+    _impl['app.display.image']=sys.modules['app.display'].image
+    def image(image): _impl['app.display.image'](image)
+    sys.modules['app.display'].image=image
+    _impl['app.display.show']=sys.modules['app.display'].show
+    def show(fullscreen): _impl['app.display.show'](fullscreen)
+    sys.modules['app.display'].show=show
+    _impl['app.display.text']=sys.modules['app.display'].text
+    def text(text): _impl['app.display.text'](text)
+    sys.modules['app.display'].text=text
+    _impl['app.linegraph.clear']=sys.modules['app.linegraph'].clear
+    def clear(color): _impl['app.linegraph.clear'](color)
+    sys.modules['app.linegraph'].clear=clear
+    _impl['app.linegraph.clear_all']=sys.modules['app.linegraph'].clear_all
+    def clear_all(): _impl['app.linegraph.clear_all']()
+    sys.modules['app.linegraph'].clear_all=clear_all
+    _impl['app.linegraph.get_average']=sys.modules['app.linegraph'].get_average
+    def get_average(color): return _impl['app.linegraph.get_average'](color)
+    sys.modules['app.linegraph'].get_average=get_average
+    _impl['app.linegraph.get_last']=sys.modules['app.linegraph'].get_last
+    def get_last(color): return _impl['app.linegraph.get_last'](color)
+    sys.modules['app.linegraph'].get_last=get_last
+    _impl['app.linegraph.get_max']=sys.modules['app.linegraph'].get_max
+    def get_max(color): return _impl['app.linegraph.get_max'](color)
+    sys.modules['app.linegraph'].get_max=get_max
+    _impl['app.linegraph.get_min']=sys.modules['app.linegraph'].get_min
+    def get_min(color): return _impl['app.linegraph.get_min'](color)
+    sys.modules['app.linegraph'].get_min=get_min
+    _impl['app.linegraph.hide']=sys.modules['app.linegraph'].hide
+    def hide(): _impl['app.linegraph.hide']()
+    sys.modules['app.linegraph'].hide=hide
+    _impl['app.linegraph.plot']=sys.modules['app.linegraph'].plot
+    def plot(color, x, y): _impl['app.linegraph.plot'](color,x,y)
+    sys.modules['app.linegraph'].plot=plot
+    _impl['app.linegraph.show']=sys.modules['app.linegraph'].show
+    def show(fullscreen): _impl['app.linegraph.show'](fullscreen)
+    sys.modules['app.linegraph'].show=show
+    _impl['app.music.play_drum']=sys.modules['app.music'].play_drum
+    def play_drum(drum): _impl['app.music.play_drum'](drum)
+    sys.modules['app.music'].play_drum=play_drum
+    _impl['app.music.play_instrument']=sys.modules['app.music'].play_instrument
+    def play_instrument(instrument, note, duration): _impl['app.music.play_instrument'](instrument,note,duration)
+    sys.modules['app.music'].play_instrument=play_instrument
+    _impl['app.sound.play']=sys.modules['app.sound'].play
+    def play(sound_name, volume = 100, pitch = 0, pan = 0): return _impl['app.sound.play'](sound_name,volume,pitch,pan)
+    sys.modules['app.sound'].play=play
+    _impl['app.sound.set_attributes']=sys.modules['app.sound'].set_attributes
+    def set_attributes(volume, pitch, pan): _impl['app.sound.set_attributes'](volume,pitch,pan)
+    sys.modules['app.sound'].set_attributes=set_attributes
+    _impl['app.sound.stop']=sys.modules['app.sound'].stop
+    def stop(): _impl['app.sound.stop']()
+    sys.modules['app.sound'].stop=stop
+    _impl['color_matrix.clear']=sys.modules['color_matrix'].clear
+    def clear(port): _impl['color_matrix.clear'](port)
+    sys.modules['color_matrix'].clear=clear
+    _impl['color_matrix.get_pixel']=sys.modules['color_matrix'].get_pixel
+    def get_pixel(port, x, y): return _impl['color_matrix.get_pixel'](port,x,y)
+    sys.modules['color_matrix'].get_pixel=get_pixel
+    _impl['color_matrix.set_pixel']=sys.modules['color_matrix'].set_pixel
+    def set_pixel(port, x, y, pixel): _impl['color_matrix.set_pixel'](port,x,y,pixel)
+    sys.modules['color_matrix'].set_pixel=set_pixel
+    _impl['color_matrix.show']=sys.modules['color_matrix'].show
+    def show(port, pixels): _impl['color_matrix.show'](port,pixels)
+    sys.modules['color_matrix'].show=show
+    _impl['color_sensor.color']=sys.modules['color_sensor'].color
+    def color(port): return _impl['color_sensor.color'](port)
+    sys.modules['color_sensor'].color=color
+    _impl['color_sensor.reflection']=sys.modules['color_sensor'].reflection
+    def reflection(port): return _impl['color_sensor.reflection'](port)
+    sys.modules['color_sensor'].reflection=reflection
+    _impl['color_sensor.rgbi']=sys.modules['color_sensor'].rgbi
+    def rgbi(port): return _impl['color_sensor.rgbi'](port)
+    sys.modules['color_sensor'].rgbi=rgbi
+    _impl['device.data']=sys.modules['device'].data
+    def data(port): return _impl['device.data'](port)
+    sys.modules['device'].data=data
+    _impl['device.id']=sys.modules['device'].id
+    def id(port): return _impl['device.id'](port)
+    sys.modules['device'].id=id
+    _impl['device.get_duty_cycle']=sys.modules['device'].get_duty_cycle
+    def get_duty_cycle(port): return _impl['device.get_duty_cycle'](port)
+    sys.modules['device'].get_duty_cycle=get_duty_cycle
+    _impl['device.ready']=sys.modules['device'].ready
+    def ready(port): return _impl['device.ready'](port)
+    sys.modules['device'].ready=ready
+    _impl['device.set_duty_cycle']=sys.modules['device'].set_duty_cycle
+    def set_duty_cycle(port, duty_cycle): _impl['device.set_duty_cycle'](port,duty_cycle)
+    sys.modules['device'].set_duty_cycle=set_duty_cycle
+    _impl['distance_sensor.clear']=sys.modules['distance_sensor'].clear
+    def clear(port): _impl['distance_sensor.clear'](port)
+    sys.modules['distance_sensor'].clear=clear
+    _impl['distance_sensor.distance']=sys.modules['distance_sensor'].distance
+    def distance(port): return _impl['distance_sensor.distance'](port)
+    sys.modules['distance_sensor'].distance=distance
+    _impl['distance_sensor.get_pixel']=sys.modules['distance_sensor'].get_pixel
+    def get_pixel(port, x, y): return _impl['distance_sensor.get_pixel'](port,x,y)
+    sys.modules['distance_sensor'].get_pixel=get_pixel
+    _impl['distance_sensor.set_pixel']=sys.modules['distance_sensor'].set_pixel
+    def set_pixel(port, x, y, intensity): _impl['distance_sensor.set_pixel'](port,x,y,intensity)
+    sys.modules['distance_sensor'].set_pixel=set_pixel
+    _impl['distance_sensor.show']=sys.modules['distance_sensor'].show
+    def show(port, pixels): _impl['distance_sensor.show'](port,pixels)
+    sys.modules['distance_sensor'].show=show
+    _impl['force_sensor.force']=sys.modules['force_sensor'].force
+    def force(port): return _impl['force_sensor.force'](port)
+    sys.modules['force_sensor'].force=force
+    _impl['force_sensor.pressed']=sys.modules['force_sensor'].pressed
+    def pressed(port): return _impl['force_sensor.pressed'](port)
+    sys.modules['force_sensor'].pressed=pressed
+    _impl['force_sensor.raw']=sys.modules['force_sensor'].raw
+    def raw(port): return _impl['force_sensor.raw'](port)
+    sys.modules['force_sensor'].raw=raw
+    _impl['hub.button.pressed']=sys.modules['hub.button'].pressed
+    def pressed(button): return _impl['hub.button.pressed'](button)
+    sys.modules['hub.button'].pressed=pressed
+    _impl['hub.light.color']=sys.modules['hub.light'].color
+    def color(light, color): _impl['hub.light.color'](light,color)
+    sys.modules['hub.light'].color=color
+    _impl['hub.light_matrix.clear']=sys.modules['hub.light_matrix'].clear
+    def clear(): _impl['hub.light_matrix.clear']()
+    sys.modules['hub.light_matrix'].clear=clear
+    _impl['hub.light_matrix.get_orientation']=sys.modules['hub.light_matrix'].get_orientation
+    def get_orientation(): return _impl['hub.light_matrix.get_orientation']()
+    sys.modules['hub.light_matrix'].get_orientation=get_orientation
+    _impl['hub.light_matrix.get_pixel']=sys.modules['hub.light_matrix'].get_pixel
+    def get_pixel(x, y): return _impl['hub.light_matrix.get_pixel'](x,y)
+    sys.modules['hub.light_matrix'].get_pixel=get_pixel
+    _impl['hub.light_matrix.set_orientation']=sys.modules['hub.light_matrix'].set_orientation
+    def set_orientation(top): return _impl['hub.light_matrix.set_orientation'](top)
+    sys.modules['hub.light_matrix'].set_orientation=set_orientation
+    _impl['hub.light_matrix.set_pixel']=sys.modules['hub.light_matrix'].set_pixel
+    def set_pixel(x, y, intensity): _impl['hub.light_matrix.set_pixel'](x,y,intensity)
+    sys.modules['hub.light_matrix'].set_pixel=set_pixel
+    _impl['hub.light_matrix.show']=sys.modules['hub.light_matrix'].show
+    def show(pixels): _impl['hub.light_matrix.show'](pixels)
+    sys.modules['hub.light_matrix'].show=show
+    _impl['hub.light_matrix.show_image']=sys.modules['hub.light_matrix'].show_image
+    def show_image(image): _impl['hub.light_matrix.show_image'](image)
+    sys.modules['hub.light_matrix'].show_image=show_image
+    _impl['hub.light_matrix.write']=sys.modules['hub.light_matrix'].write
+    def write(text, intensity = 100, time_per_character = 500): return _impl['hub.light_matrix.write'](text,intensity,time_per_character)
+    sys.modules['hub.light_matrix'].write=write
+    _impl['hub.motion_sensor.acceleration']=sys.modules['hub.motion_sensor'].acceleration
+    def acceleration(raw_unfiltered=False): return _impl['hub.motion_sensor.acceleration'](raw_unfiltered)
+    sys.modules['hub.motion_sensor'].acceleration=acceleration
+    _impl['hub.motion_sensor.angular_velocity']=sys.modules['hub.motion_sensor'].angular_velocity
+    def angular_velocity(raw_unfiltered=False): return _impl['hub.motion_sensor.angular_velocity'](raw_unfiltered)
+    sys.modules['hub.motion_sensor'].angular_velocity=angular_velocity
+    _impl['hub.motion_sensor.gesture']=sys.modules['hub.motion_sensor'].gesture
+    def gesture(): return _impl['hub.motion_sensor.gesture']()
+    sys.modules['hub.motion_sensor'].gesture=gesture
+    _impl['hub.motion_sensor.get_yaw_face']=sys.modules['hub.motion_sensor'].get_yaw_face
+    def get_yaw_face(): return _impl['hub.motion_sensor.get_yaw_face']()
+    sys.modules['hub.motion_sensor'].get_yaw_face=get_yaw_face
+    _impl['hub.motion_sensor.quaternion']=sys.modules['hub.motion_sensor'].quaternion
+    def quaternion(): return _impl['hub.motion_sensor.quaternion']()
+    sys.modules['hub.motion_sensor'].quaternion=quaternion
+    _impl['hub.motion_sensor.reset_tap_count']=sys.modules['hub.motion_sensor'].reset_tap_count
+    def reset_tap_count(): _impl['hub.motion_sensor.reset_tap_count']()
+    sys.modules['hub.motion_sensor'].reset_tap_count=reset_tap_count
+    _impl['hub.motion_sensor.reset_yaw']=sys.modules['hub.motion_sensor'].reset_yaw
+    def reset_yaw(angle): _impl['hub.motion_sensor.reset_yaw'](angle)
+    sys.modules['hub.motion_sensor'].reset_yaw=reset_yaw
+    _impl['hub.motion_sensor.set_yaw_face']=sys.modules['hub.motion_sensor'].set_yaw_face
+    def set_yaw_face(up): return _impl['hub.motion_sensor.set_yaw_face'](up)
+    sys.modules['hub.motion_sensor'].set_yaw_face=set_yaw_face
+    _impl['hub.motion_sensor.stable']=sys.modules['hub.motion_sensor'].stable
+    def stable(): return _impl['hub.motion_sensor.stable']()
+    sys.modules['hub.motion_sensor'].stable=stable
+    _impl['hub.motion_sensor.tap_count']=sys.modules['hub.motion_sensor'].tap_count
+    def tap_count(): return _impl['hub.motion_sensor.tap_count']()
+    sys.modules['hub.motion_sensor'].tap_count=tap_count
+    _impl['hub.motion_sensor.tilt_angles']=sys.modules['hub.motion_sensor'].tilt_angles
+    def tilt_angles(): return _impl['hub.motion_sensor.tilt_angles']()
+    sys.modules['hub.motion_sensor'].tilt_angles=tilt_angles
+    _impl['hub.motion_sensor.up_face']=sys.modules['hub.motion_sensor'].up_face
+    def up_face(): return _impl['hub.motion_sensor.up_face']()
+    sys.modules['hub.motion_sensor'].up_face=up_face
+    _impl['hub.sound.beep']=sys.modules['hub.sound'].beep
+    def beep(freq = 440, duration = 500, volume = 100, *, attack = 0, decay = 0, sustain = 100, release = 0, transition = 10, waveform = 1, channel = -1): return _impl['hub.sound.beep'](freq,duration,volume,attack=attack,decay=decay,sustain=sustain,release=release,transition=transition,waveform=waveform,channel=channel)
+    sys.modules['hub.sound'].beep=beep
+    _impl['hub.sound.stop']=sys.modules['hub.sound'].stop
+    def stop(): _impl['hub.sound.stop']()
+    sys.modules['hub.sound'].stop=stop
+    _impl['hub.sound.volume']=sys.modules['hub.sound'].volume
+    def volume(volume): _impl['hub.sound.volume'](volume)
+    sys.modules['hub.sound'].volume=volume
+    _impl['hub.device_uuid']=sys.modules['hub'].device_uuid
+    def device_uuid(): return _impl['hub.device_uuid']()
+    sys.modules['hub'].device_uuid=device_uuid
+    _impl['hub.hardware_id']=sys.modules['hub'].hardware_id
+    def hardware_id(): return _impl['hub.hardware_id']()
+    sys.modules['hub'].hardware_id=hardware_id
+    _impl['hub.power_off']=sys.modules['hub'].power_off
+    def power_off(): return _impl['hub.power_off']()
+    sys.modules['hub'].power_off=power_off
+    _impl['hub.temperature']=sys.modules['hub'].temperature
+    def temperature(): return _impl['hub.temperature']()
+    sys.modules['hub'].temperature=temperature
+    _impl['motor.absolute_position']=sys.modules['motor'].absolute_position
+    def absolute_position(port): return _impl['motor.absolute_position'](port)
+    sys.modules['motor'].absolute_position=absolute_position
+    _impl['motor.get_duty_cycle']=sys.modules['motor'].get_duty_cycle
+    def get_duty_cycle(port): return _impl['motor.get_duty_cycle'](port)
+    sys.modules['motor'].get_duty_cycle=get_duty_cycle
+    _impl['motor.relative_position']=sys.modules['motor'].relative_position
+    def relative_position(port): return _impl['motor.relative_position'](port)
+    sys.modules['motor'].relative_position=relative_position
+    _impl['motor.reset_relative_position']=sys.modules['motor'].reset_relative_position
+    def reset_relative_position(port, position): _impl['motor.reset_relative_position'](port,position)
+    sys.modules['motor'].reset_relative_position=reset_relative_position
+    _impl['motor.run']=sys.modules['motor'].run
+    def run(port, velocity, *, acceleration = 1000): _motor_api(_impl['motor.run'],[port,velocity],dict(acceleration=acceleration))
+    sys.modules['motor'].run=run
+    _impl['motor.run_for_degrees']=sys.modules['motor'].run_for_degrees
+    def run_for_degrees(port, degrees, velocity, *, stop = 1, acceleration = 1000, deceleration = 1000): return _motor_api(_impl['motor.run_for_degrees'],[port,degrees,velocity],dict(stop=stop,acceleration=acceleration,deceleration=deceleration))
+    sys.modules['motor'].run_for_degrees=run_for_degrees
+    _impl['motor.run_for_time']=sys.modules['motor'].run_for_time
+    def run_for_time(port, duration, velocity, *, stop = 1, acceleration = 1000, deceleration = 1000): return _motor_api(_impl['motor.run_for_time'],[port,duration,velocity],dict(stop=stop,acceleration=acceleration,deceleration=deceleration))
+    sys.modules['motor'].run_for_time=run_for_time
+    _impl['motor.run_to_absolute_position']=sys.modules['motor'].run_to_absolute_position
+    def run_to_absolute_position(port, position, velocity, *, direction = 2, stop = 1, acceleration = 1000, deceleration = 1000): return _motor_api(_impl['motor.run_to_absolute_position'],[port,position,velocity],dict(direction=direction,stop=stop,acceleration=acceleration,deceleration=deceleration))
+    sys.modules['motor'].run_to_absolute_position=run_to_absolute_position
+    _impl['motor.run_to_relative_position']=sys.modules['motor'].run_to_relative_position
+    def run_to_relative_position(port, position, velocity, *, stop = 1, acceleration = 1000, deceleration = 1000): return _motor_api(_impl['motor.run_to_relative_position'],[port,position,velocity],dict(stop=stop,acceleration=acceleration,deceleration=deceleration))
+    sys.modules['motor'].run_to_relative_position=run_to_relative_position
+    _impl['motor.set_duty_cycle']=sys.modules['motor'].set_duty_cycle
+    def set_duty_cycle(port, pwm): _impl['motor.set_duty_cycle'](port,pwm)
+    sys.modules['motor'].set_duty_cycle=set_duty_cycle
+    _impl['motor.stop']=sys.modules['motor'].stop
+    def stop(port, *, stop = 1): _motor_api(_impl['motor.stop'],[port],dict(stop=stop))
+    sys.modules['motor'].stop=stop
+    _impl['motor.velocity']=sys.modules['motor'].velocity
+    def velocity(port): return _impl['motor.velocity'](port)
+    sys.modules['motor'].velocity=velocity
+    _impl['motor_pair.move']=sys.modules['motor_pair'].move
+    def move(pair, steering, *, velocity = 360, acceleration = 1000): _motor_api(_impl['motor_pair.move'],[pair,steering],dict(velocity=velocity,acceleration=acceleration))
+    sys.modules['motor_pair'].move=move
+    _impl['motor_pair.move_for_degrees']=sys.modules['motor_pair'].move_for_degrees
+    def move_for_degrees(pair, degrees, steering, *, velocity = 360, stop = 1, acceleration = 1000, deceleration = 1000): return _motor_api(_impl['motor_pair.move_for_degrees'],[pair,degrees,steering],dict(velocity=velocity,stop=stop,acceleration=acceleration,deceleration=deceleration))
+    sys.modules['motor_pair'].move_for_degrees=move_for_degrees
+    _impl['motor_pair.move_for_time']=sys.modules['motor_pair'].move_for_time
+    def move_for_time(pair, duration, steering, *, velocity = 360, stop = 1, acceleration = 1000, deceleration = 1000): return _motor_api(_impl['motor_pair.move_for_time'],[pair,duration,steering],dict(velocity=velocity,stop=stop,acceleration=acceleration,deceleration=deceleration))
+    sys.modules['motor_pair'].move_for_time=move_for_time
+    _impl['motor_pair.move_tank']=sys.modules['motor_pair'].move_tank
+    def move_tank(pair, left_velocity, right_velocity, *, acceleration = 1000): _motor_api(_impl['motor_pair.move_tank'],[pair,left_velocity,right_velocity],dict(acceleration=acceleration))
+    sys.modules['motor_pair'].move_tank=move_tank
+    _impl['motor_pair.move_tank_for_degrees']=sys.modules['motor_pair'].move_tank_for_degrees
+    def move_tank_for_degrees(pair, degrees, left_velocity, right_velocity, *, stop = 1, acceleration = 1000, deceleration = 1000): return _motor_api(_impl['motor_pair.move_tank_for_degrees'],[pair,degrees,left_velocity,right_velocity],dict(stop=stop,acceleration=acceleration,deceleration=deceleration))
+    sys.modules['motor_pair'].move_tank_for_degrees=move_tank_for_degrees
+    _impl['motor_pair.move_tank_for_time']=sys.modules['motor_pair'].move_tank_for_time
+    def move_tank_for_time(pair, left_velocity, right_velocity, duration, *, stop = 1, acceleration = 1000, deceleration = 1000): return _motor_api(_impl['motor_pair.move_tank_for_time'],[pair,left_velocity,right_velocity,duration],dict(stop=stop,acceleration=acceleration,deceleration=deceleration))
+    sys.modules['motor_pair'].move_tank_for_time=move_tank_for_time
+    _impl['motor_pair.pair']=sys.modules['motor_pair'].pair
+    def pair(pair, left_motor, right_motor): _impl['motor_pair.pair'](pair,left_motor,right_motor)
+    sys.modules['motor_pair'].pair=pair
+    _impl['motor_pair.stop']=sys.modules['motor_pair'].stop
+    def stop(pair, *, stop = 1): _motor_api(_impl['motor_pair.stop'],[pair],dict(stop=stop))
+    sys.modules['motor_pair'].stop=stop
+    _impl['motor_pair.unpair']=sys.modules['motor_pair'].unpair
+    def unpair(pair): _impl['motor_pair.unpair'](pair)
+    sys.modules['motor_pair'].unpair=unpair
+    _impl['runloop.run']=sys.modules['runloop'].run
+    def run(*functions): _impl['runloop.run'](*functions)
+    sys.modules['runloop'].run=run
+    _impl['runloop.sleep_ms']=sys.modules['runloop'].sleep_ms
+    def sleep_ms(duration): return _impl['runloop.sleep_ms'](duration)
+    sys.modules['runloop'].sleep_ms=sleep_ms
+    _impl['runloop.until']=sys.modules['runloop'].until
+    def until(function, timeout = 0): return _impl['runloop.until'](function,timeout)
+    sys.modules['runloop'].until=until
+_impl={}
+_publish()
 
 # ===================== 旧 SPIKE App 2系 (spike モジュール) =====================
 _NAMES2 = {0: 'black', 1: 'violet', 2: 'violet', 3: 'blue', 4: 'cyan', 5: 'cyan', 6: 'green', 7: 'yellow', 8: 'orange', 9: 'red', 10: 'white'}
@@ -977,7 +1574,7 @@ class PrimeHub:
         s.light_matrix = N(
             write=write, off=lm.clear,
             set_pixel=lambda x, y, brightness=100: set_pixel(x, y, brightness),
-            show_image=lambda image, brightness=100: lm.show_image(_IMG2.get(str(image).upper(), 1)))
+            show_image=lambda image, brightness=100: lm.show_image(_icons[_IMG2.get(str(image).upper(), 1)-1]))
         s.speaker = N(
             beep=lambda note=60, seconds=0.2: _beep(round(440 * 2**((note - 69) / 12)), seconds * 1000),
             start_beep=lambda note=60: _beep(round(440 * 2**((note - 69) / 12)), 400),
@@ -991,7 +1588,7 @@ class PrimeHub:
             get_yaw_angle=yaw, reset_yaw_angle=lambda: reset_yaw(0),
             get_pitch_angle=lambda: round(_s()['tilt'][1] / 10),
             get_roll_angle=lambda: round(_s()['tilt'][2] / 10),
-            get_orientation=lambda: ['front','leftside','back','rightside','up','down'][_up_face()],
+            get_orientation=lambda: ['up','front','rightside','down','back','leftside'][_up_face()],
             get_gesture=lambda: {0:'tapped',1:'doubletapped',2:'shaken',3:'falling'}.get(_get_gesture()),
             was_gesture=lambda g: False,
             wait_for_new_gesture=lambda: asyncio.sleep(0.2))
@@ -1033,7 +1630,7 @@ class ColorSensor:
 
 class ForceSensor:
     def __init__(s, port): s.p = _i(port)
-    def is_pressed(s): return _get('force', s.p) > 0
+    def is_pressed(s): return bool(_get('pressed', s.p))
     def get_force_newton(s): return _get('force', s.p) / 10
     def get_force_percentage(s): return _get('force', s.p)
     def wait_until_pressed(s): return until(s.is_pressed)
@@ -1095,6 +1692,47 @@ class _Yield(ast.NodeTransformer):
 def _is_v2_source(src):
     return bool(re.search(r'^\s*(from|import)\s+spike\b', src, re.M))
 
+def _blocking_calls(tree):
+    # A standalone movement in a straight-line script finishes before the
+    # next statement. Leave tasks in async functions and assignments intact.
+    async_names={'run_for_time','run_for_degrees','run_to_relative_position','run_to_absolute_position',
+      'move_for_time','move_for_degrees','move_tank_for_time','move_tank_for_degrees','sleep_ms','until','write','beep','play'}
+    aliases={}
+    time_names={'time','utime'}
+    sleeps={}
+    for n in tree.body:
+        if isinstance(n,ast.Import):
+            time_names.update(a.asname or a.name for a in n.names if a.name in ('time','utime'))
+        if isinstance(n,ast.ImportFrom) and n.module in ('time','utime'):
+            for a in n.names:sleeps[a.asname or a.name]=a.name
+        if isinstance(n,ast.ImportFrom):
+            for a in n.names: aliases[a.asname or a.name]=a.name
+    class Timers(ast.NodeTransformer):
+        def visit_FunctionDef(self,n):return n
+        def visit_ClassDef(self,n):return n
+        def visit_Expr(self,n):
+            if isinstance(n.value,ast.Call) and n.value.args:
+                f=n.value.func
+                k=sleeps.get(f.id) if isinstance(f,ast.Name) else None
+                if isinstance(f,ast.Attribute) and isinstance(f.value,ast.Name) and f.value.id in time_names:k=f.attr
+                if k in ('sleep','sleep_ms','sleep_us'):
+                    delay=ast.BinOp(n.value.args[0],ast.Div(),ast.Constant({'sleep':1,'sleep_ms':1000,'sleep_us':1000000}[k]))
+                    n.value=ast.copy_location(ast.Await(ast.Call(ast.Name('_timer_',ast.Load()),[delay],[])),n.value)
+            return n
+    tree=Timers().visit(tree)
+    class Sequential(ast.NodeTransformer):
+        def visit_AsyncFunctionDef(self,n): return n
+        def visit_FunctionDef(self,n): return n
+        def visit_ClassDef(self,n): return n
+        def visit_Expr(self,n):
+            if isinstance(n.value,ast.Call):
+                f=n.value.func
+                name=f.attr if isinstance(f,ast.Attribute) else aliases.get(getattr(f,'id',''))
+                if name in async_names:
+                    n.value=ast.copy_location(ast.Await(ast.Call(ast.Name('_aw_',ast.Load()),[n.value],[])),n.value)
+            return n
+    return ast.fix_missing_locations(Sequential().visit(tree))
+
 async def _run(src):
     _tasks.clear()
     _mode[0] = 'v2' if _is_v2_source(src) else 'v3'
@@ -1103,9 +1741,10 @@ async def _run(src):
         print('SPIKE App 2系として実行します（HUSKYLENS 利用可）')
         tree = _Await().visit(tree)
     else:
+        tree=_blocking_calls(tree)
         print('SPIKE App 3系として実行します（HUSKYLENS 利用可）')
     tree = _Yield().visit(tree)
-    c = eval(compile(tree, 'program.py', 'exec', flags=ast.PyCF_ALLOW_TOP_LEVEL_AWAIT), {'__name__': '__main__', '_aw_': _aw})
+    c = eval(compile(tree, 'program.py', 'exec', flags=ast.PyCF_ALLOW_TOP_LEVEL_AWAIT), {'__name__': '__main__', '_aw_': _aw, '_timer_':asyncio.sleep})
     if inspect.iscoroutine(c):
         await c
     if _tasks:
@@ -1262,13 +1901,15 @@ function makeRobot(body, data) {
       const v=new THREE.Vector3(),q=new THREE.Quaternion();
       const tracks=data.model.motion.map(n=>({...n,p:new THREE.Vector3(...n.pivot),a:new THREE.Vector3(...n.axis),last:0}));
       skin.frustumCulled=false;
-      g.syncDrive=pos=>{
+      g.syncDrive=(pos,poses)=>{
         let changed=false;
         for(const t of tracks){
-          const deg=pos?.[t.port]||0;if(deg===t.last)continue;
+          const pose=poses?.get(t.index);
+          const deg=pos?.[t.port]||0;if(!pose&&deg===t.last)continue;
           t.last=deg;changed=true;
           const f=followPath(t.path,deg*Math.PI/180,t.ratio),shift=new THREE.Vector3(...f.slice(1));
-          q.setFromAxisAngle(t.a,f[0]);
+          if(pose){q.copy(pose.q);shift.copy(pose.shift)}
+          else q.setFromAxisAngle(t.a,f[0]);
           for(const [start,count] of t.ranges){
             for(let i=start*3;i<(start+count)*3;i+=3){
               v.fromArray(base,i).sub(t.p).applyQuaternion(q).add(t.p).add(shift).toArray(position.array,i);
@@ -1337,7 +1978,7 @@ function buildItems(list) {
 }
 
 function step(dt, pre) {
-  for (let n = 0; n < 4; n++) { pre(dt / 4); physics.step(dt / 4); } // すり抜け対策のサブステップ
+  for (let n = 0; n < 4; n++) { pre(dt / 4); for(const i of items)if(i.rt)updateTips(i); physics.step(dt / 4); for(const i of items)if(i.rt)samplePhysics(i,dt/4); } // すり抜け対策のサブステップ
   for (const { mesh: m, body: b } of items) {
     if (!b) continue;
     if (b.position.y < -40) b.sleep();
@@ -1346,7 +1987,7 @@ function step(dt, pre) {
 }
 
 return { U, scene, physics, buildField, buildItems, step, setFloorTexture,
-  get items() { return items; }, get floorTexture() { return floorTexture; } };
+  get surfaces(){return statics.map(x=>x.mesh).filter(m=>m?.isMesh)}, get items() { return items; }, get floorTexture() { return floorTexture; } };
 })();
 
 const showToast=(t,ms=2400)=>{const e=document.getElementById('toastMsg');if(!e)return;e.textContent=t;e.classList.add('show');clearTimeout(showToast._t);showToast._t=setTimeout(()=>e.classList.remove('show'),ms);};
@@ -1643,7 +2284,7 @@ function loop(now) {
   if (item) helper.setFromObject(item.mesh);
   const draw = dirty || viewChanged || playing || tab === 'wire'; // 変化がなければ描き直さない
   renderer.shadowMap.needsUpdate = dirty; dirty = false;
-  if(draw)for(const it of W.items)it.mesh.syncDrive?.(it.rt?.pos);
+  if(draw)for(const it of W.items)it.mesh.syncDrive?.(it.rt?.pos,it.rt?.flex?.poses);
   if (draw) renderer.render(W.scene, camera);
   viewChanged = false;
   frames++;
@@ -1705,6 +2346,23 @@ function setup(){
     b.allowSleep=false; b.collisionFilterGroup=2;
     b.shapes.slice(1).forEach(s=>s.material=zero);
     const rt=item.rt={pos:{},cmd:{},load:[0,0],contact:[0,0],arms:{}};
+    rt.prevV=b.velocity.clone();rt.accelVector=vec([0,98.1,0]);rt.smoothA=rt.accelVector.clone();rt.smoothW=b.angularVelocity.clone();
+    rt.tips=allByRole(d,'force').map(p=>{
+      const shape=new CANNON.Sphere(.05),i=b.shapes.length;shape.material=zero;
+      const {origin,dir}=mountFrame(item,p);
+      b.addShape(shape,vec(origin.addScaledVector(dir,-.05).toArray()));
+      return {p,i,shape,load:0,pressed:false};
+    });
+    rt.flex=hingeRig(d.model?.flex?structuredClone(d.model.flex):null,10);
+    if(rt.flex){
+      for(const {row,b:part} of rt.flex.bars.values()){
+        if(row.anchor)continue;
+        const proxy=new CANNON.Body({type:CANNON.Body.KINEMATIC,material:zero,collisionFilterGroup:2,collisionFilterMask:~2});
+        proxy.addShape(new CANNON.Box(vec(row.size).scale(.48)),vec([0,0,0]),new CANNON.Quaternion(...row.rot));
+        proxy.position.copy(b.pointToWorldFrame(part.position.scale(.1)));
+        W.physics.addBody(proxy);arms.push(proxy);part.proxy=proxy;
+      }
+    }
     rt.links=(d.model?.linkages||[]).map(l=>{
       const body=new CANNON.Body({type:CANNON.Body.KINEMATIC,material:zero,collisionFilterGroup:2,collisionFilterMask:~2});
       const yaw=new CANNON.Quaternion();yaw.setFromAxisAngle(vec([0,1,0]),l.yaw);
@@ -1756,6 +2414,69 @@ function setup(){
     }
   }
 }
+// Local rigid-body world. One unit is 10 mm; positions in the saved rig
+// are builder millimetres or simulator decimetres. Pivots share a world
+// location but each hinge stores its own direction in the rest pose.
+function hingeRig(spec,unit){
+  if(!spec?.bars.length)return null;
+  const cv=a=>new CANNON.Vec3(...a), V=a=>cv(a).scale(unit);
+  const world=new CANNON.World({gravity:cv([0,-981,0])});
+  world.solver.iterations=40;world.solver.tolerance=1e-8;
+  const bars=new Map(),poses=new Map();
+  for(const row of spec.bars){
+    const home=V(row.center);
+    const b=new CANNON.Body({mass:row.anchor?0:Math.max(1,row.grams),type:row.anchor?CANNON.Body.KINEMATIC:CANNON.Body.DYNAMIC,
+      position:home,angularDamping:.65,linearDamping:.18});
+    const orientation=new CANNON.Quaternion(...row.rot);
+    const size=V(row.size).scale(.48);
+    b.addShape(new CANNON.Box(size),new CANNON.Vec3(),orientation);
+    world.addBody(b);bars.set(row.id,{b,home,row});
+  }
+  for(const e of spec.joints){
+    const a=bars.get(e.a),b=bars.get(e.b),p=V(e.p),n=cv(e.n);
+    const joint=new CANNON.HingeConstraint(a.b,b.b,{pivotA:p.vsub(a.home),pivotB:p.vsub(b.home),axisA:n,axisB:n,collideConnected:false});
+    world.addConstraint(joint);
+  }
+  const floor=new CANNON.Body({mass:0,shape:new CANNON.Plane()});
+  floor.quaternion.setFromEuler(-Math.PI/2,0,0);world.addBody(floor);
+  let clock=0;
+  function step(dt,angles,base){
+    const up=cv([0,1,0]);
+    if(base){
+      base.quaternion.inverse().vmult(up,up);
+      floor.position.copy(up.scale(-base.position.y*unit));
+      floor.quaternion.setFromVectors(cv([0,0,1]),up);floor.aabbNeedsUpdate=true;
+    }
+    world.gravity.copy(up.scale(-981));
+    const h=1/480;
+    clock+=Math.min(dt,.08);
+    const count=Math.floor(clock/h+1e-7);clock-=count*h;
+    for(let k=0;k<count;k++){
+      for(const {row,b,home} of bars.values()){
+        if(!row.anchor||!row.driver)continue;
+        const d=row.driver,target=angles[d.port]||0,from=row.lastAngle||0;
+        const angle=from+(target-from)/(count-k);
+        const f=followPath(d.path,angle,d.ratio),q=new CANNON.Quaternion(),p=V(d.pivot);
+        q.setFromAxisAngle(cv(d.axis),f[0]);
+        const dest=q.vmult(home.vsub(p)).vadd(p).vadd(V(f.slice(1)));
+        b.velocity.copy(dest.vsub(b.position).scale(1/h));
+        b.angularVelocity.copy(cv(d.axis).scale((f[0]-(row.lastPhase||0))/h));
+        row.lastAngle=angle;row.lastPhase=f[0];
+      }
+      world.step(h);
+    }
+    for(const {row,b,home} of bars.values()){
+      const q=new THREE.Quaternion(b.quaternion.x,b.quaternion.y,b.quaternion.z,b.quaternion.w);
+      const shift=new THREE.Vector3(...b.position.vsub(b.quaternion.vmult(home)).toArray()).multiplyScalar(1/unit);
+      const pose={q,shift};
+      if(!row.anchor)poses.set(row.id,pose);
+      for(const pin of row.pins)poses.set(pin,pose);
+    }
+    return poses;
+  }
+  return {step,bars,poses,world};
+}
+
 function followPath(path,angle,ratio){
   if(!path)return [angle*ratio,0,0,0];
   const points=angle<0?path.minus:path.plus;
@@ -1868,7 +2589,8 @@ function tread(item,role,i,h,shape,o,n){
     const drag=load?(load.external+load.friction*(Math.abs(a.speed)<.05?1.25:1))/Math.max(.0001,(MOTORS[d.ports[p].motor]?.[0]||.12)*d.volt/7.3):0;
     const capacity=Math.max(0,1-Math.max(0,Math.sign(target-a.speed)*a.speed/Math.max(.001,m.free)));
     const gain=m.stall/r/Math.max(.001,m.free*r);
-    const pull=(target-a.speed)*r*gain/(1+gain*h/inertia);
+    const idle=rt.py&&!cmd&&[0,4].includes(rt.settings?.[p]?.stop);
+    const pull=idle?0:(target-a.speed)*r*gain/(1+gain*h/inertia);
     const opposing=pull*target>0?drag:0;
     const force=Math.sign(pull)*Math.min(Math.abs(pull),m.stall/r*Math.max(0,capacity-opposing));
     driveForce+=force;
@@ -1907,9 +2629,22 @@ function drive(h){
       const spec=motorSpec(d,c),free=spec.free/Math.abs(spec.ratio);
       const speeds=rt.speeds??={};rt.pos??={};
       const links=rt.links.filter(l=>l.port===p),angle=(rt.pos[p]||0)*Math.PI/180,cmd=rt.cmd[p]||0;
-      const tau=linkTorque(item,links,angle);
+      let tau=linkTorque(item,links,angle);
+      if(rt.flex){
+        const nodes=rt.flex.bars,ports=new Map();
+        for(const {row} of nodes.values())if(row.driver)ports.set(row.id,row.driver);
+        for(const e of d.model.flex.joints)for(const [a,b] of [[e.a,e.b],[e.b,e.a]])if(ports.has(a)&&!ports.has(b)&&!nodes.get(b).row.anchor)ports.set(b,ports.get(a));
+        for(const [id,driver] of ports){
+          const {row,b:link}=nodes.get(id);if(row.anchor||driver.port!==p)continue;
+          const arm=link.position.scale(.1).vsub(vec(driver.pivot));
+          tau+=b.vectorToWorldFrame(arm).cross(vec([0,-.0981*row.grams,0])).dot(b.vectorToWorldFrame(vec(driver.axis)))*driver.ratio/100;
+        }
+      }
       const state=loadedDrive({...load,external:load.external+Math.max(0,-Math.sign(cmd)*tau)},spec.stall*Math.abs(spec.ratio),free,cmd*free,speeds[p]||0,h);
-      if(links.length&&!cmd)state.speed=0;
+      if(links.length&&!cmd){
+        if(rt.py&&[0,4].includes(rt.settings?.[p]?.stop))state.speed=((speeds[p]||0)+tau*h/.0004)*Math.exp(-3*h);
+        else state.speed=0;
+      }
       let next=angle+state.speed*h;
       const limits=links[0]?.limits;
       if(limits&&(next<limits[0]||next>limits[1])){
@@ -1947,6 +2682,7 @@ function drive(h){
       for(const p of ps){ // 同じ側のモーターは駆動力を合算
         const m=motorSpec(d,d.ports[p]);
         if(rt.pos) rt.pos[p]=(rt.pos[p]??0)+vf/r/m.ratio*h*180/Math.PI;
+        if(rt.py&&!rt.cmd[p]&&[0,4].includes(rt.settings?.[p]?.stop))continue;
         const target=(rt.cmd[p]??0)*m.free*Math.sign(m.ratio)*r;
         const want=(target-vf)*k/ps.length;
         const load=d.model?.loads?.[p];
@@ -1960,6 +2696,18 @@ function drive(h){
       const S=Math.max(-max,Math.min(max,-v.dot(side)*k));
       b.applyForce(fwd.scale(F).vadd(side.scale(S)),rel);
     });
+    if(rt.flex){
+      const angles=Object.fromEntries(PORTS.map(p=>[p,(rt.pos[p]||0)*Math.PI/180]));
+      rt.flex.step(h,angles,b);
+      for(const {b:part,home,row} of rt.flex.bars.values()){
+        const o=part.proxy;if(!o)continue;
+        const pt=b.pointToWorldFrame(part.position.scale(.1));
+        b.getVelocityAtWorldPoint(pt,o.velocity);o.velocity.vadd(b.vectorToWorldFrame(part.velocity.scale(.1)),o.velocity);
+        b.angularVelocity.vadd(b.vectorToWorldFrame(part.angularVelocity),o.angularVelocity);
+        o.position.copy(pt);b.quaternion.mult(part.quaternion,o.quaternion);o.aabbNeedsUpdate=true;
+        b.applyTorque(b.vectorToWorldFrame(part.position.vsub(home).scale(.1)).cross(vec([0,-.0981*row.grams,0])));
+      }
+    }
     for(const p in rt.arms) moveArm(item,p,h);
   }
 }
@@ -1970,8 +2718,12 @@ function telemetry(){
   const d=item.data, b=item.body;
   if(arrow.visible){
     const c=d.ports[port];
+    if(['distance','color','force'].includes(c.role)){
+      const frame=worldFrame(item,port);arrow.position.copy(frame.origin);arrow.setDirection(frame.dir);
+    }else{
     arrow.position.copy(item.mesh.localToWorld(new THREE.Vector3(...c.pos).divideScalar(100)));
     arrow.setDirection((c.role==='vision'?huskyBasis(c).dir:new THREE.Vector3(...AXES[c.dir])).applyQuaternion(item.mesh.quaternion));
+    }
   }
   let M=d.mass; const s=(d.model?.balance?.center||[0,0,0]).map(x=>x*M);
   for(const p in item.rt.arms){
@@ -2001,6 +2753,10 @@ function telemetry(){
     }
     t+=String.fromCharCode(10)+'アーム '+p+'  '+((item.rt.pos[p]||0)*l.ratio).toFixed(1)+'°　Q / E';
   }
+  if(item.rt.flex)t+=String.fromCharCode(10)+'自由関節 '+item.rt.flex.world.constraints.length+' 軸';
+  const live=readSensors(item);
+  t+='\nヨー '+displayAngles(item,live)[0]/10+'°　角速度 Z '+live.gyro[2]/10+' °/s';
+  for(const p of PORTS){const value=sensorText(live,p);if(value)t+='\n'+p+'　'+value}
   $('tele').textContent=t;
 }
 function wire(){
@@ -2019,6 +2775,8 @@ function wire(){
   sel('役割',ROLES,c.role,v=>c.role=v);
   ['X','Y','Z'].forEach((a,k)=>field(`位置 ${a} (mm)`,c.pos,String(k)));
   sel('向き',Object.keys(AXES),c.dir,v=>c.dir=v);
+  const hint={color:'受光面から床まで約16 mmを目安に、床を読む場合は下向き（−Y）に設定します。',distance:'センサー正面から50〜2000 mm。範囲外はPythonで−1、距離ブロックで200 cmです。',force:'位置はボタンの先端です。車体より外に出し、押される面を物体に向けてください。'};
+  if(hint[c.role])box.append(hint[c.role]);
   if(c.role==='vision'){
     const angRow=(label,key,min,max)=>{
       const l=document.createElement('label');
@@ -2081,6 +2839,18 @@ for(const [id,name] of [['tabEdit','edit'],['tabWire','wire'],['tabPy','py'],['t
 
 // ===== Python 実行 (ステップ3) =====
 const TEMPLATE={
+  '立体リンク(3系)':`from hub import port
+import motor, runloop
+
+async def main():
+    await runloop.sleep_ms(900)
+    await motor.run_for_degrees(port.C, 35, 80)
+    await runloop.sleep_ms(600)
+    await motor.run_for_degrees(port.C, -35, 80)
+    await runloop.sleep_ms(1200)
+
+runloop.run(main())
+`,
   '六節リンク(3系)':`from hub import port
 import motor, runloop
 
@@ -2148,13 +2918,34 @@ while True:
     error = col.get_reflected_light() - 50
     pair.start(steering=max(-100, min(100, error)), speed=20)
 `};
+const primeSignatures=["app.bargraph.change(color, value) → None", "app.bargraph.clear_all() → None", "app.bargraph.get_value(color) → Awaitable", "app.bargraph.hide() → None", "app.bargraph.set_value(color, value) → None", "app.bargraph.show(fullscreen) → None", "app.display.hide() → None", "app.display.image(image) → None", "app.display.show(fullscreen) → None", "app.display.text(text) → None", "app.linegraph.clear(color) → None", "app.linegraph.clear_all() → None", "app.linegraph.get_average(color) → Awaitable", "app.linegraph.get_last(color) → Awaitable", "app.linegraph.get_max(color) → Awaitable", "app.linegraph.get_min(color) → Awaitable", "app.linegraph.hide() → None", "app.linegraph.plot(color, x, y) → None", "app.linegraph.show(fullscreen) → None", "app.music.play_drum(drum) → None", "app.music.play_instrument(instrument, note, duration) → None", "app.sound.play(sound_name, volume = 100, pitch = 0, pan = 0) → Awaitable", "app.sound.set_attributes(volume, pitch, pan) → None", "app.sound.stop() → None", "color_matrix.clear(port) → None", "color_matrix.get_pixel(port, x, y) → tuple[int, int]", "color_matrix.set_pixel(port, x, y, pixel) → None", "color_matrix.show(port, pixels) → None", "color_sensor.color(port) → int", "color_sensor.reflection(port) → int", "color_sensor.rgbi(port) → tuple[int, int, int, int]", "device.data(port) → tuple[int]", "device.id(port) → int", "device.get_duty_cycle(port) → int", "device.ready(port) → bool", "device.set_duty_cycle(port, duty_cycle) → None", "distance_sensor.clear(port) → None", "distance_sensor.distance(port) → int", "distance_sensor.get_pixel(port, x, y) → int", "distance_sensor.set_pixel(port, x, y, intensity) → None", "distance_sensor.show(port, pixels) → None", "force_sensor.force(port) → int", "force_sensor.pressed(port) → bool", "force_sensor.raw(port) → int", "hub.button.pressed(button) → int", "hub.light.color(light, color) → None", "hub.light_matrix.clear() → None", "hub.light_matrix.get_orientation() → int", "hub.light_matrix.get_pixel(x, y) → int", "hub.light_matrix.set_orientation(top) → int", "hub.light_matrix.set_pixel(x, y, intensity) → None", "hub.light_matrix.show(pixels) → None", "hub.light_matrix.show_image(image) → None", "hub.light_matrix.write(text, intensity = 100, time_per_character = 500) → Awaitable", "hub.motion_sensor.acceleration(raw_unfiltered=False) → tuple[int, int, int]", "hub.motion_sensor.angular_velocity(raw_unfiltered=False) → tuple[int, int, int]", "hub.motion_sensor.gesture() → int", "hub.motion_sensor.get_yaw_face() → int", "hub.motion_sensor.quaternion() → tuple[float, float, float, float]", "hub.motion_sensor.reset_tap_count() → None", "hub.motion_sensor.reset_yaw(angle) → None", "hub.motion_sensor.set_yaw_face(up) → bool", "hub.motion_sensor.stable() → bool", "hub.motion_sensor.tap_count() → int", "hub.motion_sensor.tilt_angles() → tuple[int, int, int]", "hub.motion_sensor.up_face() → int", "hub.sound.beep(freq = 440, duration = 500, volume = 100, *, attack = 0, decay = 0, sustain = 100, release = 0, transition = 10, waveform = 1, channel = -1) → Awaitable", "hub.sound.stop() → None", "hub.sound.volume(volume) → None", "hub.device_uuid() → str", "hub.hardware_id() → str", "hub.power_off() → int", "hub.temperature() → int", "motor.absolute_position(port) → int", "motor.get_duty_cycle(port) → int", "motor.relative_position(port) → int", "motor.reset_relative_position(port, position) → None", "motor.run(port, velocity, *, acceleration = 1000) → None", "motor.run_for_degrees(port, degrees, velocity, *, stop = 1, acceleration = 1000, deceleration = 1000) → Awaitable", "motor.run_for_time(port, duration, velocity, *, stop = 1, acceleration = 1000, deceleration = 1000) → Awaitable", "motor.run_to_absolute_position(port, position, velocity, *, direction = 2, stop = 1, acceleration = 1000, deceleration = 1000) → Awaitable", "motor.run_to_relative_position(port, position, velocity, *, stop = 1, acceleration = 1000, deceleration = 1000) → Awaitable", "motor.set_duty_cycle(port, pwm) → None", "motor.stop(port, *, stop = 1) → None", "motor.velocity(port) → int", "motor_pair.move(pair, steering, *, velocity = 360, acceleration = 1000) → None", "motor_pair.move_for_degrees(pair, degrees, steering, *, velocity = 360, stop = 1, acceleration = 1000, deceleration = 1000) → Awaitable", "motor_pair.move_for_time(pair, duration, steering, *, velocity = 360, stop = 1, acceleration = 1000, deceleration = 1000) → Awaitable", "motor_pair.move_tank(pair, left_velocity, right_velocity, *, acceleration = 1000) → None", "motor_pair.move_tank_for_degrees(pair, degrees, left_velocity, right_velocity, *, stop = 1, acceleration = 1000, deceleration = 1000) → Awaitable", "motor_pair.move_tank_for_time(pair, left_velocity, right_velocity, duration, *, stop = 1, acceleration = 1000, deceleration = 1000) → Awaitable", "motor_pair.pair(pair, left_motor, right_motor) → None", "motor_pair.stop(pair, *, stop = 1) → None", "motor_pair.unpair(pair) → None", "runloop.run(*functions) → None", "runloop.sleep_ms(duration) → Awaitable", "runloop.until(function, timeout = 0) → Awaitable"];
+$('fnFilter').oninput=()=>{
+  const q=$('fnFilter').value.toLowerCase().trim();
+  $('fnList').replaceChildren(...primeSignatures.filter(s=>s.toLowerCase().includes(q)).map(s=>{
+    const x=document.createElement('div');x.textContent=s;x.style.cssText='padding:5px;border-bottom:1px solid #9ab3c8';return x;
+  }));
+};
+$('fnFilter').oninput();
+$('openSource').onclick=()=>$('sourceFile').click();
+$('sourceFile').onchange=async e=>{
+  const f=e.target.files[0],d=robot();e.target.value='';if(!f||!d)return;
+  const code=await f.text();
+  if(d.code&&d.code!==code&&!confirm('現在のコードを '+f.name+' の内容に置き換えますか？'))return;
+  d.code=$('code').value=$('spCode').value=code;updateModeBadge();updateSpGutter();
+};
+document.addEventListener('click',e=>e.target.closest?.('.simWide')?.classList.remove('simWide'));
 const API=[
   {cat:'3系: モーター / 移動'},
   'motor_pair.pair(motor_pair.PAIR_1, port.A, port.B)',
   'motor_pair.move(motor_pair.PAIR_1, 0, velocity=360)',
   'await motor_pair.move_for_degrees(motor_pair.PAIR_1, 360, 0, velocity=360)',
   'await motor.run_for_degrees(port.C, 90, 200)',
-  'motor.set_duty_cycle(port.C, 50)',
+  'motor.set_duty_cycle(port.C, 5000)',
+  'motor.get_duty_cycle(port.C)',
+  'motor.run_to_absolute_position(port.C, 90, 150, direction=motor.SHORTEST_PATH)',
+  'device.id(port.A)',
+  'motion_sensor.quaternion()',
+  'motion_sensor.tap_count()',
   {cat:'3系: センサー / Hub'},
   'color_sensor.reflection(port.D)',
   'color_sensor.color(port.D)',
@@ -2183,12 +2974,14 @@ let runs=[], pyId=null, buttons=[0,0], audio;
 const robot=()=>list.find(d=>d.id===pyId&&d.type==='robot')??list.find(d=>d.type==='robot');
 function print(t){ const o=$('log'); o.textContent=(o.textContent+t+'\n').slice(-4000); o.scrollTop=o.scrollHeight; const s=$('spConsole'); if(s){ s.textContent=o.textContent; s.scrollTop=s.scrollHeight; } }
 function stopPy(){
-  for(const r of runs){ r.worker.terminate(); if(r.item.rt){ r.item.rt.py=false; r.item.rt.cmd={}; } }
+  for(const r of runs){ quiet('#'+r.item.data.id);r.worker.terminate(); if(r.item.rt){ r.item.rt.py=false; r.item.rt.cmd={}; } }
   runs=[];
 }
 let pyWorkerUrl=null;
 function runPy(opts={}){
   const silent=!!opts?.silent;
+  $('pyDevices').replaceChildren();$('spDevices').replaceChildren();
+  clearGraph();$('graphBox').hidden=true;$('graphBox').classList.remove('simWide');
   rebuild(); $('log').textContent=''; if($('spConsole')) $('spConsole').textContent=''; if(!silent && $('blocks').hidden){ $('tabPy').click(); if(window.innerWidth<=860){ document.querySelector('aside').classList.add('open'); $('panelBackdrop').classList.add('show'); } }
   if(pyWorkerUrl) URL.revokeObjectURL(pyWorkerUrl);
   pyWorkerUrl=URL.createObjectURL(new Blob([$('worker').textContent],{type:'text/javascript'}));
@@ -2207,18 +3000,38 @@ function runPy(opts={}){
         if(ready===runs.length){ runs.forEach(x=>x.worker.postMessage({type:'go'})); playing=true; print(`全 ${runs.length} 機 同時開始!`); }
       }
       if(m.type==='log') print(`${n} ${m.text}`);
-      if(m.type==='end'){ print(`${n} 終了`); r.jobs={}; item.rt.cmd={}; }
+      if(m.type==='end'){ item.rt.vel={};item.rt.slew={};item.rt.hold={};print(`${n} 終了`); r.jobs={}; item.rt.cmd={}; }
+      if(m.type==='heading')item.rt.heading=m;
       if(m.type==='led') item.rt.led=m.px;
       if(m.type==='char') item.rt.led=glyph(m.ch,m.v);
       if(m.type==='status_light') { item.rt.statusColor=m.color; if(item.data===robot()) $('statusLight').style.background=m.color; $('statusLight').style.boxShadow='0 0 8px '+m.color; }
       if(m.type==='graph') plotGraph(m.series,m.color,m.x,m.y);
       if(m.type==='graph_clear') clearGraph(m.series);
       if(m.type==='beep') beep(m,n);
+      if(m.type==='mute')quiet(n,m.source);
+      if(m.type==='shutdown'){
+        item.rt.cmd={};item.rt.vel={};item.rt.slew={};item.rt.led=Array(25).fill(0);r.jobs={};
+        quiet(n);r.worker.terminate();item.rt.py=false;print(n+' 仮想ハブの電源を切りました');return;
+      }
+      if(['matrix','distance_lights','panel','bars','display'].includes(m.type)&&item.data===robot())outputPanel(m);
       if(m.type==='cmd'){
         const g={id:m.id,ms:m.ms,list:[]};
+        const opt=m.options||{},rt=item.rt;
+        rt.settings??={};rt.slew??={};rt.hold??={};
+        if(m.ports.some(([p])=>!['left','right','aux'].includes(item.data.ports[p]?.role))){
+          (r.result??={})[m.id]=5;finish(r,g);return;
+        }
         for(const [p,v,goal] of m.ports){
-          const old=r.jobs[p]; delete r.jobs[p]; if(old) finish(r,old.g);
-          const j={g,v,goal,start:item.rt.pos[p]??0}; g.list.push([p,j]); r.jobs[p]=j;
+          const old=r.jobs[p]; delete r.jobs[p]; if(old){(r.result??={})[old.g.id]=3;finish(r,old.g)}
+          rt.settings[p]=opt;delete rt.hold[p];
+          if(!v&&goal===null&&m.ms===null){
+            rt.slew[p]=0;if(opt.stop===2)rt.hold[p]=rt.pos[p]||0;
+          }
+          rt.expected??={};
+          const actual=rt.pos[p]||0;
+          const start=goal!==null&&rt.expected[p]!=null&&!old?rt.expected[p]:actual;
+          delete rt.expected[p];
+          const j={g,v,goal,start}; g.list.push([p,j]); r.jobs[p]=j;
         }
         if(m.ms===null) for(const [p,j] of g.list) if(j.goal===null){ item.rt.vel[p]=j.v; delete r.jobs[p]; }
         finish(r,g);
@@ -2236,40 +3049,178 @@ function control(item,h){
   for(const p of PORTS){
     const c=d.ports[p]; if(!['left','right','aux'].includes(c.role)) continue;
     const spec=motorSpec(d,c); rt.pos[p]??=0;
-    let v=rt.vel[p]??0; const j=r.jobs[p];
+    let v=rt.vel[p]??0; const j=r.jobs[p],opt=rt.settings?.[p]||{};
+    rt.slew??={};rt.hold??={};
+    let reached=false,correcting=false;
     if(j){
       const sign=Math.sign(j.v);
       let speed=Math.abs(j.v), stop=!sign;
       if(j.goal!==null){
         const stopAt=rt.links.find(l=>l.port===p)?.limits;
         if(stopAt&&sign&&sign*(stopAt[sign>0?1:0]*180/Math.PI-rt.pos[p])<.001){
-          print('ポート '+p+' は可動範囲の端で停止しました');stop=true;
+          (r.result??={})[j.g.id]=2;print('ポート '+p+' は可動範囲の端で停止しました');stop=true;
         }
         const moved=(rt.pos[p]-j.start)*sign, rem=j.goal-moved;
-        speed=Math.min(speed,Math.max(30,Math.sqrt(1200*Math.max(0,rem))));
+        const decel=opt.deceleration||1000;
+        // Predict coasting during the drivetrain response time.
+        const lag=d.model?.loads?.[p]?.time||.032;
+        const approach=Math.max(0,rem-Math.abs(rt.slew[p]||0)*lag*.82);
+        if(opt.stop!==3)speed=Math.min(speed,Math.max(10,Math.sqrt(2*decel*approach)));
+        if(rem<0&&opt.stop!==3&&Math.abs(rem)>1){
+          correcting=true;speed=-Math.min(80,Math.abs(rem)*10);
+        }
         const fr=Math.min(...j.g.list.map(([q,k])=>r.jobs[q]===k&&k.goal?(rt.pos[q]-k.start)*Math.sign(k.v)/k.goal:1));
         speed*=1-Math.max(0,Math.min(.8,(moved/j.goal-fr)*8));
-        stop||=rem<=1.5;
+        stop||=opt.stop===3?rem<=.5:Math.abs(rem)<=1;
+        if(correcting&&Math.abs(rem)>1&&Math.abs(rem)>Math.abs(j.goal)+10)stop=true;
+        if(!stop&&speed!==0){
+          if(Math.abs(moved-(j.last??0))>.05){j.last=moved;j.wait=0}
+          else if((j.wait=(j.wait||0)+h)>1.5){(r.result??={})[j.g.id]=2;stop=true}
+        }
       }
-      if(j.ms!==null&&j.g.ms!==null) stop||=(j.t=(j.t??0)+h*1000)>=j.g.ms;
+      if(j.g.ms!==null){
+        j.t=(j.t??0)+h*1000;
+        const left=(j.g.ms-j.t)*.001;
+        if(opt.stop!==3)speed=Math.min(speed,Math.max(0,left)*(opt.deceleration||1000));
+        stop||=left<=0;
+      }
       v=stop?0:sign*speed;
-      if(stop){ delete r.jobs[p]; rt.vel[p]=0; finish(r,j.g); }
+      if(stop){
+        delete r.jobs[p];reached=true;
+        v=opt.stop===3&&!r.result?.[j.g.id]?j.v:0;
+        rt.vel[p]=v;
+        if(opt.stop===2)rt.hold[p]=j.goal===null?rt.pos[p]:j.start+sign*j.goal;
+        if(j.goal!==null&&[4,5].includes(opt.stop)&&!r.result?.[j.g.id])rt.expected[p]=j.start+sign*j.goal;
+        finish(r,j.g);
+      }
     }
+    const prev=rt.slew[p]||0;
+    const ramp=((Math.abs(v)<Math.abs(prev)?opt.deceleration:opt.acceleration)||1000)*h;
+    if(!reached&&!correcting)v=prev+Math.max(-ramp,Math.min(ramp,v-prev));
+    rt.slew[p]=v;
+    if(rt.hold[p]!=null)v=Math.max(-180,Math.min(180,(rt.hold[p]-rt.pos[p])*10));
     rt.cmd[p]=Math.max(-1,Math.min(1,v*Math.PI/180/(spec.free/Math.abs(spec.ratio))));
     if(rt.arms[p]) rt.pos[p]=rt.arms[p].angle/spec.ratio*180/Math.PI;
     else if(c.role==='aux'&&!d.model?.loads?.[p]) rt.pos[p]+=v*h;
   }
 }
 const rc=new THREE.Raycaster(); let pix={};
-function probe(item,c,max){
-  const m=item.mesh; m.updateMatrixWorld();
-  rc.set(m.localToWorld(new THREE.Vector3(...c.pos).divideScalar(100)),new THREE.Vector3(...AXES[c.dir]).applyQuaternion(m.quaternion));
-  rc.far=max;
-  const targets=W.scene.children.filter(o=>(o.isMesh||o.isGroup)&&o!==m&&o.userData.item?.data.type!=='zone');
-  return rc.intersectObjects(targets,true).find(x=>x.object.isMesh);
+function mountFrame(item,p){
+  const {data:d,rt}=item,c=d.ports[p],m=d.model?.mounts?.[p];
+  const origin=new THREE.Vector3(...c.pos).multiplyScalar(.01),dir=new THREE.Vector3(...AXES[c.dir]);
+  if(m&&m.dir===c.dir&&String(c.pos)===String(m.pos)&&c.role===m.role){
+    dir.fromArray(m.axis).normalize();
+    const n=d.model.motion?.find(t=>t.index===m.index);
+    if(n){
+      const pose=rt.flex?.poses?.get(n.index),pivot=new THREE.Vector3(...n.pivot);
+      const f=followPath(n.path,(rt.pos[n.port]||0)*Math.PI/180,n.ratio);
+      const q=pose?.q||new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(...n.axis),f[0]);
+      origin.sub(pivot).applyQuaternion(q).add(pivot).add(pose?.shift||new THREE.Vector3(...f.slice(1)));
+      dir.applyQuaternion(q);
+    }
+  }
+  return {origin,dir};
 }
-function colorAt(hit){
-  if(!hit) return {reflection:0,color:-1,rgbi:[0,0,0,0],hsv:[0,0,0]};
+function worldFrame(item,p){
+  const {origin,dir}=mountFrame(item,p),b=item.body;
+  origin.applyQuaternion(b.quaternion).add(b.position);dir.applyQuaternion(b.quaternion);
+  return {origin,dir};
+}
+function updateTips(item){
+  const {rt,body:b}=item;
+  for(const t of rt.tips){
+    const {origin,dir}=mountFrame(item,t.p);
+    t.axis=dir.clone().applyQuaternion(b.quaternion);
+    const offset=origin.addScaledVector(dir,-.05),v=b.shapeOffsets[t.i];
+    if(v.distanceSquared(offset)>1e-12){v.copy(offset);b.updateBoundingRadius();b.aabbNeedsUpdate=true}
+  }
+}
+function samplePhysics(item,h){
+  const {rt,body:b}=item;
+  const a=b.velocity.vsub(rt.prevV).scale(1/h);rt.prevV.copy(b.velocity);a.y+=98.1;
+  rt.accelVector=a;
+  for(const [k,v] of [['smoothA',a],['smoothW',b.angularVelocity]])rt[k].lerp(v,1-Math.exp(-h/.025),rt[k]);
+  for(const t of rt.tips){
+    let load=0;
+    for(const c of W.physics.contacts){
+      if(c.si!==t.shape&&c.sj!==t.shape)continue;
+      const cos=c.ni.dot(t.axis)*(c.bi===b?1:-1);
+      if(cos>.45)load+=Math.max(0,c.multiplier)*cos;
+    }
+    t.load+=(Math.min(100,load)-t.load)*(1-Math.exp(-h/.018));
+    t.pressed=t.load>=(t.pressed?4:7);
+  }
+}
+function readSensors(item){
+  const {body:b,rt,data:d}=item,now=performance.now();
+  if(rt.reading&&now-rt.measured<16)return rt.reading;
+  rt.measured=now;
+  const q=new THREE.Quaternion().copy(b.quaternion);
+  if(d.model?.hubRotation)q.multiply(new THREE.Quaternion(...d.model.hubRotation));
+  const axis=(...v)=>new THREE.Vector3(...v).applyQuaternion(q);
+  const dirs=[axis(0,1,0),axis(1,0,0),axis(0,0,1),axis(0,-1,0),axis(-1,0,0),axis(0,0,-1)];
+  const deg=x=>Math.round(x*1800/Math.PI),inv=q.clone().invert();
+  const local=(v,k)=>{const a=new THREE.Vector3().copy(v).applyQuaternion(inv);return [a.z,a.x,a.y].map(k)};
+  const mg=x=>Math.round(x*1000/98.1);
+  const faces=dirs.map((v,i)=>{
+    const f=i===1?dirs[3]:i===4?dirs[0]:dirs[1],right=f.clone().cross(v);
+    return [deg(Math.atan2(-f.z,f.x)),deg(Math.asin(THREE.MathUtils.clamp(f.y,-1,1))),deg(Math.atan2(-right.y,v.y))];
+  });
+  const s={faces,tilt:faces[0],up:dirs.reduce((a,v,i)=>v.y>dirs[a].y?i:a,0),quat:[q.w,q.z,q.x,q.y],
+    rawAcc:local(rt.accelVector,mg),acc:local(rt.smoothA,mg),rawGyro:local(b.angularVelocity,deg),gyro:local(rt.smoothW,deg),
+    color:{},dist:{},force:{},pressed:{}};
+  const targets=W.surfaces.concat(W.items.filter(x=>x!==item&&x.data.type!=='zone').map(x=>x.mesh));
+  for(const m of targets)m.updateWorldMatrix(true,true);
+  for(const p of PORTS){
+    const role=d.ports[p].role;
+    if(role!=='distance'&&role!=='color')continue;
+    const {origin,dir}=worldFrame(item,p);
+    const u=new THREE.Vector3().crossVectors(dir,Math.abs(dir.y)<.9?new THREE.Vector3(0,1,0):new THREE.Vector3(1,0,0)).normalize();
+    const v=dir.clone().cross(u);
+    function ray(angle,r,max){
+      const aim=dir.clone().addScaledVector(u,r*Math.cos(angle)).addScaledVector(v,r*Math.sin(angle)).normalize();
+      const back=role==='distance'?.12:0;
+      rc.set(origin.clone().addScaledVector(aim,-back),aim);rc.far=max+back;
+      const hit=rc.intersectObjects(targets,true).find(h=>h.object.isMesh&&h.face);
+      if(hit)hit.distance-=back;
+      if(hit)hit.incidence=-hit.face.normal.clone().transformDirection(hit.object.matrixWorld).dot(dir);
+      return hit;
+    }
+    if(role==='distance'){
+      let best=Infinity;
+      for(const [n,r,far] of [[1,0,20],[8,.15,20],[12,.36,12],[16,.69,5]]){
+        for(let j=0;j<n;j++){
+          const h=ray(j*2*Math.PI/n,r,far);
+          if(h&&h.incidence>.32)best=Math.min(best,h.distance);
+        }
+      }
+      s.dist[p]=best>=.5-1e-7&&best<=20+1e-7?Math.round(best*100):-1;
+    }else{
+      const rgb=[0,0,0];let weight=0,light=0;
+      for(let j=0;j<9;j++){
+        const h=ray(j*Math.PI/4,j?.16:0,.4);
+        if(!h||h.incidence<.15)continue;
+        const w=j?1:4,col=sampleRGB(h);
+        col.forEach((x,i)=>rgb[i]+=w*x);weight+=w;
+        light+=w*h.incidence*Math.min(1,(.18/Math.max(.01,h.distance))**2);
+      }
+      s.color[p]=weight?classify(rgb.map(x=>x/weight),light/12):{reflection:0,color:-1,rgbi:[0,0,0,0],hsv:[0,0,0]};
+    }
+  }
+  for(const t of rt.tips){s.force[t.p]=Math.round(t.load);s.pressed[t.p]=t.pressed}
+  return rt.reading=s;
+}
+function displayAngles(item,s){
+  const h=item.rt.heading,[y,p,r]=s.faces[h?.face??0];
+  return [((y-(h?.offset||0)+1800)%3600+3600)%3600-1800,p,r];
+}
+function sensorText(s,p){
+  if(s.color[p]){const c=s.color[p];return (['黒','ピンク','紫','青','水色','シアン','緑','黄','橙','赤','白'][c.color]||'不明')+' '+c.reflection+'%'}
+  if(p in s.dist)return s.dist[p]<0?'範囲外':s.dist[p]+' mm';
+  if(p in s.force)return (s.force[p]/10).toFixed(1)+' N'+(s.pressed[p]?' 押下':'');
+  return '';
+}
+function sampleRGB(hit){
   const mats=hit.object.material, mat=Array.isArray(mats)?mats[hit.face.materialIndex]:mats;
   let rgb;
   let tex=mat.map, uv=hit.uv;
@@ -2284,30 +3235,29 @@ function colorAt(hit){
     rgb=[...pix.data.slice((y*img.width+x)*4,(y*img.width+x)*4+3)];
   } else { const col=mat.vertexColors&&hit.object.geometry.attributes.color;
     const n=col?new THREE.Color().fromBufferAttribute(col,hit.face.a).getHex():mat.color.getHex(); rgb=[n>>16,n>>8&255,n&255]; }
+  return rgb;
+}
+function classify(rgb,gain){
   const [R,G,B]=rgb, hi=Math.max(...rgb), dl=hi-Math.min(...rgb);
   let hue=!dl?0:hi===R?(G-B)/dl:hi===G?(B-R)/dl+2:(R-G)/dl+4; hue=(hue*60+360)%360;
   const s=hi?dl/hi:0, light=(.299*R+.587*G+.114*B)/255;
   const color=hi<60?0:s<.2?(hi>170?10:-1):hue<15||hue>=345?9:hue<40?8:hue<70?7:hue<160?6:hue<185?5:hue<205?4:hue<255?3:hue<290?2:1;
-  return {reflection:Math.round(light*100),color,rgbi:[...rgb.map(v=>Math.round(v*1024/255)),Math.round(light*1024)],hsv:[Math.round(hue),Math.round(s*100),Math.round(hi/2.55)]};
+  return {reflection:Math.round(light*gain*100),color,rgbi:[...rgb.map(v=>Math.round(v*gain*1024/255)),Math.round(light*gain*1024)],hsv:[Math.round(hue),Math.round(s*100),Math.round(hi/2.55)]};
 }
 function send(r){
   const item=r.item, rt=item.rt, d=item.data, b=item.body;
-  const axis=(x,y,z)=>b.vectorToWorldFrame(vec([x,y,z])), f=axis(1,0,0), side=axis(0,0,1);
-  const deg=a=>Math.round(a*1800/Math.PI), now=performance.now();
-  const local=b.quaternion.inverse(), w=local.vmult(b.angularVelocity);
-  const acc=r.v?b.velocity.vsub(r.v).scale(1000/Math.max(8,now-r.t)):vec([0,0,0]); r.v=b.velocity.clone(); r.t=now;
-  acc.y+=98.1; const la=local.vmult(acc);
-  const s={done:r.done,btn:buttons.map(t=>t?Math.round(now-t):0),
-    tilt:[deg(Math.atan2(-f.z,f.x)),deg(Math.asin(Math.max(-1,Math.min(1,f.y)))),deg(Math.asin(Math.max(-1,Math.min(1,-side.y))))],
-    acc:[la.x,la.y,la.z].map(v=>Math.round(v/98.1*1000)),gyro:[w.x,w.y,w.z].map(deg),
+  const sensor=readSensors(item),now=performance.now(),impact=Math.hypot(...sensor.rawAcc)/1000;
+  if(impact>2.3&&now-(r.lastTap??-1000)>160){
+    r.doubleTap=now-(r.lastTap??-1000)<500;r.lastTap=now;r.taps=(r.taps||0)+1;
+  }
+  const s={uuid:'00000000-0000-4000-8000-'+String(d.id).padStart(12,'0'),...sensor,done:r.done,taps:r.taps||0,gesture:now-(r.lastTap??-1000)<140?(r.doubleTap?1:0):-1,result:r.result,
+    ids:Object.fromEntries(PORTS.map(p=>[p,({color:61,distance:62,force:63,vision:100})[d.ports[p].role]??(d.ports[p].motor==='L'?49:48)])),
+    btn:buttons.map(t=>t?Math.round(now-t):0),
     vision:Object.fromEntries(allByRole(d,'vision').map(q=>[q,rt.visionBy?.[q]??[]])),
-    stable:b.velocity.length()<.05&&b.angularVelocity.length()<.05,motors:{},color:{},dist:{},force:{},arms:{},com:r.com??[0,0,0]};
+    stable:b.velocity.length()<.05&&b.angularVelocity.length()<.05,motors:{},arms:{},com:r.com??[0,0,0]};
   for(const p of PORTS){
     const c=d.ports[p];
     if(['left','right','aux'].includes(c.role)) s.motors[p]=[rt.pos[p]??0,rt.speeds?.[p]!=null?rt.speeds[p]*180/Math.PI:(rt.cmd[p]??0)*motorSpec(d,c).free/Math.abs(motorSpec(d,c).ratio)*180/Math.PI];
-    if(c.role==='color') s.color[p]=colorAt(probe(item,c,.4));
-    if(c.role==='distance'){ const h=probe(item,c,20); s.dist[p]=h?Math.round(h.distance*100):-1; }
-    if(c.role==='force'){ const h=probe(item,c,.1); s.force[p]=h?Math.round((1-h.distance/.1)*100):0; }
     if(rt.arms[p]){ const a=rt.arms[p]; s.arms[p]=[a.angle*180/Math.PI,a.torque,a.pct]; }
   }
   let M=d.mass; const sum=(d.model?.balance?.center||[0,0,0]).map(x=>x*M);
@@ -2324,15 +3274,73 @@ function glyph(ch,v){
   c.font='bold 7px monospace'; c.textAlign='center'; c.fillText(ch,2.5,5);
   return Array.from({length:25},(_,i)=>c.getImageData(i%5,i/5|0,1,1).data[3]>90?v:0);
 }
-function beep(m,n){
-  print(`${n} ♪ ${m.f} Hz ${m.ms} ms`);
-  if(!$('sound').checked) return;
-  const AC=window.AudioContext||window.webkitAudioContext; if(!AC) return;
-  audio??=new AC(); if(audio.state==='suspended') audio.resume().catch(()=>{});
-  const o=audio.createOscillator(), g=audio.createGain();
-  o.frequency.value=m.f; g.gain.value=Math.max(0,Math.min(100,m.v))/1000;
-  o.connect(g).connect(audio.destination); o.start(); o.stop(audio.currentTime+m.ms/1000);
+const sounding=new Map();
+function quiet(id,source){
+  for(const [key,o] of sounding)if(key.startsWith(id+'|'+(source?source+'|':''))){
+    try{o.stop()}catch{}sounding.delete(key);
+  }
 }
+function beep(m,n){
+  if(!$('sound').checked)return;
+  const AC=window.AudioContext||window.webkitAudioContext;if(!AC)return;
+  audio??=new AC();if(audio.state==='suspended')audio.resume().catch(()=>{});
+  const key=n+'|'+(m.source||'hub')+'|'+(m.channel??-1);
+  sounding.get(key)?.stop();
+  const o=audio.createOscillator(),g=audio.createGain(),t=audio.currentTime;
+  const dur=Math.max(.005,m.ms/1000),end=t+dur;
+  const a=Math.min(dur,Math.max(.001,(m.attack||0)/1000)),dec=Math.min(dur-a,Math.max(0,(m.decay||0)/1000));
+  const vol=Math.max(0,Math.min(100,m.v))/1200;
+  o.type=({2:'square',3:'sawtooth',4:'triangle'})[m.waveform]||'sine';
+  o.frequency.value=Math.max(1,Math.min(20000,m.f));
+  g.gain.setValueAtTime(0,t);g.gain.linearRampToValueAtTime(vol,t+a);
+  const sustain=vol*(m.sustain??100)/100;
+  g.gain.linearRampToValueAtTime(sustain,t+a+dec);
+  g.gain.setValueAtTime(sustain,Math.max(t+a+dec,end-Math.max(.003,(m.release||0)/1000)));
+  g.gain.linearRampToValueAtTime(0,end);
+  o.connect(g);
+  if(m.pan&&audio.createStereoPanner){const pan=audio.createStereoPanner();pan.pan.value=Math.min(1,Math.max(-1,m.pan/100));g.connect(pan).connect(audio.destination)}
+  else g.connect(audio.destination);
+  sounding.set(key,o);o.onended=()=>{if(sounding.get(key)===o)sounding.delete(key);o.disconnect();g.disconnect()};
+  o.start(t);o.stop(end);
+}
+function outputPanel(m){
+  const kind=m.type==='panel'?m.name:m.type;
+  if(kind==='lines'){
+    $('graphBox').hidden=!m.visible;
+    $('graphBox').classList.toggle('simWide',!!m.full&&m.visible);return;
+  }
+  for(const host of [$('pyDevices'),$('spDevices')]){
+    const key=kind+(m.port||'');
+    let box=host.querySelector('[data-kind="'+key+'"]');
+    if(!box){box=document.createElement('div');box.dataset.kind=key;box.className='simPanel';host.append(box)}
+    if(m.type==='panel'){box.hidden=!m.visible;box.classList.toggle('simWide',!!m.full&&m.visible);continue}
+    box.hidden=false;box.replaceChildren();
+    if(kind==='bars'){
+      const span=Math.max(1,...m.bars.map(b=>Math.abs(b[1])));
+      for(const [color,v] of m.bars){
+        const line=document.createElement('div'),bar=document.createElement('i');
+        bar.style.cssText='display:inline-block;height:10px;border-radius:3px;margin-right:5px;background:'+color+';width:'+Math.abs(v)*72/span+'%';
+        line.append(bar,String(v));box.append(line);
+      }
+      box.hidden=!m.bars.length;
+    }else if(kind==='display'){
+      const symbols=['','🤖','🦾','🛞','🦿','⚙️','▦','▤','▥','▧','🎡','🏖️','🏚️','🎠','📚','🛝','🌙','🕳️','🌊','🐻‍❄️','🌳'];
+      box.textContent=m.value??symbols[m.image===21?1+Math.floor(Math.random()*20):m.image]??'';
+      box.style.fontSize=m.image?'42px':'18px';
+    }else{
+      box.append(m.port+' ');
+      const grid=document.createElement('span');
+      grid.style.cssText='vertical-align:middle;display:inline-grid;gap:3px;grid-template-columns:repeat('+(m.pixels.length===9?3:2)+',15px)';
+      for(const pixel of m.pixels){
+        const dot=document.createElement('i'),[col,level]=Array.isArray(pixel)?pixel:['#fff',pixel/10];
+        dot.style.cssText='height:15px;border-radius:4px;background:'+col+';opacity:'+Math.max(.08,Math.min(1,level/10));
+        grid.append(dot);
+      }
+      box.append(grid);
+    }
+  }
+}
+
 const graphSeries=new Map();
 function clearGraph(series){
   if(series) graphSeries.delete(series); else graphSeries.clear();
@@ -2408,9 +3416,8 @@ function updateSpMonitor(d, rt){
   const item=W.items.find(i=>i.data===d);
   const tr=$('spTiltRead');
   if(tr&&item?.body){
-    const f=item.body.vectorToWorldFrame(vec([1,0,0])), sd=item.body.vectorToWorldFrame(vec([0,0,1]));
-    const dg=a=>Math.round(a*180/Math.PI);
-    tr.textContent=`Yaw ${dg(Math.atan2(-f.z,f.x))}° / Pitch ${dg(Math.asin(Math.max(-1,Math.min(1,f.y))))}° / Roll ${dg(Math.asin(Math.max(-1,Math.min(1,-sd.y))))}°`;
+    const s=readSensors(item);
+    tr.textContent=['Yaw','Pitch','Roll'].map((a,i)=>a+' '+displayAngles(item,s)[i]/10+'°').join(' / ')+'　XYZ '+s.gyro.map(x=>x/10).join(' / ')+' °/s';
   }
   const roleJp={left:'左モーター',right:'右モーター',aux:'補助モーター',color:'カラー',distance:'距離',force:'力',vision:'HUSKYLENS',none:'未接続'};
   const strip=$('spPortStrip'), grid=$('spPortGrid');
@@ -2427,9 +3434,7 @@ function updateSpMonitor(d, rt){
       let val='—';
       if(['left','right','aux'].includes(r)) val=`${Math.round(rt?.pos?.[p]??0)}°`;
       else if(r==='vision') val=`${rt?.vision?.length??0} 個`;
-      else if(r==='color'&&item){ const h=probe(item,d.ports[p],.4); val=`反射 ${colorAt(h).reflection}%`; }
-      else if(r==='distance'&&item){ const h=probe(item,d.ports[p],20); val=h?`${Math.round(h.distance*100)} mm`:'-1'; }
-      else if(r==='force'&&item){ const h=probe(item,d.ports[p],.1); val=h?`${Math.round((1-h.distance/.1)*100)}%`:'0%'; }
+      else if(item?.rt) val=sensorText(readSensors(item),p)||val;
       const c=document.createElement('div'); c.className='sp-mon-cell';
       c.innerHTML=`<b>ポート ${p} (${roleJp[r]||r})</b><span>${val}</span>`; return c;
     }));
@@ -4108,15 +5113,27 @@ async function importModel(file){
             list.push({port,path,limits:n.limits,pivot:rel(pivot),axis:axis.toArray(),ratio:n.ratio,grams:n.arm.grams,center:offset(n.arm.center),
               boxes:n.arm.boxes.map(b=>({p:offset(b.p),s:b.s.map(v=>v*scale*.01)})),yaw:spinYaw});
           }
-          return {port,path,ranges:n.ranges,pivot:rel(spin(n.pivot).multiplyScalar(scale)),axis:axis.toArray(),ratio:n.ratio*(wheel?direction[port]:1)};
-        }).filter(n=>n.port);
+          return {index:n.index,flex:n.flex,port,path,ranges:n.ranges,pivot:rel(spin(n.pivot).multiplyScalar(scale)),axis:axis.toArray(),ratio:n.ratio*(wheel?direction[port]:1)};
+        }).filter(n=>n.port||n.flex);
+        const flex=builderSources.get(file)?.flex;
+        if(flex?.bars.length){
+          const turn=new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0,1,0),spinYaw);
+          const point=p=>rel(spin(p).multiplyScalar(scale));
+          model.flex={joints:flex.joints.map(e=>({...e,p:point(e.p),n:spin(e.n).toArray()})),
+            bars:flex.bars.map(row=>{
+              const driver=model.motion.find(t=>t.index===row.id&&!t.flex);
+              return {...row,driver:driver?{port:driver.port,axis:driver.axis,pivot:driver.pivot,ratio:driver.ratio,path:driver.path}:null,
+                rot:turn.clone().multiply(new THREE.Quaternion(...row.rot)).toArray(),center:point(row.center),size:row.size.map(v=>v*scale*.01)};
+            })};
+          detectedNotes.push('自由関節 '+flex.joints.length+' 軸');
+        }
       }
-      if(model.linkages?.length){
-        detectedNotes.push('アーム '+[...new Set(model.linkages.map(l=>l.port))].join('・')+'（Q / E）');
+      if(model.linkages?.length||model.flex){
+        if(model.linkages?.length)detectedNotes.push('アーム '+[...new Set(model.linkages.map(l=>l.port))].join('・')+'（Q / E）');
         // Keep the swinging tip out of the static chassis collision box.
         if(d.chassis){
           const fixed=new THREE.Box3(),skip=new Set();
-          for(const n of m.motion)if(n.arm)for(const [start,count] of n.ranges)for(let k=start;k<start+count;k++)skip.add(k);
+          for(const n of m.motion)if(n.arm||n.flex)for(const [start,count] of n.ranges)for(let k=start;k<start+count;k++)skip.add(k);
           const pt=new THREE.Vector3();
           for(let k=0;k<m.p.length;k+=3)if(!skip.has(k/3))fixed.expandByPoint(pt.fromArray(m.p,k));
           if(!fixed.isEmpty()){
@@ -4126,6 +5143,9 @@ async function importModel(file){
         }
       }
       // Assign sensors (color, distance, force) with auto position & orientation
+      const src=builderSources.get(file),hubPart=src?.[src.hub];
+      if(hubPart)model.hubRotation=new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0,1,0),spinYaw).multiply(hubPart.quaternion).toArray();
+      model.mounts={};
       const roleLabel={color:'カラー',distance:'距離',force:'力'};
       for(const k of m.marks){
         if(!['color','distance','force'].includes(k.kind)) continue;
@@ -4136,6 +5156,15 @@ async function importModel(file){
         d.ports[p].role=k.kind;
         d.ports[p].pos=rel(k.center).map(n=>Math.round(n*100));
         d.ports[p].dir=detectPartDir(k);
+        const sensor=builderSources.get(file)?.[k.index];
+        if(sensor){
+          const turn=new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0,1,0),spinYaw);
+          const axis=new THREE.Vector3(0,0,1).applyQuaternion(sensor.quaternion).applyQuaternion(turn);
+          const face=sensor.position.clone().applyQuaternion(turn).addScaledVector(axis,({color:12.08,distance:16.08,force:24})[k.kind]);
+          d.ports[p].pos=rel(face.multiplyScalar(scale)).map(x=>Math.round(x*100));
+          d.ports[p].dir=nearestAxisName(axis);
+          model.mounts[p]={role:k.kind,index:k.index,pos:[...d.ports[p].pos],dir:d.ports[p].dir,axis:axis.toArray()};
+        }
         detectedNotes.push(`${p}=${roleLabel[k.kind]}(${d.ports[p].dir})`);
       }
       d._autoWireNote=detectedNotes.length?`\n自動配線反映: ${detectedNotes.join(', ')}`:'';
@@ -4524,7 +5553,7 @@ const BLOCKS={
   ['halt','移動を止める','s',`motor_pair.stop(${PAIR})`],
   ['spd','移動の速度を {n:V:50} %にする','s','speed = int($V*10)']]],
 'ライト':['#9B59B6',[
-  ['img',`画像 {d:I:${IMG_OPTS}} を表示`,'s','light_matrix.show_image($I)'],
+  ['img',`画像 {d:I:${IMG_OPTS}} を表示`,'s','light_matrix.show_image([3,1,5,13,14,27,29,31,33,42,44,39,9,8][$I-1])'],
   ['text','{t:V:HI} を表示する','s','await light_matrix.write(str($V))'],
   ['pix','x {n:X:2} y {n:Y:2} の明るさを {n:V:100} %にする','s','light_matrix.set_pixel(int($X), int($Y), int($V))'],
   ['cls','ライトマトリクスを消す','s','light_matrix.clear()'],
@@ -4545,9 +5574,11 @@ const BLOCKS={
   ['iscolor',`{d:P:D=D,A=A,B=B,C=C,E=E,F=F} の色が {d:K:${COL_OPTS}}`,'b','color_sensor.color(port.$P) == color.$K'],
   ['refl','{d:P:D=D,A=A,B=B,C=C,E=E,F=F} の反射光(%)','n','color_sensor.reflection(port.$P)'],
   ['dist','{d:P:E=E,A=A,B=B,C=C,D=D,F=F} の距離(cm)','n','(distance_sensor.distance(port.$P) / 10 if distance_sensor.distance(port.$P) >= 0 else 200)'],
+  ['dist_valid','{d:P:E=E,A=A,B=B,C=C,D=D,F=F} の距離を測定できる','b','distance_sensor.distance(port.$P) >= 0'],
+  ['sense_log','測定値 {n:V:0} をログに表示','s','tracklab.log($V)'],
   ['dist_lt','{d:P:E=E,A=A,B=B,C=C,D=D,F=F} の距離が {n:V:15} cm未満','b','(0 <= distance_sensor.distance(port.$P) < $V*10)'],
   ['press','{d:P:F=F,A=A,B=B,C=C,D=D,E=E} の力センサーが押された','b','force_sensor.pressed(port.$P)'],
-  ['force_n','{d:P:F=F,A=A,B=B,C=C,D=D,E=E} の圧力(N)','n','(force_sensor.force(port.$P) / 10)'],
+  ['force_n','{d:P:F=F,A=A,B=B,C=C,D=D,E=E} の力(N)','n','(force_sensor.force(port.$P) / 10)'],
   ['btn_p','Hubの {d:B:左=LEFT,右=RIGHT} ボタンが押されている','b','bool(button.pressed(button.$B))'],
   ['yaw','ヨー角(右が正)','n','(-motion_sensor.tilt_angles()[0] / 10)'],
   ['pitch','ピッチ角','n','(motion_sensor.tilt_angles()[1] / 10)'],
@@ -4561,9 +5592,9 @@ const EXTENSIONS = {
     name: '詳細モーター', color: '#0369a1',
     desc: 'パワー(PWM)直接指定・相対位置移動などの高度なモーター制御',
     blocks: [
-      ['mpwm', `モーター ${PT} をパワー {n:V:50} %で回す`, 's', 'motor.set_duty_cycle(port.$P, int($V))'],
+      ['mpwm', `モーター ${PT} をパワー {n:V:50} %で回す`, 's', 'motor.set_duty_cycle(port.$P, int($V*100))'],
       ['mrel_go', `モーター ${PT} を相対位置 {n:V:180} 度へ速度 {n:S:360} で動かす`, 's', 'await motor.run_to_relative_position(port.$P, int($V), int($S))'],
-      ['mduty_get', `モーター ${PT} のパワー(%)`, 'n', 'motor.get_duty_cycle(port.$P)']
+      ['mduty_get', `モーター ${PT} のパワー(%)`, 'n', 'motor.get_duty_cycle(port.$P)/100']
     ]
   },
   more_move: {
@@ -4583,7 +5614,7 @@ const EXTENSIONS = {
       ['rgbi_b', '{d:P:D=D,A=A,B=B,C=C,E=E,F=F} の RGBI-B', 'n', 'color_sensor.rgbi(port.$P)[2]'],
       ['hsv_h', '{d:P:D=D,A=A,B=B,C=C,E=E,F=F} の色相(H)', 'n', 'color_sensor.hsv(port.$P)[0]'],
       ['acc_x', '加速度 {d:A:X=0,Y=1,Z=2} (mG)', 'n', 'motion_sensor.acceleration()[$A]'],
-      ['gyro_a', '角速度 {d:A:X=0,Y=1,Z=2}', 'n', 'motion_sensor.angular_velocity()[$A]'],
+      ['gyro_a', '角速度 {d:A:X=0,Y=1,Z=2} (°/秒)', 'n', '(motion_sensor.angular_velocity()[$A] / 10)'],
       ['is_stable', 'Hubが静止している', 'b', 'motion_sensor.stable()']
     ]
   },
@@ -5340,7 +6371,7 @@ requestAnimationFrame(loop);
   let msRenderer=null, msScene=null, msCam=null, msCtrl=null, msRaf=0, msGroup=null, msSelBox=null;
   let msOpen=false, msGrid=8, msCat='spike', msSelId=null, msNextUid=1;
   let msItems=[]; // {uid, id, col, pos:[x,y,z], rot:[rx,ry,rz], mesh}
-  let msUndoStack=[];
+  let msUndoStack=[],redoStack=[];
   let msDownPt=null;
 
   const colHex=c=>LCOL[c]??MS_LCOL_EXTRA[c]??0x9ba19d;
@@ -5968,14 +6999,19 @@ requestAnimationFrame(loop);
       const z0=-d/2,z1=d/2;
       for(const k of [-1,1]){
         const sockets=[];
-        for(const z of force?[-16,16]:[z0+4])for(const y of [-8,8])sockets.push([z,y,7.65]);
-        wall('x',k,k*w/2,d,h,sockets,_msDarkMat);
+        for(const z of force?[-16,16]:[z0+4])for(const y of [-8,8]){
+          sockets.push([z,y,-1]);
+          add(loop(3.05,2.44,.36),k*(w/2+.03),y,z,0,half,0,_msGrayMat);
+          if(k===1)add(loop(3.04,2.44,w-1.8),0,y,z,0,half,0,_msGrayMat);
+        }
+        wall('x',k,k*w/2,d,h,sockets,_msWhiteMat);
         const bottom=force&&k<0?[-8,8].flatMap(x=>[-8,8].map(z=>[x,z,7.6])):[];
         wall('y',k,k*h/2,w-1.8,d,bottom,_msWhiteMat);
       }
       const back=[[-w/2+4,0,7.6],[w/2-4,0,7.6]];
       if(force)back.push([0,0,3]);
-      wall('z',-1,z0,w-1.8,h-1.8,back,_msDarkMat);
+      wall('z',-1,z0,w-1.8,h-1.8,back,_msWhiteMat);
+      for(const [x,y] of back)add(loop(3,2.44,.34),x,y,z0-.04,0,0,0,_msGrayMat);
       wall('z',1,z1,w-1.8,h-1.8,force?[[-8,0,7.6],[8,0,7.6]]:[],_msWhiteMat);
     }
     if(id==='54675'||id==='54696'){
@@ -6415,8 +7451,9 @@ requestAnimationFrame(loop);
     }
     if(['37308','37316','37312'].includes(id)){
       const f=id==='37312',w=id==='37316'?28:12,z=f?-24:w===28?-16:-12;
+      if(f)socket('z',-1,0,0,z,3);
       for(const k of pair){
-        for(const j of pair)for(const u of f?[-20,12]:[z+4])socket('x',j,w*j,8*k,u);
+        for(const u of f?[-20,12]:[z+4])hole('x',0,8*k,u,2*w);
         socket('z',-1,(w-4)*k,0,z);
         if(f){for(const u of [-12,4])socket('y',-1,8*k,-11.8,u);socket('z',1,8*k,0,16)}
       }
@@ -6426,6 +7463,9 @@ requestAnimationFrame(loop);
 
   // A joint names one end of a pin or axle, one socket and its insertion depth.
   let autoMate=true, joints=[], drag=null, targets=[], hints=null, lastMatch=null, preferEnd=null;
+  let preferredMate='',lastSelected=null;
+  const portName=p=>(p.male?'凸 ':'凹 ')+label(p)+' #'+(p.index+1)+' '+['X','Y','Z'].map((s,i)=>Math.abs(p.n.getComponent(i))>.99?(p.n.getComponent(i)>0?'+':'−')+s:'').join('')+' ('+p.p.toArray().map(v=>Math.round(v*10)/10).join(',')+')';
+  const mateKey=t=>t.it.uid+'/'+t.index;
   const tipHud=document.getElementById('msTip'),snapButton=document.getElementById('msSnap');
   const socketCache=new WeakMap();
   const byUID=u=>msItems.find(i=>i.uid===u);
@@ -6567,10 +7607,28 @@ requestAnimationFrame(loop);
     }
     return result;
   }
+  let selectedGuide;
+  function markEndpoint(){
+    if(!selectedGuide){
+      selectedGuide=new THREE.Mesh(new THREE.TorusGeometry(3.05,.43,8,32),new THREE.MeshBasicMaterial({color:0xfa4199,depthTest:false,depthWrite:false,transparent:true}));
+      selectedGuide.renderOrder=12;msScene.add(selectedGuide);
+    }
+    const it=getSel(),local=it&&preferEnd!==null&&ports(it.id)[preferEnd];
+    selectedGuide.visible=!!(local&&autoMate&&!running);
+    if(!selectedGuide.visible)return;
+    const h=globalPorts(it)[preferEnd];
+    selectedGuide.position.copy(h.p).addScaledVector(h.n,.25);
+    selectedGuide.quaternion.setFromUnitVectors(axes.z,h.n);
+  }
   function makeHints(){
     if(hints){msScene.remove(hints);hints.dispose();hints=null}
     const it=getSel();
-    targets=candidates(it);
+    const all=candidates(it),sel=$('msTarget');
+    if(!all.some(t=>mateKey(t)===preferredMate))preferredMate='';
+    sel.replaceChildren(new Option('相手側 · 自動',''),...all.map(t=>new Option(MS_MAP[t.it.id].name+' ['+t.it.uid+'] '+portName(ports(t.it.id)[t.index]),mateKey(t))));
+    sel.value=preferredMate;sel.disabled=!all.length;
+    targets=all.filter(t=>!preferredMate||mateKey(t)===preferredMate);
+    $('msMate').disabled=!preferredMate||preferEnd===null;
     if(!targets.length)return;
     const geo=msCachedGeo('socketGuide',()=>new THREE.RingGeometry(1.95,2.65,28));
     hints=new THREE.InstancedMesh(geo,guideMat,targets.length);
@@ -6650,12 +7708,15 @@ requestAnimationFrame(loop);
     if(!msScene)return;
     const it=getSel(),joint=currentJoint(it),list=it?ports(it.id):[];
     const ends=list.filter(a=>a.male),hybrid=ends.some(a=>a.kind==='pin')&&ends.some(a=>a.kind==='shaft');
-    if(!hybrid||!ends.some(a=>a.index===preferEnd))preferEnd=null;
+    if(it?.uid!==lastSelected){preferEnd=null;preferredMate='';lastSelected=it?.uid}
+    const valid=list.filter(a=>openPort({...a,it}));
+    if(!valid.some(a=>a.index===preferEnd))preferEnd=null;
     const count=joints.filter(j=>it&&touches(j,it)).length;
     const cycle=document.getElementById('msCycle');
     cycle.hidden=count<2;cycle.textContent='接続を切替 ('+count+')';
     const endButton=document.getElementById('msEnd');
-    endButton.hidden=!hybrid;endButton.textContent=preferEnd===null?'両端':label(list[preferEnd]||ends[0])+'側';
+    endButton.replaceChildren(new Option('選択側 · 自動',''),...valid.map(a=>new Option(portName(a),a.index)));
+    endButton.disabled=!valid.length;endButton.value=preferEnd??'';
     document.getElementById('msJoint').hidden=!joint;
     if(joint){
       const rod=byUID(joint.rod),body=byUID(joint.body),p=globalPorts(rod)[joint.tip],h=globalPorts(body)[joint.slot];
@@ -6666,6 +7727,7 @@ requestAnimationFrame(loop);
       document.getElementById('msDepth').textContent=Number(depth.toFixed(2))+' mm';
       tipHud.textContent=assembly(it).size+'点を連結　'+MS_MAP[rod.id].name+' → '+MS_MAP[body.id].name+'・'+label(h)+(p.kind==='shaft'&&h.kind==='round'?'（空転）':'');
     }else tipHud.textContent=!autoMate?'自由配置　ドラッグで移動':ends.length?'緑は丸穴、橙は十字穴。ドラッグまたは輪をタップ':list.length?'ピン・軸に近づけて接続　／　空白をドラッグで視点回転':'部品をドラッグで移動　／　空白をドラッグで視点回転';
+    if(preferEnd!==null)tipHud.textContent='ピンクの輪が選択側　相手の接続点を選び「接続」';
     tipHud.classList.toggle('fit',!!joint);
     lastMatch=null;makeHints();
     if(autoMate&&it&&!joint&&list.length&&!targets.length)tipHud.textContent=ends.length?'接続できる空き穴がありません。ビームなどを追加してください':'ピンや軸を追加し、穴にドラッグしてください';
@@ -6696,9 +7758,15 @@ requestAnimationFrame(loop);
     autoMate=!autoMate;snapButton.setAttribute('aria-pressed',String(autoMate));
     snapButton.textContent=autoMate?'スナップ ON':'スナップ OFF';updateUI();
   };
-  document.getElementById('msEnd').onclick=()=>{
-    const ends=ports(getSel().id).filter(a=>a.male);
-    preferEnd=preferEnd===null?ends[0].index:preferEnd===ends[0].index?ends[1].index:null;updateUI();
+  $('msEnd').onchange=e=>{preferEnd=e.target.value===''?null:+e.target.value;updateUI()};
+  $('msTarget').onchange=e=>{preferredMate=e.target.value;updateUI()};
+  $('msMate').onclick=()=>{
+    const it=getSel(),a=it&&globalPorts(it)[preferEnd],t=targets.find(x=>mateKey(x)===preferredMate);
+    if(!a||!t||!compatible(a,t))return;
+    const depth=Math.min(8,maxDepth(a.male?a:t,a.male?t:a));
+    if(depth<2.5){tipHud.textContent='差し込める長さが足りません';return}
+    const pose=solve(it,ports(it.id)[preferEnd],t,it.mesh.quaternion,depth);
+    pushUndo();commit(it,pose);
   };
   document.getElementById('msIn').onclick=()=>adjust(4);
   document.getElementById('msOut').onclick=()=>adjust(-4);
@@ -6760,7 +7828,7 @@ requestAnimationFrame(loop);
       if(canvas.hasPointerCapture(d.id))canvas.releasePointerCapture(d.id);
       if(cancel){carry(d.it,d.initial)}
       else if(d.moving){
-        msUndoStack.push(d.before);if(msUndoStack.length>30)msUndoStack.shift();
+        redoStack=[];msUndoStack.push(d.before);if(msUndoStack.length>30)msUndoStack.shift();
         if(d.m)commit(d.it,d.m);
       }else if(d.tap){pushUndo();commit(d.it,d.tap)}
       else{msSelId=d.it.uid;preferEnd=null}
@@ -6781,7 +7849,7 @@ requestAnimationFrame(loop);
     window.addEventListener('keydown',e=>{
       if(!msOpen)return;
       if(e.key==='Escape'&&drag){e.stopImmediatePropagation();finish(true)}
-      if((e.ctrlKey||e.metaKey)&&e.key.toLowerCase()==='z'&&!drag){e.preventDefault();e.stopImmediatePropagation();document.getElementById('msUndo').click()}
+      if(!e.shiftKey&&(e.ctrlKey||e.metaKey)&&e.key.toLowerCase()==='z'&&!drag&&!e.target.matches('input,textarea')){e.preventDefault();e.stopImmediatePropagation();document.getElementById('msUndo').click()}
     },true);
     abortAssemblyDrag=()=>finish(true);
     window.addEventListener('blur',abortAssemblyDrag);
@@ -6916,6 +7984,71 @@ requestAnimationFrame(loop);
   brake.oninput=friction.oninput=()=>{plan.load=null;speedInfo()};
   // A pair of hinged bars closes a triangle with two previously solved
   // pivots. Preserve the signed assembly branch at the circle intersection.
+  function freeSpec(trains){
+    const id=it=>msItems.indexOf(it),drivers=new Map(),taken=new Set();
+    for(const train of trains)for(const n of train){drivers.set(n.it,n);if(n.it.id==='3673'||n.it.id==='32556')taken.add(n.it)}
+    const edges=[];
+    for(const pin of msItems.filter(i=>['3673','32556'].includes(i.id)&&!taken.has(i))){
+      const ends=[...new Set(joints.filter(j=>j.rod===pin.uid).map(j=>byUID(j.body)))];
+      if(ends.length!==2)continue;
+      const [a,b]=ends;
+      edges.push({a,b,pin});
+    }
+    const allowed=new Set(msItems.filter(i=>i.ground||motor(i)||drivers.has(i)||i.id==='53444c01'));
+    const anchors=new Set(allowed);
+    for(let i=0;i<edges.length;i++)for(const {a,b} of edges){
+      if(allowed.has(a))allowed.add(b);if(allowed.has(b))allowed.add(a);
+    }
+    const rows=new Map(),spec={bars:[],joints:[]};
+    function ensureBar(it){
+      if(rows.has(it))return rows.get(it);
+      boxOf(it);
+      const box=bounds.get(it.id),n=drivers.get(it);
+      const row={id:id(it),anchor:anchors.has(it),center:box.getCenter(vec()).applyMatrix4(it.mesh.matrixWorld).toArray(),
+        size:box.getSize(vec()).toArray(),rot:it.mesh.quaternion.toArray(),grams:massCache.get(it.id)?.g||2,pins:[]};
+      if(n&&!motor(it))row.driver={axis:n.axis.toArray(),pivot:n.pivot.toArray(),ratio:n.ratio,path:n.path,port:'preview'};
+      rows.set(it,row);spec.bars.push(row);return row;
+    }
+    for(const {a,b,pin} of edges){
+      if(!allowed.has(a)||anchors.has(a)&&anchors.has(b))continue;
+      const A=ensureBar(a),B=ensureBar(b);
+      (A.anchor?A:B).pins.push(id(pin));
+      spec.joints.push({a:id(a),b:id(b),p:pin.pos.slice(),n:zAxis(pin).toArray()});
+    }
+    return spec;
+  }
+  let swinging=null;
+  function swingPreview(dt,restore){
+    if(!swinging)return;
+    const poses=swinging.step(dt,{preview:angle});
+    for(const [i,{q,shift}] of poses){
+      const m=msItems[i].mesh,p=m.position.clone(),r=m.quaternion.clone();
+      restore.push(()=>{m.position.copy(p);m.quaternion.copy(r);m.updateMatrixWorld(true)});
+      m.position.applyQuaternion(q).add(shift);m.quaternion.premultiply(q);
+    }
+  }
+  $('msSpatial').onclick=()=>{
+    pushUndo();loadStarter();
+    const m=addItem('54696',322,[16,86,0],[0,0,0],false);
+    const driver=addItem('32525',14,[72,86,20],[Math.PI/2,0,0],false);
+    const frame=addItem('64179',71,[112,70,28],[Math.PI/2,0,0],false);
+    const tilt=.88;
+    const end=addItem('32316',4,[144,70-16*Math.cos(tilt),28-16*Math.sin(tilt)],[tilt,0,-Math.PI/2],false);
+    function join(a,b,p,x=false,hard=false){
+      const pin=addItem(hard?'2780':'3673',hard?0:7,p,x?[0,Math.PI/2,0]:[0,0,0],false);
+      for(const [it,sign] of [[a,-1],[b,1]]){
+        const t=globalPorts(pin).find(t=>t.n[x?'x':'z']*sign>.99);
+        const h=globalPorts(it).find(h=>h.kind==='round'&&h.n.dot(t.n)<-.999&&h.p.distanceTo(vec(...p))<.15);
+        if(!h)throw Error('hinge '+it.id);
+        joints.push({rod:pin.uid,body:it.uid,slot:h.index,tip:t.index,depth:8});
+      }
+    }
+    join(m,driver,[32,86,16],false,true);join(m,driver,[48,86,16],false,true);
+    join(driver,frame,[88,86,24]);join(frame,end,[140,70,28],true);
+    msSelId=m.uid;rpm.value=0;updateSelBox();updateUI();fitMachine();
+    tipHud.textContent='▶ 回す で自由振動　回転速度を変えて駆動 ／ 機体反映後は Q・E';
+  };
+
   function buildChain(train){
     if(train.chainReady)return;
     train.chainReady=true;
@@ -7114,7 +8247,9 @@ requestAnimationFrame(loop);
   function travel(train){
     const links=train.filter(({it})=>!motor(it)&&!teeth(it)&&!['axle','wheel'].includes(MS_MAP[it.id].cat));
     if(!links.length)return null;
-    const fixed=msItems.filter(i=>!train.some(n=>n.it===i));
+    const loose=freeSpec([train]).bars;
+    const movable=new Set(loose.flatMap(n=>n.anchor?n.pins:[n.id,...n.pins]));
+    const fixed=msItems.filter((i,k)=>!movable.has(k)&&!train.some(n=>n.it===i));
     const step=Math.PI/90/Math.max(...links.map(l=>Math.abs(l.ratio)));
     const sweep=sign=>{
       for(let k=1;k<=180;k++){
@@ -7160,13 +8295,15 @@ requestAnimationFrame(loop);
     if(!motors.length)drivePick.add(new Option('モーターなし',''));
     drivePick.value=String((motor(getSel()||{})?getSel():byUID(+prev))?.uid||motors[0]?.uid||'');
     plan=transmission(byUID(+drivePick.value));
-    runBtn.disabled=!plan.length||!!plan.locked;
+    swinging=null;
+    runBtn.disabled=(!plan.length&&!freeSpec([]).bars.length)||!!plan.locked;
     speedInfo();
   }
   function speedInfo(){
     $('msNm').textContent=brake.value+' N·cm';$('msFactor').textContent=friction.value+' 倍';
     $('msTorque').textContent='';motorStep(0);
     const last=plan.at(-1);
+    if(running&&swinging){info.textContent='自由関節 '+swinging.world.constraints.length+' 軸　駆動 '+rpm.value+' rpm';return}
     if(plan.jointCount){
       info.textContent='入力 '+rpm.value+' rpm　リンク可動域 '+plan.limits.map(x=>Math.round(x*180/Math.PI)+'°').join(' ～ ');return;
     }
@@ -7174,7 +8311,11 @@ requestAnimationFrame(loop);
   }
   rpm.oninput=speedInfo;
   drivePick.onchange=()=>{msSelId=+drivePick.value;updateSelBox();updateUI()};
-  runBtn.onclick=()=>{buildChain(plan);running=!running;lastTick=performance.now();runBtn.textContent=running?'■ 停止':'▶ 回す';if(!running){angle=0;omega=0}speedInfo()};
+  runBtn.onclick=()=>{buildChain(plan);running=!running;
+    if(running){
+      swinging=hingeRig(freeSpec([plan]),.1);
+      if(swinging&&plan.limits===undefined)plan.limits=travel(plan);
+    }else swinging=null;lastTick=performance.now();runBtn.textContent=running?'■ 停止':'▶ 回す';if(!running){angle=0;omega=0}speedInfo()};
   $('msReverse').onclick=()=>{rpm.value=-rpm.value;speedInfo()};
   function drivePreview(){
     const now=performance.now();const dt=Math.min(.1,(now-lastTick)/1000);motorStep(dt);angle+=omega*dt;lastTick=now;
@@ -7202,8 +8343,9 @@ requestAnimationFrame(loop);
         check.push(it);
       }
     }
+    swingPreview(dt,restore);
     const reset=()=>restore.forEach(f=>f());
-    if(!plan.limits&&check.some(a=>fixed.some(b=>clash(a,b)))){
+    if(!swinging&&!plan.limits&&check.some(a=>fixed.some(b=>clash(a,b)))){
       reset();running=false;angle=0;runBtn.textContent='▶ 回す';
       omega=0;$('msTorque').textContent='';info.textContent='接触のため停止';return null;
     }
@@ -7282,7 +8424,7 @@ requestAnimationFrame(loop);
       links:joints.map(j=>({...j,rod:index(j.rod),body:index(j.body)}))};
   }
   function pushUndo(){
-    msUndoStack.push(snapshot());
+    redoStack=[];msUndoStack.push(snapshot());
     if(msUndoStack.length>30) msUndoStack.shift();
     updateUI();
   }
@@ -7356,7 +8498,7 @@ requestAnimationFrame(loop);
     $('msGround').disabled=!sel||MS_MAP[sel.id].cat!=='beam';
     $('msGround').textContent=sel?.ground?'固定支点 ✓':'固定支点';
     const undoBtn=document.getElementById('msUndo');
-    if(undoBtn) undoBtn.disabled=msUndoStack.length===0;
+    $('msRedo').disabled=!redoStack.length;if(undoBtn) undoBtn.disabled=msUndoStack.length===0;
     document.querySelectorAll('#msXform button[data-msmove],#msXform button[data-msrot],#msColorBtn,#msDup,#msDel').forEach(b=>b.disabled=!sel);
     if(sel){
       const def=MS_MAP[sel.id];
@@ -7370,10 +8512,20 @@ requestAnimationFrame(loop);
 
   const setPicker=document.getElementById('msSet');
   setPicker.onchange=renderPalette;
+  $('msFind').oninput=renderPalette;
+  $('msFind').onkeydown=e=>{if(e.key==='Escape'){$('msFind').value='';renderPalette();$('msFind').blur();e.preventDefault()}};
+  for(const strip of document.querySelectorAll('#msOverlay .ms-xform,#msTabs,#msPalette')){
+    strip.addEventListener('wheel',e=>{
+      if(e.ctrlKey||Math.abs(e.deltaX)>Math.abs(e.deltaY)||e.target.matches('input,select')||strip.scrollWidth<=strip.clientWidth)return;
+      e.preventDefault();strip.scrollLeft+=e.deltaY;
+    },{passive:false});
+  }
   function renderPalette(){
     palette.innerHTML='';
     palette.scrollLeft=0;
-    for(const d of MS_PARTS.filter(x=>x.cat===msCat))for(const [color,counts] of Object.entries(inventory[d.id])){
+    const normalize=s=>s.normalize('NFKC').toLowerCase().replace(/センサー/g,'s').replace(/\s/g,'');
+    const term=normalize($('msFind').value);
+    for(const d of MS_PARTS.filter(x=>term?normalize(x.name+' '+x.id+' '+x.number).includes(term):x.cat===msCat))for(const [color,counts] of Object.entries(inventory[d.id])){
       const set=setPicker.value;
       if(set&&!counts[set])continue;
       const p={...d,col:Number(color),set:Object.entries(counts).filter(([k])=>!set||set===k).map(([k,q])=>(k==='45678'?'基本':'拡張')+'×'+q).join(' ')};
@@ -7422,7 +8574,7 @@ requestAnimationFrame(loop);
     addItem('39367', 0, [24, 28, 58], [0,0,0], false);        // 右ホイール56×14 (45678)
     addItem('39370', 322, [-48, 21, 0], [0,Math.PI/2,0], false);      // キャスター枠 (共通)
     addItem('52629', 15, [-48, 9.5, 0], [0,0,0], false);      // キャスター球19mm (共通)
-    addItem('37308', 0, [32, 28, 0], [0,Math.PI/2,0], false);         // カラーセンサー (共通)
+    addItem('37308', 0, [32, 28, 0], [Math.PI/2,0,0], false);         // カラーセンサー (共通)
     for(const side of [-1,1]){
       const rod=addItem('4519',14,[24,28,53*side],[0,0,0],false);
       attachShaft(rod,msItems[side<0?1:2],-side);
@@ -7485,7 +8637,7 @@ requestAnimationFrame(loop);
     if(!msOpen) return;
     msCtrl.update();
     if(msSelBox) msSelBox.update();
-    const restore=running&&drivePreview();msRenderer.render(msScene, msCam);if(restore)restore();
+    markEndpoint();const restore=running&&drivePreview();msRenderer.render(msScene, msCam);if(restore)restore();
     msRaf=requestAnimationFrame(msLoop);
   }
 
@@ -7532,6 +8684,56 @@ requestAnimationFrame(loop);
     return lines.join('\n')+'\n';
   }
 
+  $('msRedo').onclick=()=>{const s=redoStack.pop();if(s){msUndoStack.push(snapshot());restoreSnapshot(s)}};
+  const help=document.createElement('dialog');
+  help.style.cssText='max-width:min(94vw,590px);border:1px solid #475569;background:#102337;color:#e2e8f0;border-radius:16px;padding:20px;line-height:1.7;font-size:14px';
+  help.innerHTML='<button style="float:right" autofocus>閉じる Esc</button><h2 style="margin-top:0">操作とショートカット</h2>'+
+    '<b style="color:#67e8f9">簡易ビルダー</b><p>矢印　X / Z 移動　　PageUp・PageDown　上下<br>X・Y・Z　各軸90°回転　　F　選択部品に注目　　Shift+F　機体全体<br>/　部品を検索<br>Ctrl+D　複製　　Delete　削除　　G　グリッド切替<br>Ctrl+Z / Ctrl+Shift+Z　戻す / やり直す<br>S　スナップ　　Alt＋ドラッグ　自由配置<br>Enter　指定した凹凸を接続　　U　外す<br>Space　試運転 / 停止　　R　逆転　　Esc　取消・閉じる</p>'+
+    '<b style="color:#67e8f9">シミュレーター</b><p>B　ビルダー　　1〜4　編集・配線・Python・競技<br>Space　再生 / 停止　　Home　初期位置<br>WASD　走行　　Q / E　アーム　　Ctrl+D　複製<br>Ctrl+S　保存　　Ctrl+Enter　プログラム実行<br>F1 または ?　この一覧</p><small>Mac では Ctrl の代わりに ⌘ を使用できます。</small>';
+  document.body.append(help);help.querySelector('button').onclick=()=>help.close();
+  $('msKeys').onclick=$('mainKeys').onclick=()=>help.showModal();
+  function fitMachine(){
+    if(!msItems.length)return;
+    const box=new THREE.Box3().setFromObject(msGroup);
+    const c=box.getCenter(vec()),distance=box.getSize(vec()).length()*.54/Math.sin(THREE.MathUtils.degToRad(msCam.fov*.5));
+    msCtrl.target.copy(c);msCam.position.copy(c).addScaledVector(vec(.55,.42,1).normalize(),distance/Math.min(1,msCam.aspect));
+    msCtrl.update();
+  }
+  function focusPart(){
+    const it=getSel();if(!it)return;
+    const box=boxOf(it),dir=msCam.position.clone().sub(msCtrl.target).normalize();
+    box.getCenter(msCtrl.target);msCam.position.copy(msCtrl.target).addScaledVector(dir,Math.max(45,box.getSize(vec()).length()*1.7));msCtrl.update();
+  }
+  window.addEventListener('keydown',e=>{
+    const k=e.key.toLowerCase(),mod=e.ctrlKey||e.metaKey;
+    if(help.open){e.stopImmediatePropagation();return}
+    if(e.isComposing||e.altKey)return;
+    const typing=e.target.matches('input,textarea,[contenteditable=true]');
+    let action;
+    if(k==='f1'||k==='?'&&!typing)action=()=>help.showModal();
+    else if(mod&&k==='enter'&&!msOpen)action=()=>$($('blocks').hidden?'run':'brun').click();
+    else if(typing||!$('blocks').hidden||document.querySelector('dialog[open]')){
+      if(msOpen&&typing&&e.key!=='Escape')e.stopPropagation();
+      return;
+    }
+    else if(msOpen){
+      if(drag)return;
+      if(!mod&&k==='/'){e.preventDefault();e.stopImmediatePropagation();$('msFind').focus();$('msFind').select();return}
+      const move={arrowleft:'-1,0,0',arrowright:'1,0,0',arrowup:'0,0,-1',arrowdown:'0,0,1',pageup:'0,1,0',pagedown:'0,-1,0'}[k];
+      const id=mod?({d:'msDup',y:'msRedo',z:e.shiftKey?'msRedo':'msUndo'})[k]:({delete:'msDel',g:'msGridBtn',s:'msSnap',u:'msRelease',' ':'msRun',r:'msReverse',enter:'msMate',escape:'msClose'})[k];
+      if(e.target.matches('select')&&['arrowup','arrowdown','enter',' '].includes(k))return;
+      if(id)action=()=>{if(id!=='msRelease'||getSel()&&currentJoint(getSel()))$(id).click()};
+      else if(!mod&&move)action=()=>document.querySelector('[data-msmove="'+move+'"]').click();
+      else if(!mod&&['x','y','z'].includes(k))action=()=>document.querySelector('[data-msrot="'+k+'"]').click();
+      else if(k==='f'&&!mod)action=e.shiftKey?fitMachine:focusPart;
+      else{if(k==='s'&&mod)e.preventDefault();if(!mod||k==='s')e.stopImmediatePropagation();return}
+    }else if(!mod&&!e.target.matches('select')){
+      const id=({b:'bMiniStudioTop',1:'tabEdit',2:'tabWire',3:'tabPy',4:'tabRule',' ':playing?'stop':'play',home:'reset'})[k];
+      if(id)action=()=>$(id).click();
+    }
+    if(action){e.preventDefault();e.stopImmediatePropagation();if(!e.repeat||k.startsWith('arrow')||k.startsWith('page'))action()}
+  },true);
+
   // UI bindings
   document.getElementById('bMiniStudioTop')?.addEventListener('click', openMs);
   document.getElementById('bMiniStudio')?.addEventListener('click', openMs);
@@ -7553,7 +8755,7 @@ requestAnimationFrame(loop);
   };
   document.getElementById('msUndo').onclick=()=>{
     const prev=msUndoStack.pop();
-    if(prev) restoreSnapshot(prev);
+    if(prev){redoStack.push(snapshot());restoreSnapshot(prev)}
   };
   document.getElementById('msStarter').onclick=()=>{
     pushUndo();
@@ -7569,7 +8771,7 @@ requestAnimationFrame(loop);
   };
   document.getElementById('msTabs').addEventListener('click', e=>{
     const tab=e.target.closest('.ms-tab'); if(!tab) return;
-    msCat=tab.dataset.mscat;
+    $('msFind').value='';msCat=tab.dataset.mscat;
     document.querySelectorAll('#msTabs .ms-tab').forEach(b=>b.classList.toggle('active', b===tab));
     renderPalette();
   });
@@ -7638,12 +8840,18 @@ requestAnimationFrame(loop);
     if(!msItems.length){ showToast('パーツを1つ以上配置してください'); return; }
     const ldr=buildLdrText();
     const file=new File([ldr], 'mini_studio.ldr', {type:'text/plain'});
-    const parts=msItems.map(it=>it.mesh.clone(true));parts.balance=weigh();
+    const parts=msItems.map(it=>it.mesh.clone(true)),trains=[];parts.balance=weigh();parts.hub=msItems.findIndex(it=>it.id==='53444c01');
     for(const root of msItems.filter(motor)){
-      const train=transmission(root);if(train.locked)continue;buildChain(train);const limits=train.limits||travel(train);
+      const train=transmission(root);if(train.locked)continue;buildChain(train);trains.push(train);const limits=train.limits||travel(train);
       for(const {it,pivot,axis,ratio,stages,path} of train){
         const m=parts[msItems.indexOf(it)];
         m.userData.drive??={limits,path,arm:armShape(it,pivot,axis),stages,load:resistance(train),source:msItems.indexOf(root),pivot:pivot.toArray(),axis:axis.toArray(),ratio,rotor:motor(it)};
+      }
+    }
+    parts.flex=freeSpec(trains);
+    for(const row of parts.flex.bars){
+      for(const id of row.anchor?row.pins:[row.id,...row.pins]){
+        parts[id].userData.drive={flex:true,source:-1,pivot:[0,0,0],axis:[0,0,1],ratio:0};
       }
     }
     builderSources.set(file,parts);
