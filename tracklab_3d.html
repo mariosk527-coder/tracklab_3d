@@ -2346,6 +2346,8 @@ function setup(){
     b.allowSleep=false; b.collisionFilterGroup=2;
     b.shapes.slice(1).forEach(s=>s.material=zero);
     const rt=item.rt={pos:{},cmd:{},load:[0,0],contact:[0,0],arms:{}};
+    Object.assign(rt,{seed:d.id,tick:0,walk:0,bias:0,drift:0,errorLevel:d.sensorMode==='オフ'?0:d.sensorMode==='強め'?1.8:1});
+    rt.factoryBias=(noiseAt(rt,2,0)<0?-1:1)*(.045+.035*Math.abs(noiseAt(rt,3,0)));
     rt.prevV=b.velocity.clone();rt.accelVector=vec([0,98.1,0]);rt.smoothA=rt.accelVector.clone();rt.smoothW=b.angularVelocity.clone();
     rt.tips=allByRole(d,'force').map(p=>{
       const shape=new CANNON.Sphere(.05),i=b.shapes.length;shape.material=zero;
@@ -2755,7 +2757,7 @@ function telemetry(){
   }
   if(item.rt.flex)t+=String.fromCharCode(10)+'自由関節 '+item.rt.flex.world.constraints.length+' 軸';
   const live=readSensors(item);
-  t+='\nヨー '+displayAngles(item,live)[0]/10+'°　角速度 Z '+live.gyro[2]/10+' °/s';
+  t+='\n測定誤差 '+(d.sensorMode||'標準')+'　ヨー '+displayAngles(item,live)[0]/10+'°　角速度 Z '+live.gyro[2]/10+' °/s';
   for(const p of PORTS){const value=sensorText(live,p);if(value)t+='\n'+p+'　'+value}
   $('tele').textContent=t;
 }
@@ -2771,6 +2773,7 @@ function wire(){
     if(type==='checkbox') i.checked=obj[key]; else i.value=obj[key];
     i.onchange=()=>{ obj[key]=type==='checkbox'?i.checked:type==='number'?Math.max(key.length===1?-9999:0,+i.value):i.value; redo(); }; row(label,i); };
   box.append(`対象: 機体 #${d.id}`);
+  sel('測定誤差（全ポート）',['標準','強め','オフ'],d.sensorMode||'標準',v=>d.sensorMode=v);
   sel('ポート',PORTS,port,v=>port=v);
   sel('役割',ROLES,c.role,v=>c.role=v);
   ['X','Y','Z'].forEach((a,k)=>field(`位置 ${a} (mm)`,c.pos,String(k)));
@@ -2874,13 +2877,52 @@ runloop.run(main())
 'トレース(3系)':`from hub import port
 import motor_pair, runloop, color_sensor
 
-motor_pair.pair(motor_pair.PAIR_1, port.A, port.B)
+# Dを黒線の左端に置き、進行方向の右が黒、左が白になるようにする
+BLACK, WHITE = 5, 90
+pair = motor_pair.PAIR_1
+motor_pair.pair(pair, port.A, port.B)
 
 async def main():
+    level = (BLACK + WHITE) / 2
     while True:
-        error = color_sensor.reflection(port.D) - 50
-        motor_pair.move(motor_pair.PAIR_1, max(-100, min(100, error)), velocity=200)
-        await runloop.sleep_ms(10)
+        level += 0.65 * (color_sensor.reflection(port.D) - level)
+        error = (level - (BLACK + WHITE) / 2) / max(1, WHITE - BLACK)
+        turn = int(max(-42, min(42, 65 * error)))
+        motor_pair.move(pair, turn, velocity=180)
+        await runloop.sleep_ms(20)
+
+runloop.run(main())
+`,
+'障害物回避(3系)':`from hub import port, motion_sensor
+import motor_pair, runloop, distance_sensor
+
+# Eが180 mm以内で障害物を連続検出したら左に約90度旋回
+pair = motor_pair.PAIR_1
+motor_pair.pair(pair, port.A, port.B)
+
+async def main():
+    count = 0
+    while True:
+        mm = distance_sensor.distance(port.E)
+        count = count + 1 if 0 <= mm <= 180 else 0
+        if count >= 2:
+            motor_pair.stop(pair)
+            await runloop.sleep_ms(150)
+            motion_sensor.reset_yaw(0)
+            motor_pair.move(pair, -100, velocity=170)
+            for i in range(160):
+                await runloop.sleep_ms(20)
+                if abs(motion_sensor.tilt_angles()[0]) >= 850:
+                    break
+            else:
+                motor_pair.stop(pair)
+                return
+            motor_pair.stop(pair)
+            await runloop.sleep_ms(150)
+            count = 0
+        else:
+            motor_pair.move(pair, 0, velocity=240)
+        await runloop.sleep_ms(25)
 
 runloop.run(main())
 `,
@@ -3135,7 +3177,92 @@ function updateTips(item){
     if(v.distanceSquared(offset)>1e-12){v.copy(offset);b.updateBoundingRadius();b.aabbNeedsUpdate=true}
   }
 }
+ // Use physics time so rendering, polling and pausing cannot change the noise.
+function noiseAt(rt,channel,tick=rt.tick){
+  let x=(Math.imul(rt.seed,2654435761)^Math.imul(channel,1597334677)^Math.imul(tick,3812015801))|0;
+  x=Math.imul(x^(x>>>16),0x7feb352d);
+  x=Math.imul(x^(x>>>15),0x846ca68b);
+  return ((x^(x>>>16))>>>0)/2147483648-1;
+}
+function advanceIMU(rt,h){
+  rt.tick++;
+  if(!rt.errorLevel)return;
+  rt.walk+=(noiseAt(rt,1)*.012*Math.sqrt(h)-rt.walk*h/90);
+  rt.bias=rt.errorLevel*(rt.factoryBias+rt.walk+.025*Math.exp(-rt.tick*h/30));
+  rt.drift+=rt.bias*h;
+}
+function surfaceRoughness(h){
+  const m=h.object.material;
+  return (Array.isArray(m)?m[h.face.materialIndex]:m)?.roughness??.7;
+}
+function echoRange(ray,origin,dir,targets,rt,k){
+  const echoes=[],e=rt.errorLevel;
+  let near=Infinity;
+  for(const [n,r,far] of [[1,0,20],[8,.15,20],[12,.36,12],[16,.69,5]]){
+    for(let j=0;j<n;j++){
+      const h=ray(j*2*Math.PI/n,r,far);
+      if(!h||h.incidence<=.32)continue;
+      near=Math.min(near,h.distance);
+      if(!e)continue;
+      const a=Math.max(0,-h.normal.dot(h.aim)),rough=surfaceRoughness(h);
+      const beam=1/(1+5*r*r),range=1/(1+.015*h.distance*h.distance);
+      const power=beam*range*(.25*rough*a**3+.85*a**(32-22*rough));
+      echoes.push([h.distance,power]);
+      // Two reflections, with a visibility check on the path back to the receiver.
+      if(!r&&a<.93&&a>.15&&h.distance<12){
+        const out=h.aim.clone().reflect(h.normal);
+        rc.set(h.point.clone().addScaledVector(out,.001),out);rc.far=20-h.distance;
+        const second=rc.intersectObjects(targets,true).find(x=>x.object.isMesh&&x.face);
+        if(!second)continue;
+        const back=origin.clone().sub(second.point),len=back.length();back.normalize();
+        const norm=second.face.normal.clone().transformDirection(second.object.matrixWorld);
+        const alignment=out.reflect(norm).dot(back);
+        if(alignment<.82||back.dot(dir)>-.8||len<.01)continue;
+        rc.set(second.point.clone().addScaledVector(back,.001),back);rc.far=len-.002;
+        if(!rc.intersectObjects(targets,true).some(x=>x.object.isMesh))
+          echoes.push([(h.distance+second.distance+len)/2,.24*range*alignment**12]);
+      }
+    }
+  }
+  if(near<.5-1e-7||near>20.000001)return -1;
+  if(!e)return Math.round(near*100);
+  echoes.sort((a,b)=>a[0]-b[0]);
+  const tick=Math.floor(rt.tick/8);
+  for(let i=0;i<echoes.length;){
+    const start=echoes[i][0];let power=0,sum=0;
+    while(i<echoes.length&&echoes[i][0]-start<.14){
+      const [d,w]=echoes[i++];power+=w;sum+=d*w;
+    }
+    if(power<.055*(1+.4*e*noiseAt(rt,k+1,tick)))continue;
+    const mm=sum/power*100;
+    const jitter=(2+mm*.003+4/(1+power*4))*noiseAt(rt,k+2,tick);
+    return THREE.MathUtils.clamp(Math.round(mm+e*(jitter+3*noiseAt(rt,k,0))),50,2000);
+  }
+  return -1;
+}
+function opticalReading(ray,rt,k){
+  const e=rt.errorLevel,tick=Math.floor(rt.tick/4);
+  let weight=0,light=0;const rgb=[0,0,0];
+  for(let j=0;j<9;j++){
+    const h=ray(j*Math.PI/4,j?.16:0,.4);
+    if(!h||h.incidence<.15)continue;
+    const w=j?1:4,col=sampleRGB(h);
+    const cos=Math.min(1,h.incidence),range=Math.min(1,(.18/Math.max(.01,h.distance))**2);
+    let strength=cos*range;
+    if(e){
+      const glint=(1-surfaceRoughness(h)*.85)*cos**40;
+      strength*=.84*cos+.06*glint;
+      const ambient=8+e*(2*noiseAt(rt,k+4,Math.floor(tick/12))+3*noiseAt(rt,k+5,tick));
+      col.forEach((x,i)=>rgb[i]+=w*THREE.MathUtils.clamp(x*strength+ambient+range*14*glint+
+        e*(2*noiseAt(rt,k+i,0)+2*noiseAt(rt,k+i+6,tick)),0,255));
+    }else col.forEach((x,i)=>rgb[i]+=w*x);
+    weight+=w;light+=w*strength;
+  }
+  return weight?classify(rgb.map(x=>x/weight),e?weight/12:light/12):{reflection:0,color:-1,rgbi:[0,0,0,0],hsv:[0,0,0]};
+}
+
 function samplePhysics(item,h){
+  advanceIMU(item.rt,h);
   const {rt,body:b}=item;
   const a=b.velocity.vsub(rt.prevV).scale(1/h);rt.prevV.copy(b.velocity);a.y+=98.1;
   rt.accelVector=a;
@@ -3153,13 +3280,16 @@ function samplePhysics(item,h){
 }
 function readSensors(item){
   const {body:b,rt,data:d}=item,now=performance.now();
-  if(rt.reading&&now-rt.measured<16)return rt.reading;
-  rt.measured=now;
+  if(rt.reading&&rt.measuredTick===rt.tick&&now-rt.measured<16)return rt.reading;
+  rt.measured=now;rt.measuredTick=rt.tick;
   const q=new THREE.Quaternion().copy(b.quaternion);
   if(d.model?.hubRotation)q.multiply(new THREE.Quaternion(...d.model.hubRotation));
+  const inv=q.clone().invert();
+  if(rt.errorLevel)q.premultiply(new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0,1,0),
+    (rt.drift+.065*rt.errorLevel*noiseAt(rt,4,rt.tick>>2))*Math.PI/180));
   const axis=(...v)=>new THREE.Vector3(...v).applyQuaternion(q);
   const dirs=[axis(0,1,0),axis(1,0,0),axis(0,0,1),axis(0,-1,0),axis(-1,0,0),axis(0,0,-1)];
-  const deg=x=>Math.round(x*1800/Math.PI),inv=q.clone().invert();
+  const deg=x=>Math.round(x*1800/Math.PI);
   const local=(v,k)=>{const a=new THREE.Vector3().copy(v).applyQuaternion(inv);return [a.z,a.x,a.y].map(k)};
   const mg=x=>Math.round(x*1000/98.1);
   const faces=dirs.map((v,i)=>{
@@ -3169,6 +3299,14 @@ function readSensors(item){
   const s={faces,tilt:faces[0],up:dirs.reduce((a,v,i)=>v.y>dirs[a].y?i:a,0),quat:[q.w,q.z,q.x,q.y],
     rawAcc:local(rt.accelVector,mg),acc:local(rt.smoothA,mg),rawGyro:local(b.angularVelocity,deg),gyro:local(rt.smoothW,deg),
     color:{},dist:{},force:{},pressed:{}};
+  if(rt.errorLevel){
+    const gravity=local(new THREE.Vector3(0,1,0),x=>x);
+    for(let j=0;j<3;j++){
+      const offset=10*rt.bias*gravity[j];
+      s.rawGyro[j]+=Math.round(offset+rt.errorLevel*5*noiseAt(rt,5+j));
+      s.gyro[j]+=Math.round(offset+rt.errorLevel*1.4*noiseAt(rt,8+j,rt.tick>>2));
+    }
+  }
   const targets=W.surfaces.concat(W.items.filter(x=>x!==item&&x.data.type!=='zone').map(x=>x.mesh));
   for(const m of targets)m.updateWorldMatrix(true,true);
   for(const p of PORTS){
@@ -3183,29 +3321,15 @@ function readSensors(item){
       rc.set(origin.clone().addScaledVector(aim,-back),aim);rc.far=max+back;
       const hit=rc.intersectObjects(targets,true).find(h=>h.object.isMesh&&h.face);
       if(hit)hit.distance-=back;
-      if(hit)hit.incidence=-hit.face.normal.clone().transformDirection(hit.object.matrixWorld).dot(dir);
+      if(hit){
+        hit.normal=hit.face.normal.clone().transformDirection(hit.object.matrixWorld);
+        hit.incidence=-hit.normal.dot(dir);hit.aim=aim;
+      }
       return hit;
     }
-    if(role==='distance'){
-      let best=Infinity;
-      for(const [n,r,far] of [[1,0,20],[8,.15,20],[12,.36,12],[16,.69,5]]){
-        for(let j=0;j<n;j++){
-          const h=ray(j*2*Math.PI/n,r,far);
-          if(h&&h.incidence>.32)best=Math.min(best,h.distance);
-        }
-      }
-      s.dist[p]=best>=.5-1e-7&&best<=20+1e-7?Math.round(best*100):-1;
-    }else{
-      const rgb=[0,0,0];let weight=0,light=0;
-      for(let j=0;j<9;j++){
-        const h=ray(j*Math.PI/4,j?.16:0,.4);
-        if(!h||h.incidence<.15)continue;
-        const w=j?1:4,col=sampleRGB(h);
-        col.forEach((x,i)=>rgb[i]+=w*x);weight+=w;
-        light+=w*h.incidence*Math.min(1,(.18/Math.max(.01,h.distance))**2);
-      }
-      s.color[p]=weight?classify(rgb.map(x=>x/weight),light/12):{reflection:0,color:-1,rgbi:[0,0,0,0],hsv:[0,0,0]};
-    }
+    const k=20+PORTS.indexOf(p)*12;
+    if(role==='distance')s.dist[p]=echoRange(ray,origin,dir,targets,rt,k);
+    else s.color[p]=opticalReading(ray,rt,k);
   }
   for(const t of rt.tips){s.force[t.p]=Math.round(t.load);s.pressed[t.p]=t.pressed}
   return rt.reading=s;
@@ -3242,7 +3366,7 @@ function classify(rgb,gain){
   let hue=!dl?0:hi===R?(G-B)/dl:hi===G?(B-R)/dl+2:(R-G)/dl+4; hue=(hue*60+360)%360;
   const s=hi?dl/hi:0, light=(.299*R+.587*G+.114*B)/255;
   const color=hi<60?0:s<.2?(hi>170?10:-1):hue<15||hue>=345?9:hue<40?8:hue<70?7:hue<160?6:hue<185?5:hue<205?4:hue<255?3:hue<290?2:1;
-  return {reflection:Math.round(light*gain*100),color,rgbi:[...rgb.map(v=>Math.round(v*gain*1024/255)),Math.round(light*gain*1024)],hsv:[Math.round(hue),Math.round(s*100),Math.round(hi/2.55)]};
+  return {reflection:Math.round(light*gain*100),color,rgbi:[...rgb.map(v=>Math.round(v*gain*1024/255)),Math.round(light*gain*1024)],hsv:[Math.round(hue)%360,Math.round(s*100),Math.round(hi/2.55)]};
 }
 function send(r){
   const item=r.item, rt=item.rt, d=item.data, b=item.body;
