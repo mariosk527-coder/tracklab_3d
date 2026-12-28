@@ -137,7 +137,8 @@ body{height:100vh;height:100dvh;padding-top:env(safe-area-inset-top);padding-bot
 .blocklyFlyoutBackground{fill:#fff!important;fill-opacity:.96!important}
 /* Python IDE Code Editor */
 #spPyPane{flex:1 1 auto;min-height:0;display:flex;flex-direction:column;background:#1e293b;color:#e2e8f0}
-#spPyPane[hidden]{display:none}
+#spBlkPane{display:flex}
+#spBlkPane[hidden],#spPyPane[hidden]{display:none}
 #spPyPane.light{background:#fff;color:#0f172a}
 .sp-editor-wrap{flex:1 1 auto;min-height:0;display:flex;position:relative;overflow:hidden}
 #spGutter{width:46px;padding:12px 6px;background:#0f172a;color:#64748b;text-align:right;font:13px/1.55 ui-monospace,"Cascadia Code",Consolas,monospace;user-select:none;overflow:hidden;border-right:1px solid #334155;white-space:pre}
@@ -477,7 +478,7 @@ body{height:100vh;height:100dvh;padding-top:env(safe-area-inset-top);padding-bot
   <div class="sp-main">
     <div class="sp-stage">
       <!-- Word Blocks Pane -->
-      <div id="spBlkPane" style="flex:1;min-height:0;display:flex;flex-direction:column;position:relative">
+      <div id="spBlkPane" style="flex:1;min-height:0;flex-direction:column;position:relative">
         <div class="sp-subbar">
           <button id="blkUndo" title="元に戻す">↶ 元に戻す</button>
           <button id="blkRedo" title="やり直し">↷ やり直し</button>
@@ -3426,14 +3427,14 @@ function runPy(opts={}){
         r.cameraAck=m.seq;send(r);return;
       }
       if(m.type==='log') print(`${n} ${m.text}`);
-      if(m.type==='end'){ item.rt.vel={};item.rt.slew={};item.rt.hold={};print(`${n} 終了`); r.jobs={}; item.rt.cmd={}; }
+      if(m.type==='end'){ if(r.sustained)quiet(n,'hub');item.rt.vel={};item.rt.slew={};item.rt.hold={};print(`${n} 終了`); r.jobs={}; item.rt.cmd={}; }
       if(m.type==='heading')item.rt.heading=m;
       if(m.type==='led') item.rt.led=m.px;
       if(m.type==='char') item.rt.led=glyph(m.ch,m.v);
       if(m.type==='status_light') { item.rt.statusColor=m.color; if(item.data===robot()) $('statusLight').style.background=m.color; $('statusLight').style.boxShadow='0 0 8px '+m.color; }
       if(m.type==='graph') plotGraph(m.series,m.color,m.x,m.y);
       if(m.type==='graph_clear') clearGraph(m.series);
-      if(m.type==='beep') beep(m,n);
+      if(m.type==='beep'){if(m.source==='hub')r.sustained=m.ms===2147483646;beep(m,n)}
       if(m.type==='mute')quiet(n,m.source);
       if(m.type==='shutdown'){
         item.rt.cmd={};item.rt.vel={};item.rt.slew={};item.rt.led=Array(25).fill(0);r.jobs={};
@@ -6465,15 +6466,15 @@ const NOTE_OPTS='ド(C4)=262,レ(D4)=294,ミ(E4)=330,ファ(F4)=349,ソ(G4)=392,
 const BLOCKS={
 'イベント':['#FFBF00',[
   ['start','開始したとき','h',''],
-  ['onbtn','Hubの {d:B:左=LEFT,右=RIGHT} ボタンが押されたとき','h','await runloop.until(lambda: button.pressed(button.$B))'],
-  ['onbtn_rel','Hubの {d:B:左=LEFT,右=RIGHT} ボタンが離されたとき','h','await runloop.until(lambda: not button.pressed(button.$B))'],
-  ['oncond','{b:C} になったとき','h','await runloop.until(lambda: $C)'],
-  ['oncolor',`{d:P:D=D,A=A,B=B,C=C,E=E,F=F} の色が {d:K:${COL_OPTS}} のとき`,'h','await runloop.until(lambda: color_sensor.color(port.$P) == color.$K)'],
-  ['ondist','{d:P:E=E,A=A,B=B,C=C,D=D,F=F} の距離が {n:V:15} cm未満のとき','h','await runloop.until(lambda: 0 <= distance_sensor.distance(port.$P) < $V*10)'],
-  ['onpress','{d:P:F=F,A=A,B=B,C=C,D=D,E=E} の力センサーが押されたとき','h','await runloop.until(lambda: force_sensor.pressed(port.$P))'],
-  ['ontimer','タイマーが {n:V:5} 秒以上のとき','h','await runloop.until(lambda: time.ticks_diff(time.ticks_ms(), t0) >= $V*1000)'],
-  ['broadcast','メッセージ {t:M:msg1} を送る','s','_flags[str($M)] = True'],
-  ['onmsg','メッセージ {t:M:msg1} を受け取ったとき','h','await runloop.until(lambda: _flags.get(str($M), False))']]],
+  ['onbtn','Hubの {d:B:左=LEFT,右=RIGHT} ボタンが押されたとき','h','button.pressed(button.$B)'],
+  ['onbtn_rel','Hubの {d:B:左=LEFT,右=RIGHT} ボタンが離されたとき','h','button.pressed(button.$B)'],
+  ['oncond','{b:C} になったとき','h','$C'],
+  ['oncolor',`{d:P:D=D,A=A,B=B,C=C,E=E,F=F} の色が {d:K:${COL_OPTS}} のとき`,'h','color_sensor.color(port.$P) == color.$K'],
+  ['ondist','{d:P:E=E,A=A,B=B,C=C,D=D,F=F} の距離が {n:V:15} cm未満のとき','h','0 <= distance_sensor.distance(port.$P) < $V*10'],
+  ['onpress','{d:P:F=F,A=A,B=B,C=C,D=D,E=E} の力センサーが押されたとき','h','force_sensor.pressed(port.$P)'],
+  ['ontimer','タイマーが {n:V:5} 秒以上のとき','h','time.ticks_diff(time.ticks_ms(), t0) >= $V*1000'],
+  ['broadcast','メッセージ {t:M:msg1} を送る','s','_broadcast(str($M))'],
+  ['onmsg','メッセージ {t:M:msg1} を受け取ったとき','h','str($M)']]],
 'モーター':['#0090F5',[
   ['mfor',`モーター ${PT} を {d:D:正=1,逆=-1} 方向に {n:V:1} ${UNIT} 回す`,'s','await motor.run_for_degrees(port.$P, int($V*$U), $D*msp)'],
   ['msec',`モーター ${PT} を {d:D:正=1,逆=-1} 方向に {n:V:1} 秒回す`,'s','await motor.run_for_time(port.$P, int($V*1000), $D*msp)'],
@@ -6505,13 +6506,13 @@ const BLOCKS={
 '音':['#CF63CF',[
   ['beep','周波数 {n:F:440} Hz で {n:V:0.5} 秒鳴らす','s','await sound.beep(int($F), int($V*1000))'],
   ['note',`音階 {d:F:${NOTE_OPTS}} を {n:V:0.4} 秒鳴らす`,'s','await sound.beep(int($F), int($V*1000))'],
-  ['beep_start','周波数 {n:F:440} Hz を鳴らし始める','s','sound.beep(int($F), 300)'],
+  ['beep_start','周波数 {n:F:440} Hz を鳴らし始める','s','sound.beep(int($F), 2147483646)'],
   ['snd_stop','音を止める','s','sound.stop()']]],
 '制御':['#FF9800',[
   ['wait','{n:V:1} 秒待つ','s','await runloop.sleep_ms(int($V*1000))'],
   ['until','{b:C} まで待つ','s','await runloop.until(lambda: $C)'],
-  ['forever','ずっと {c:DO}','s','while True:\n$DO'],
-  ['repeat_until','{b:C} まで繰り返す {c:DO}','s','while not ($C):\n$DO\n  await runloop.sleep_ms(10)'],
+  ['forever','ずっと {c:DO}','s','while True:\n$DO  await runloop.sleep_ms(10)'],
+  ['repeat_until','{b:C} まで繰り返す {c:DO}','s','while not ($C):\n$DO  await runloop.sleep_ms(10)'],
   ['quit','このまとまりを止める','s','return']]],
 'センサー':['#00BCD4',[
   ['iscolor',`{d:P:D=D,A=A,B=B,C=C,E=E,F=F} の色が {d:K:${COL_OPTS}}`,'b','color_sensor.color(port.$P) == color.$K'],
@@ -6638,8 +6639,17 @@ function registerBlockList(colour, defs){
     if(shape==='n'||shape==='b') json.output=shape==='n'?'Number':'Boolean';
     Blockly.defineBlocksWithJsonArray([json]);
     G.forBlock['sp_'+type]=b=>{
-      const out=code.replace(/\$(\w+)/g,(_,n)=>n==='DO'?G.statementToCode(b,n)||G.INDENT+'pass\n':
-        b.getField(n)?b.getFieldValue(n):G.valueToCode(b,n,99)||(n==='C'?'False':n==='S'||n==='V'||n==='M'?"''":'0'));
+      const out=code.replace(/\$(\w+)/g,(_,n)=>{
+        if(n==='DO')return G.statementToCode(b,n)||G.INDENT+'pass\n';
+        if(b.getField(n))return b.getFieldValue(n);
+        const spec=msg.split('}').find(t=>t.includes(':'+n+':')||t.endsWith(':'+n))?.split('{').pop().split(':');
+        const value=G.valueToCode(b,n,99);
+        if(spec?.[0]==='b')return value?'('+value+')':'False';
+        if(spec?.[0]==='t')return value||JSON.stringify(spec[2]||'');
+        if(!value)return String(Number(spec?.[2])||0);
+        if(b.getInputTargetBlock(n)?.type==='text')return 'float('+value+" or '0')";
+        return /^-?\d+(?:\.\d+)?$/.test(value)?value:'('+value+')';
+      });
       return shape==='n'||shape==='b'?[`(${out})`,0]:out?out.replace(/\n?$/,'\n'):'';
     };
   }
@@ -6866,7 +6876,9 @@ function initMyBlockModal(){
 }
 
 function blocksToPython(){
-  const G=python.pythonGenerator; G.init(bws);
+  const G=python.pythonGenerator;
+  G.addReservedWords('hub,motor,motor_pair,runloop,color_sensor,color,distance_sensor,force_sensor,time,tracklab,huskylens,port,light_matrix,motion_sensor,button,sound,speed,msp,tempo,t0,_flags,_broadcast,_seen,_topic,math,random');
+  G.init(bws);
   const vars=['speed','msp','tempo','t0','_flags',...bws.getAllVariables().map(v=>G.getVariableName(v.getId()))];
   const tops=bws.getTopBlocks(true);
   const mbs=getMyBlocks();
@@ -6880,18 +6892,51 @@ function blocksToPython(){
     }
     defsCode+=`async def ${safeFnName(mb.id)}(${args.join(', ')}):\n  global ${vars.join(', ')}\n${G.prefixLines(body,'  ')}\n`;
   }
-  const hats=tops.filter(b=>b.type.startsWith('sp_start')||b.type.startsWith('sp_on'));
-  if(!hats.length) return null;
-  let code=defsCode+hats.map((h,i)=>`async def stack${i}():\n  global ${vars.join(', ')}\n${G.prefixLines(G.blockToCode(h)||'pass\n','  ')}`).join('\n');
+  const hats=tops.filter(b=>b.isEnabled()&&(b.type==='sp_start'||b.type.startsWith('sp_on')));
+  if(!hats.length){G.finish('');return null}
+  // A handler's return ends only that invocation. Each listener owns its cursor.
+  const scope='  global '+vars.join(', ')+'\n';
+  let code=defsCode+hats.map((h,i)=>{
+    const next=h.getNextBlock();
+    const statements=next&&G.blockToCode(next)||'pass\n';
+    const name='stack'+i;
+    const fn='async def '+name+'():\n';
+    if(h.type==='sp_start')return fn+scope+G.prefixLines(statements,'  ');
+    const expr=G.forBlock[h.type](h).trim();
+    const handler='async def _handle'+i+'():\n'+scope+G.prefixLines(statements,'  ')+'\n';
+    if(h.type==='sp_onmsg'){
+      return handler+fn+'  _topic = '+expr+'\n  _seen = 0\n  while True:\n    await runloop.until(lambda: _flags.get(_topic, 0) > _seen)\n    _seen += 1\n    await _handle'+i+'()\n    await runloop.sleep_ms(1)\n';
+    }
+    const released=h.type==='sp_onbtn_rel';
+    const wait='    await runloop.until(lambda: '+expr+')\n';
+    const reset='    await runloop.until(lambda: not ('+expr+'))\n';
+    return handler+fn+'  while True:\n'+wait+(released?reset:'')+'    await _handle'+i+'()\n'+(released?'':reset);
+  }).join('\n');
   code+=`\nrunloop.run(${hats.map((_,i)=>`stack${i}()`).join(', ')})\n`;
-  return `import hub, motor, motor_pair, runloop, color_sensor, color, distance_sensor, force_sensor, time, tracklab, huskylens
-from hub import port, light_matrix, motion_sensor, button, sound
-from app import linegraph
-
-motor_pair.pair(${PAIR}, port.A, port.B)
-speed, msp, tempo, t0, _flags = 500, 750, 120, time.ticks_ms(), {}
-
-`+G.finish(code);
+  const body=G.finish(code);
+  const modules=['runloop','time',...['hub','motor','motor_pair','color_sensor','color','distance_sensor','force_sensor','tracklab','huskylens'].filter(m=>new RegExp('\\b'+m+'\\.').test(body))];
+  const hubNames=['port','light_matrix','motion_sensor','button','sound'].filter(m=>new RegExp('\\b'+m+'\\.').test(body));
+  const header=['import '+modules.join(', ')];
+  if(modules.includes('motor_pair')&&!hubNames.includes('port'))hubNames.unshift('port');
+  if(hubNames.length)header.push('from hub import '+hubNames.join(', '));
+  if(modules.includes('motor_pair'))header.push('motor_pair.pair('+PAIR+', port.A, port.B)');
+  header.push('speed, msp, tempo, t0, _flags = 500, 750, 120, time.ticks_ms(), {}');
+  if(body.includes('_broadcast('))header.push('\ndef _broadcast(topic):\n  _flags[topic] = _flags.get(topic, 0) + 1');
+  return header.join('\n')+'\n\n'+body.trimStart();
+}
+function compileVisual(){
+  try{
+    const d=robot();if(!d||!bws)return false;
+    const result=blocksToPython();
+    if(!result)throw Error('「開始したとき」などのイベントブロックを置いてください。');
+    d.blocks=Blockly.serialization.workspaces.save(bws);
+    d.code=$('code').value=$('spCode').value=result;
+    updateModeBadge();updateSpGutter();updateSpPyNotice();
+    return true;
+  }catch(e){
+    const msg='Pythonに変換できませんでした。'+e.message;
+    $('spConsole').textContent=msg;showToast(msg,6500);return false;
+  }
 }
 let spMode='blocks'; // 'blocks' | 'v3' | 'v2'
 function updateSpGutter(){
@@ -7014,9 +7059,7 @@ function closeBlocks(apply){
   if(bws) d.blocks=Blockly.serialization.workspaces.save(bws);
   if(apply){
     if(spMode==='blocks'){
-      const code=blocksToPython();
-      if(!code){ showToast('「開始したとき」などのイベントブロックを置いてください。'); return false; }
-      d.code=$('code').value=$('spCode').value=code;
+      if(!compileVisual())return false;
     }else{
       d.code=$('code').value=$('spCode').value;
     }
@@ -7028,21 +7071,15 @@ function initBlocks(){
   $('openBlocks').onclick=openBlocks;
   $('bclose').onclick=()=>closeBlocks(false);
   $('bapply').onclick=()=>{
-    const d=robot(); if(!d||!bws) return;
-    const code=blocksToPython();
-    if(!code){ showToast('「開始したとき」などのイベントブロックを置いてください。'); return; }
-    d.blocks=Blockly.serialization.workspaces.save(bws);
-    d.code=$('code').value=$('spCode').value=code;
-    setSpMode('v3');
-    showToast('Python 3系コードへ変換しました');
+    if(!compileVisual())return;
+    setSpMode('v3',true);
+    $('spCode').focus();$('spCode').setSelectionRange(0,0);$('spCode').scrollTop=0;
+    const loose=bws.getTopBlocks().filter(b=>b.isEnabled()&&b.previousConnection).length;
+    showToast(loose?'イベントに接続されていない '+loose+' 組は変換されません。':'Python 3系コードへ変換しました',4200);
   };
   $('brun').onclick=()=>{
     if(spMode==='blocks'){
-      const d=robot();
-      const code=blocksToPython();
-      if(!code){ showToast('「開始したとき」などのイベントブロックを置いてください。'); return; }
-      d.blocks=Blockly.serialization.workspaces.save(bws);
-      d.code=$('code').value=$('spCode').value=code;
+      if(!compileVisual())return;
     }else{
       const d=robot(); if(d) d.code=$('code').value=$('spCode').value;
     }
@@ -7059,7 +7096,15 @@ function initBlocks(){
   $('extClose').onclick=()=>{$('extModal').hidden=true;};
   initMyBlockModal();
   $('spSideToggle').onclick=()=>{ $('spSide').hidden=!$('spSide').hidden; if(bws) setTimeout(()=>Blockly.svgResize(bws),30); };
-  document.querySelectorAll('.sp-mode-tab').forEach(b=>b.onclick=()=>setSpMode(b.dataset.spmode));
+  document.querySelectorAll('.sp-mode-tab').forEach(b=>b.onclick=()=>{
+    if(spMode==='blocks'&&b.dataset.spmode==='v3'&&bws?.getTopBlocks().some(h=>h.type.startsWith('sp_on')||h.type==='sp_start'&&h.getNextBlock())){
+      if(confirm('ブロックをPython 3系に変換して現在のコードを置き換えますか？ キャンセルすると保存済みのPythonを表示します。')){
+        $('bapply').click();return;
+      }
+      setSpMode('v3',true);return;
+    }
+    setSpMode(b.dataset.spmode);
+  });
   document.querySelectorAll('.sp-side-tab').forEach(b=>b.onclick=()=>{
     const t=b.dataset.sptab;
     document.querySelectorAll('.sp-side-tab').forEach(x=>x.classList.toggle('active',x===b));
