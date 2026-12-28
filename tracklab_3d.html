@@ -367,7 +367,7 @@ body{height:100vh;height:100dvh;padding-top:env(safe-area-inset-top);padding-bot
 </dialog>
 <header>
 <button id="panelToggle">☰ パネル</button><button id="projectsBtn">プロジェクト ▾</button><button id="new">新規</button><button id="open" title="別プロジェクトとして読み込み。競技パックは現在のフィールドに適用">ファイルを開く</button><button type="button" data-draft title="このブラウザに今すぐ保存。別の端末で使う場合は「保存」でファイルを作成してください">復元中…</button><button id="save" title="プログラムとビルド途中の部品を含む .lab3d ファイルを保存">ファイルに保存</button><button id="pack">競技パック保存</button><input type="file" id="file" accept=".lab3d,.arena3d,.zip" hidden>
-<button id="play">物理再生</button><button id="stop">停止</button><button id="reset">初期位置</button><button id="run">Python実行</button><button id="mainKeys" title="ショートカット一覧">操作 ?</button><button id="bMiniStudioTop" title="簡易ビルダー（テクニック/SPIKE/タイヤ/ホイール）">簡易ビルダー</button>
+<button id="play">物理再生</button><select id="drawQuality" aria-label="3D画質" title="3D画質（このブラウザに保存）"><option value="standard">画質：標準</option><option value="high">画質：高画質</option><option value="eco">画質：軽量</option></select><button id="stop">停止</button><button id="reset">初期位置</button><button id="run">Python実行</button><button id="mainKeys" title="ショートカット一覧">操作 ?</button><button id="bMiniStudioTop" title="簡易ビルダー（テクニック/SPIKE/タイヤ/ホイール）">簡易ビルダー</button>
 <select id="fps" aria-label="FPS上限"><option>30</option><option>45</option><option selected>60</option></select>
 </header>
 <aside>
@@ -775,7 +775,7 @@ _duty={}
 def m_duty(p, pwm):
     i=_pidx(p)
     pwm=_clip(int(pwm),-10000,10000)
-    m_run(i, pwm*(1050 if _s()['ids'][P[i]]==49 else 810)/10000)
+    _motor_api(m_run,[i,pwm*(1050 if _s()['ids'][P[i]]==49 else 810)/10000],dict(powerMode=True))
     _duty[i]=pwm
 def m_get_duty(p):
     i=_pidx(p)
@@ -2057,7 +2057,7 @@ function tire(r,width){
 let items = [];   // {data, mesh, body}
 let statics = [];
 let floorTexture = null;
-const setFloorTexture = t => { floorTexture = t; };
+const setFloorTexture = t => { if(t)t.anisotropy=Math.min(4,renderer.capabilities.getMaxAnisotropy());floorTexture = t; };
 
 function mesh(geo, color, opts = {}) {
   const m = new THREE.Mesh(geo, new THREE.MeshStandardMaterial({ color, roughness: .7, ...opts }));
@@ -2573,12 +2573,36 @@ $('png').onclick = () => {
   a.download = 'field.png'; a.href = c.toDataURL(); a.click();
 };
 
-let ratio = Math.min(devicePixelRatio, 1.5);
+const drawQuality=$('drawQuality');
+try{
+  const saved=localStorage.getItem('tracklab-render-quality');
+  if(['standard','high','eco'].includes(saved))drawQuality.value=saved;
+}catch{}
+const touchDisplay=matchMedia('(pointer: coarse), (max-width: 860px)');
+const isHandheld=()=>touchDisplay.matches||navigator.maxTouchPoints>0;
+let desktopScale=1.5,ratio=1,lastDpr=0;
+function renderScale(w,h){
+  const dpr=window.devicePixelRatio||1;
+  const high=drawQuality.value==='high',eco=drawQuality.value==='eco';
+  const desired=eco?1.25:high?3.5:isHandheld()?2:desktopScale;
+  // Limit multisample buffers on large displays without downsampling phones during playback.
+  const budget=eco?1600000:high?4500000:2800000;
+  const edge=Math.min(renderer.capabilities.maxTextureSize,8192);
+  return Math.min(dpr,desired,Math.max(1,Math.sqrt(budget/(w*h))),edge/Math.max(w,h));
+}
+drawQuality.onchange=()=>{
+  try{localStorage.setItem('tracklab-render-quality',drawQuality.value)}catch{}
+  desktopScale=1.5;resize();
+};
+
 let vw = 0, vh = 0;
 function resize() {
   const w = vw = view.clientWidth, h = vh = view.clientHeight;
   if (!w || !h) return;
-  renderer.setPixelRatio(ratio); renderer.setSize(w, h); dirty = true;
+  lastDpr=window.devicePixelRatio||1;
+  ratio=renderScale(w,h);
+  renderer.setDrawingBufferSize(w,h,ratio);
+  canvas.style.width=w+'px';canvas.style.height=h+'px';dirty=true;
   camera.aspect = w / h; camera.updateProjectionMatrix();
 }
 
@@ -2590,11 +2614,21 @@ function loop(now) {
   const limit = +$('fps').value;
   if (now - last < 1000 / limit - 2) return;
   const expMul = expState.running ? expState.speed : 1;
-  acc = Math.min(acc + (now - last) / 1000 * expMul, DT * 5 * expMul);
+  // Keep 60 Hz physics and its four contact substeps even at low render rates.
+  const elapsed=(now-last)/1000;
+  acc = Math.min(acc + Math.min(elapsed,.25) * expMul, DT * 16 * expMul);
   last = now;
-  if (playing) while (acc >= DT) { W.step(DT, drive); judge(DT); if (expState.running) expTick(DT); acc -= DT; steps++; dirty = true; }
+  if (playing) {
+    const started=performance.now();
+    let count=0;
+    while (playing&&acc>=DT) {
+      W.step(DT, drive); judge(DT); if(expState.running)expTick(DT);
+      acc-=DT;steps++;dirty=true;
+      if(++count>=5&&!expState.running&&performance.now()-started>45)break;
+    }
+  }
   else acc = 0;
-  if (view.clientWidth !== vw || view.clientHeight !== vh) resize();
+  if (view.clientWidth !== vw || view.clientHeight !== vh || lastDpr!==(window.devicePixelRatio||1)) resize();
   controls.update();
   telemetry();
   showScore();
@@ -2613,9 +2647,10 @@ function loop(now) {
   if (now - mark >= 1000) {
     const fps = frames * 1000 / (now - mark);
     $('status').textContent = `${playing ? '物理再生中' : '停止中'}　描画 ${fps.toFixed(0)} FPS　物理 ${(steps * 1000 / (now - mark)).toFixed(0)} Hz　解像度倍率 ${ratio.toFixed(2)}`;
-    const max = Math.min(devicePixelRatio, 1.5);
-    const next = fps < limit * .8 ? Math.max(.5, ratio - .25) : fps > limit * .95 ? Math.min(max, ratio + .25) : ratio;
-    if (next !== ratio) { ratio = next; resize(); }
+    if(!isHandheld()&&drawQuality.value==='standard'){
+      const next=fps<limit*.8?Math.max(1,desktopScale-.25):fps>limit*.95?Math.min(1.5,desktopScale+.25):desktopScale;
+      if(next!==desktopScale){desktopScale=next;if(renderScale(vw,vh)!==ratio)resize()}
+    }
     frames = steps = 0; mark = now;
   }
 }
@@ -2939,7 +2974,17 @@ function tread(item,role,i,h,shape,o,n){
     const capacity=Math.max(0,1-Math.max(0,Math.sign(target-a.speed)*a.speed/Math.max(.001,m.free)));
     const gain=m.stall/r/Math.max(.001,m.free*r);
     const idle=rt.py&&!cmd&&[0,4].includes(rt.settings?.[p]?.stop);
-    const pull=idle?0:(target-a.speed)*r*gain/(1+gain*h/inertia);
+    // Encoder feedback compensates rolling resistance, within the motor torque envelope.
+    const trim=rt.driveTrim??={};
+    const error=target-a.speed;
+    const regulated=rt.py&&cmd&&!a.airborne&&!a.slip&&Math.sign(cmd)===Math.sign(a.speed)&&!rt.settings?.[p]?.powerMode;
+    const limit=Math.min(.12*m.free,.8*Math.abs(target));
+    let offset=regulated?(trim[p]||0):0;
+    if(regulated&&Math.abs(error)<.055*m.free){
+      offset=Math.max(-limit,Math.min(limit,offset+error*h*7));
+    }else offset*=Math.exp(-h*22);
+    trim[p]=offset;
+    const pull=idle?0:(error+offset)*r*gain/(1+gain*h/inertia);
     const opposing=pull*target>0?drag:0;
     const force=Math.sign(pull)*Math.min(Math.abs(pull),m.stall/r*Math.max(0,capacity-opposing));
     driveForce+=force;
@@ -3096,6 +3141,12 @@ function telemetry(){
   const fwd=b.vectorToWorldFrame(vec([1,0,0]));
   t+=`\n前方速度 ${(b.velocity.dot(fwd)*100).toFixed(0)} mm/s`;
   ['左','右'].forEach((n,i)=>t+=`\n${n}タイヤ  接地${item.rt.contact[i]}点  ${(item.rt.load[i]*.1).toFixed(2)} N`);
+  if(item.rt.py&&item.rt.slew){
+    for(const p of PORTS)if(['left','right'].includes(d.ports[p].role)){
+      const speed=(item.rt.speeds?.[p]||0)*180/Math.PI;
+      t+='\n'+p+' モーター　加減速後の指令 '+Math.round(item.rt.slew[p]||0)+'°/秒　実測 '+Math.round(speed)+'°/秒';
+    }
+  }
   if(d.model?.balance){t='組立時の重心 XYZ  '+d.model.balance.builderCenter.map(x=>x.toFixed(1)).join(' / ')+' mm'+t.slice(t.indexOf(String.fromCharCode(10)))}
   if(item.rt.traction){
     const state=item.rt;
@@ -3442,11 +3493,11 @@ function runPy(opts={}){
       }
       if(['matrix','distance_lights','panel','bars','display'].includes(m.type)&&item.data===robot())outputPanel(m);
       if(m.type==='cmd'){
-        const g={id:m.id,ms:m.ms,list:[]};
+        const g={id:m.id,ms:m.ms,list:[],continuous:m.ms===null&&m.ports.length>0&&m.ports.every(row=>row[2]===null)};
         const opt=m.options||{},rt=item.rt;
         rt.settings??={};rt.slew??={};rt.hold??={};
         if(m.ports.some(([p])=>!['left','right','aux'].includes(item.data.ports[p]?.role))){
-          (r.result??={})[m.id]=5;finish(r,g);return;
+          if(!g.continuous)(r.result??={})[m.id]=5;finish(r,g);return;
         }
         for(const [p,v,goal] of m.ports){
           const old=r.jobs[p]; delete r.jobs[p]; if(old){(r.result??={})[old.g.id]=3;finish(r,old.g)}
@@ -3469,7 +3520,10 @@ function runPy(opts={}){
   });
   print('Pythonを読み込んでいます(初回は数十秒かかることがあります)');
 }
-function finish(r,g){ if(!g.list.some(([p,j])=>r.jobs[p]===j)&&!r.done.includes(g.id)) r.done.push(g.id); }
+function finish(r,g){
+  // Continuous commands have no awaitable completion. Avoid growing every sensor snapshot.
+  if(g.continuous)return;
+  if(!g.list.some(([p,j])=>r.jobs[p]===j)&&!r.done.includes(g.id)) r.done.push(g.id); }
 // 物理サブステップごとのモーター制御
 function control(item,h){
   const rt=item.rt, r=rt.run, d=item.data;
@@ -9652,7 +9706,7 @@ requestAnimationFrame(loop);
   function initRenderer(){
     if(msRenderer) return;
     msRenderer=new THREE.WebGLRenderer({canvas, antialias:true, powerPreference:'low-power'});
-    msRenderer.setPixelRatio(Math.min(window.devicePixelRatio||1, 1.5));
+
     msRenderer.toneMapping=THREE.ACESFilmicToneMapping;
     msRenderer.toneMappingExposure=1.08;
     msScene=new THREE.Scene();
@@ -9692,7 +9746,7 @@ requestAnimationFrame(loop);
     if(!msRenderer||!msOpen) return;
     const rect=canvas.parentElement.getBoundingClientRect();
     const w=Math.max(10, Math.floor(rect.width)), h=Math.max(10, Math.floor(rect.height));
-    msRenderer.setSize(w, h, false);
+    msRenderer.setDrawingBufferSize(w,h,renderScale(w,h));
     msCam.aspect=w/h;
     msCam.updateProjectionMatrix();
   }
