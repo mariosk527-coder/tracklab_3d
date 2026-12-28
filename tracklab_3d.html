@@ -393,6 +393,8 @@ body{height:100vh;height:100dvh;padding-top:env(safe-area-inset-top);padding-bot
 <label>右の壁<input type="checkbox" id="right" checked></label>
 <label>壁の高さ mm<input type="number" id="wh" value="60" min="5"></label>
 <label>壁の厚さ mm<input type="number" id="wt" value="20" min="5"></label>
+<label>床材<select id="roadType"><option value="mat">競技マット</option><option value="wood">木板</option><option value="smooth">滑らかな樹脂板</option><option value="rubber">ゴムマット</option><option value="carpet">カーペット</option></select></label>
+<div style="font-size:11px;line-height:1.5">床材は坂・段差にも適用。摩擦と弾性は推定値です。画像の色とは独立しています。</div>
 <label>床の外<select id="outside"><option value="fall">端から落下</option><option value="wide">地続き</option></select></label>
 </fieldset>
 </div>
@@ -574,6 +576,11 @@ body{height:100vh;height:100dvh;padding-top:env(safe-area-inset-top);padding-bot
     <output id="msFactor"></output><strong id="msTorque"></strong>
   </div>
   <div class="ms-xform" style="flex:none;white-space:nowrap;color:#cbd5e1;font-size:12px;gap:8px;padding-block:3px">
+    <label for="msSupport">接地</label>
+    <select id="msSupport" class="ms-btn" style="background:#142337;color:white;flex:none" title="自動では接触した部品の形状・推定材質・荷重から摩擦を計算します。部品ごとに上書きできます。">
+      <option value="">自動（形状・材質）</option><option value="skid">滑り支え</option><option value="roll">キャスター代用</option><option value="off">支えにしない</option>
+    </select>
+    <span id="msFootInfo" style="color:#67e8f9"></span>
     <label for="msGrip">タイヤ摩擦 μ</label>
     <input type="range" id="msGrip" min="0" max="1.6" step=".05" value=".9" style="width:100px;flex:none">
     <output id="msGripVal">0.90</output><button id="msGround" class="ms-btn" title="リンクの支点を持つビームを選択。機体に対して固定します">固定支点</button>
@@ -1791,7 +1798,56 @@ scene.add(sun);
 
 const physics = new CANNON.World({ gravity: V(0, -98.1, 0), allowSleep: true });
 physics.broadphase = new CANNON.SAPBroadphase(physics);
-physics.solver.iterations = 20;
+physics.solver.iterations = 24;
+const roadProfiles={
+ mat:{mu:.80,k:26000,roll:.015},
+ wood:{mu:.57,k:125000,roll:.010},
+ smooth:{mu:.29,k:190000,roll:.008},
+ rubber:{mu:1.14,k:12000,roll:.026},
+ carpet:{mu:.94,k:2600,roll:.055}
+};
+const roadProfile=()=>roadProfiles[$('roadType').value]||roadProfiles.mat;
+// Stiffness in N/m is numerically unchanged in the world's dN/dm units.
+// Share spring stiffness across the contact manifold rather than per vertex.
+const rigidSolve=physics.solver.solve;
+physics.solver.solve=function(dt,world){
+  const counts=new Map(),rows=[];
+  for(const c of world.contacts){
+    const part=c.si?.spring?c.si:c.sj?.spring?c.sj:null;
+    if(!part)continue;
+    const other=part.body===c.bi?c.bj:c.bi;
+    const road=other.terrain?roadProfile():null;
+    const delta=c.bi.position.vadd(c.ri).vsub(c.bj.position.vadd(c.rj)).dot(c.ni);
+    const key=part.id+'|'+other.id;
+    counts.set(key,(counts.get(key)||0)+1);
+    rows.push({part,road,c,key,delta});
+  }
+  for(const {part,road,c,key,delta} of rows){
+    const k=part.spring,bed=road?.k||250000;
+    const stiffness=k*bed/(k+bed);
+    const stop=part.limit+(road?.k<3000?.035:.005);
+    const compression=Math.max(0,delta);
+    const factor=1+.35*(compression/stop)**2+35*Math.max(0,compression/stop-1)**2;
+    c.setSpookParams(stiffness*factor/counts.get(key),part.relax,dt);
+    c.flexDepth=Math.min(part.limit,compression*bed/(k+bed));
+  }
+  return rigidSolve.call(this,dt,world);
+};
+function tire(r,width){
+  const verts=[],faces=[],n=32,edge=Math.min(width*.16,r*.09);
+  const rings=[[-width/2,r-edge],[-width/2+edge,r],[width/2-edge,r],[width/2,r-edge]];
+  for(const [z,rad] of rings)for(let j=0;j<n;j++){
+    const a=j*Math.PI*2/n;verts.push(V(rad*Math.cos(a),rad*Math.sin(a),z));
+  }
+  for(let k=0;k<3;k++)for(let j=0;j<n;j++){
+    const a=k*n+j,b=k*n+(j+1)%n;faces.push([a,b,b+n,a+n]);
+  }
+  faces.push(Array.from({length:n},(_,i)=>n-1-i),Array.from({length:n},(_,i)=>3*n+i));
+  const shape=new CANNON.ConvexPolyhedron({vertices:verts,faces});
+  return Object.assign(shape,{collisionFilterGroup:16,radius:r,width,spring:2300*(width/.14)*Math.sqrt(.28/r),limit:r*.13,relax:2.2});
+}
+
+
 
 let items = [];   // {data, mesh, body}
 let statics = [];
@@ -1820,6 +1876,7 @@ function addStatic(w, h, d, x, y, z, color, map) {
   m.position.set(x, y, z);
   const body = new CANNON.Body({ mass: 0, material: material(.8, 1), shape: new CANNON.Box(V(w / 2, h / 2, d / 2)) });
   body.position.set(x, y, z);
+  if(y<0){body.shapes[0].collisionFilterGroup=8;body.terrain=true;body.material.friction=roadProfile().mu}
   scene.add(m); physics.addBody(body);
   statics.push({ mesh: m, body });
 }
@@ -1922,9 +1979,36 @@ function makeRobot(body, data) {
       };
     }
   }
+  if(k&&data.model?.treads){
+    const attr=g.children[0].geometry.attributes.position,rest=attr.array.slice(),p=new THREE.Vector3();
+    const sync=g.syncDrive;
+    g.syncDrive=(pos,poses,traction)=>{
+      // Restore undeformed coordinates before the rigid wheel rotation.
+      for(const span of data.model.treads)if(span)attr.array.set(rest.subarray(span[0],span[1]),span[0]);
+      sync?.(pos,poses);
+      data.model.treads.forEach((span,i)=>{
+        if(!span)return;
+        const [start,end]=span,[x,y,z,r]=k.wheels[i],a=traction?.[i];
+        for(let j=start;j<end;j+=3){
+          p.fromArray(attr.array,j);p.x-=x;p.y-=y;p.z-=z;
+          for(const {n,depth} of a?.planes||[]){
+            const excess=-p.dot(n)-r+depth;
+            if(excess>0){
+              p.addScaledVector(n,excess);
+              p.z+=Math.sign(p.z)*excess*.12;
+            }
+          }
+          attr.array[j]=p.x+x;attr.array[j+1]=p.y+y;attr.array[j+2]=p.z+z;
+        }
+        attr.addUpdateRange(start,end-start);
+      });
+      attr.needsUpdate=true;
+    };
+  }
   if (k) {
     body.addShape(new CANNON.Box(V(...k.box.slice(3))), V(...k.box.slice(0, 3)));
-    for (const [x, y, z, r] of [...k.wheels, ...k.casters]) body.addShape(new CANNON.Sphere(r), V(x, y, z));
+    for(const [x,y,z,r,width] of k.wheels)body.addShape(tire(r,width||.14),V(x,y,z));
+    for (const [x, y, z, r] of k.casters) body.addShape(new CANNON.Sphere(r), V(x, y, z));
     return g;
   }
   const part = (geo, color, x, y, z) => { const m = mesh(geo, color); m.position.set(x, y, z); if (!data.model) g.add(m); return m; };
@@ -1933,8 +2017,24 @@ function makeRobot(body, data) {
   part(new THREE.BoxGeometry(.12, .2, .5), 0x1687a7, .86, .05, 0); // 前(+X)
   body.addShape(new CANNON.Box(V(.8, .23, .48)), V(0, .12, 0));
   for (const z of [-.6, .6]) {
-    part(new THREE.CylinderGeometry(.28, .28, .2, 24), 0x222a30, .25, -.07, z).rotation.x = Math.PI / 2;
-    body.addShape(new CANNON.Sphere(.28), V(.25, -.07, z));
+    const wheel=part(new THREE.CylinderGeometry(.28,.28,.2,48),0x222a30,.25,-.07,z);
+    wheel.rotation.x=Math.PI/2;
+    if(!data.model){
+      const attr=wheel.geometry.attributes.position,rest=attr.array.slice(),sync=g.syncDrive;
+      g.syncDrive=(pos,poses,traction)=>{
+        sync?.(pos,poses,traction);attr.array.set(rest);
+        for(const {n,depth} of traction?.[z<0?0:1]?.planes||[]){
+          const local=new THREE.Vector3(n.x,n.z,-n.y),v=new THREE.Vector3();
+          for(let j=0;j<attr.count;j++){
+            v.fromBufferAttribute(attr,j);
+            const excess=-v.dot(local)-.28+depth;
+            if(excess>0)v.addScaledVector(local,excess).toArray(attr.array,3*j);
+          }
+        }
+        attr.needsUpdate=true;
+      };
+    }
+    body.addShape(tire(.28,.2), V(.25, -.07, z));
   }
   for (const z of [-.3, .3]) {
     part(new THREE.SphereGeometry(.1, 16, 12), 0x8a949b, -.65, -.25, z);
@@ -1956,11 +2056,24 @@ function makeItem(data) {
   else if (data.type === 'model') { m = modelMesh(data.model, data.size); body.addShape(new CANNON.Box(V(w / 2, h / 2, d / 2))); }
   else if (data.type === 'ball') { m = mesh(new THREE.SphereGeometry(w / 2, 32, 20), 0xd9363e); body.addShape(new CANNON.Sphere(w / 2)); }
   else if (data.type === 'cylinder') { m = mesh(new THREE.CylinderGeometry(w / 2, w / 2, h, 24), 0x2e9e5b); body.addShape(new CANNON.Cylinder(w / 2, w / 2, h, 16)); }
-  else if (data.type === 'slope') { const s = wedge(w / 2, h / 2, d / 2); m = mesh(s.geo, 0x7a6fbe); body.addShape(s.shape, s.offset); }
+  else if (data.type === 'slope') { const s = wedge(w / 2, h / 2, d / 2); m = mesh(s.geo, 0x7a6fbe); if(data.fixed){
+    const angle=Math.atan2(h,w),depth=Math.min(.02,h/4),q=new CANNON.Quaternion();
+    q.setFromAxisAngle(V(0,0,1),angle);
+    body.addShape(new CANNON.Box(V(Math.hypot(w,h)/2,depth,d/2)),V(depth*Math.sin(angle),-depth*Math.cos(angle),0),q);
+    body.shapes[0].collisionFilterMask=16;
+    // The thin top is a tire-only surface. Preserve the wedge for parts and the back face for tires.
+    const t=Math.min(.01,w*.01);
+    const rear=new CANNON.Box(V(t,h*.48,d/2));rear.collisionFilterMask=16;
+    body.addShape(rear,V(w/2-t,-.02*h,0));
+    body.addShape(s.shape,s.offset);s.shape.collisionFilterMask=~16;s.shape.collisionFilterGroup=8;
+  }else body.addShape(s.shape,s.offset); }
   else {
-    m = mesh(new THREE.BoxGeometry(w, h, d), isZone ? 0x18a0d8 : 0x1f6fd1, isZone ? { transparent: true, opacity: .3, depthWrite: false } : {});
+    m = mesh(new THREE.BoxGeometry(w, h, d), isZone ? 0x18a0d8 : data.type==='step'?0x168879:0x1f6fd1, isZone ? { transparent: true, opacity: .3, depthWrite: false } : {});
     if (isZone) m.castShadow = false;
     else body.addShape(new CANNON.Box(V(w / 2, h / 2, d / 2)));
+  }
+  if(data.type==='slope'||data.type==='step'||(data.type==='block'&&data.fixed)){
+    body.shapes[0].collisionFilterGroup=8;body.terrain=true;body.roadScale=data.fric/.8;
   }
   decorate(m, data);
   m.position.set(...data.pos.map(n => n / U));
@@ -1986,7 +2099,7 @@ function step(dt, pre) {
   }
 }
 
-return { U, scene, physics, buildField, buildItems, step, setFloorTexture,
+return { U, scene, physics, roadProfile, buildField, buildItems, step, setFloorTexture,
   get surfaces(){return statics.map(x=>x.mesh).filter(m=>m?.isMesh)}, get items() { return items; }, get floorTexture() { return floorTexture; } };
 })();
 
@@ -2001,17 +2114,18 @@ const canvas = renderer.domElement;
 const camera = new THREE.PerspectiveCamera(45, 1, .05, 3000);
 camera.position.set(0, 18, 22);
 
-const NAMES = { model: '外部モデル', robot: '機体', ball: '球', cylinder: '円柱', slope: 'スロープ', block: '2×4ブロック', zone: '判定エリア' };
+const NAMES = { model: '外部モデル', robot: '機体', ball: '球', cylinder: '円柱', slope: 'スロープ', step: '段差', block: '2×4ブロック', zone: '判定エリア' };
 const DEF = { // size(mm), mass(g), rest, fric, y(mm)
   robot: [[160, 90, 140], 650, .1, .5, 35], ball: [[52, 52, 52], 30, .6, .8, 26],
   cylinder: [[60, 80, 60], 80, .2, .8, 40], slope: [[240, 60, 160], 300, .1, 1, 30],
+  step: [[180, 10, 220], 500, .02, .8, 5],
   block: [[31.8, 9.6, 15.8], 3, .2, .9, 4.8], zone: [[200, 40, 200], 0, 0, 0, 20],
 };
 let list, selected, nextId = 1, playing = false, dirty = true;
 
 function make(type, x = 0, z = 0) {
   const [size, mass, rest, fric, y] = DEF[type];
-  return { id: nextId++, type, pos: [x, y, z], rot: [0, 0, 0], size: [...size], mass, rest, fric, fixed: type === 'slope' };
+  return { id: nextId++, type, pos: [x, y, z], rot: [0, 0, 0], size: [...size], mass, rest, fric, fixed: type === 'slope'||type==='step' };
 }
 const helper = new THREE.BoxHelper(new THREE.Object3D(), 0xff3300);
 W.scene.add(helper);
@@ -2063,12 +2177,15 @@ function refresh() {
   else if (d.type === 'cylinder') {
     input('直径 (mm)', d.size[0], v => d.size[0] = d.size[2] = positive(v));
     input('高さ (mm)', d.size[1], v => d.size[1] = positive(v));
-  } else if (d.type !== 'robot') ['横幅', '高さ', '奥行'].forEach((a, k) => input(`${a} (mm)`, d.size[k], v => d.size[k] = positive(v)));
+  } else if (d.type !== 'robot') ['横幅', '高さ', '奥行'].forEach((a, k) => input(`${a} (mm)`, d.size[k], v => {
+    if(k===1&&['step','slope'].includes(d.type))d.pos[1]+=(positive(v)-d.size[k])/2;
+    d.size[k]=positive(v);
+  }));
   if (d.type !== 'robot') {
     const row = (label, el) => { const l = document.createElement('label'); l.append(label, el); box.append(l); };
     const color = document.createElement('input');
     color.type = 'color';
-    color.value = d.color ?? { ball: '#d9363e', cylinder: '#2e9e5b', slope: '#7a6fbe', block: '#1f6fd1', zone: '#18a0d8', model: '#8fa3b0' }[d.type];
+    color.value = d.color ?? { ball: '#d9363e', cylinder: '#2e9e5b', slope: '#7a6fbe', step:'#168879', block: '#1f6fd1', zone: '#18a0d8', model: '#8fa3b0' }[d.type];
     color.onchange = () => { d.color = color.value; rebuild(); refresh(); };
     row('色', color);
     const undo = document.createElement('button');
@@ -2284,7 +2401,7 @@ function loop(now) {
   if (item) helper.setFromObject(item.mesh);
   const draw = dirty || viewChanged || playing || tab === 'wire'; // 変化がなければ描き直さない
   renderer.shadowMap.needsUpdate = dirty; dirty = false;
-  if(draw)for(const it of W.items)it.mesh.syncDrive?.(it.rt?.pos,it.rt?.flex?.poses);
+  if(draw)for(const it of W.items)it.mesh.syncDrive?.(it.rt?.pos,it.rt?.flex?.poses,it.rt?.traction);
   if (draw) renderer.render(W.scene, camera);
   viewChanged = false;
   frames++;
@@ -2345,13 +2462,29 @@ function setup(){
     const d=ensure(item.data), b=item.body;
     b.allowSleep=false; b.collisionFilterGroup=2;
     b.shapes.slice(1).forEach(s=>s.material=zero);
+
     const rt=item.rt={pos:{},cmd:{},load:[0,0],contact:[0,0],arms:{}};
+    rt.pads=new Map();rt.movingPads=[];rt.floorLoads=new Map();
+    if(d.chassis?.autoFloor)b.shapes[0].collisionFilterMask=~8;
+    d.chassis?.casters.forEach((c,j)=>{
+      if(!c[4])return;
+      const i=1+d.chassis.wheels.length+j,shape=b.shapes[i];
+      if(d.chassis.autoFloor)shape.collisionFilterMask=8;
+      const pad={i,c,mu:({roll:0,ball:.012,plastic:.22,rubber:.82,skid:.22})[c[4]]??.22};
+      const rubber=c[4]==='rubber',ball=c[4]==='ball';
+      Object.assign(shape,{spring:rubber?3600:ball?62000:32000,limit:rubber?.009:.002,relax:rubber?2.5:1.7});
+      rt.pads.set(shape,pad);
+      const n=d.model?.motion?.find(n=>n.index===c[5]&&(n.flex||n.port&&!['left','right'].includes(d.ports[n.port]?.role)));
+      if(n)rt.movingPads.push({i,n,at:new THREE.Vector3(...c.slice(0,3)),pivot:new THREE.Vector3(...n.pivot)});
+    });
     Object.assign(rt,{seed:d.id,tick:0,walk:0,bias:0,drift:0,errorLevel:d.sensorMode==='オフ'?0:d.sensorMode==='強め'?1.8:1});
     rt.factoryBias=(noiseAt(rt,2,0)<0?-1:1)*(.045+.035*Math.abs(noiseAt(rt,3,0)));
     rt.prevV=b.velocity.clone();rt.accelVector=vec([0,98.1,0]);rt.smoothA=rt.accelVector.clone();rt.smoothW=b.angularVelocity.clone();
     rt.tips=allByRole(d,'force').map(p=>{
       const shape=new CANNON.Sphere(.05),i=b.shapes.length;shape.material=zero;
       const {origin,dir}=mountFrame(item,p);
+      // Unmounted default ports must not become invisible bumpers on terrain.
+      if(d.chassis?.autoFloor&&!d.model?.mounts?.[p]&&!d.ports[p].manualTip)shape.collisionFilterMask=~8;
       b.addShape(shape,vec(origin.addScaledVector(dir,-.05).toArray()));
       return {p,i,shape,load:0,pressed:false};
     });
@@ -2563,30 +2696,39 @@ function moveArm(item,p,h){
 function tread(item,role,i,h,shape,o,n){
   const {data:d,rt,body:b}=item;
   const row=rt.traction??=[0,1].map(()=>({speed:0,pct:0}));
-  const a=row[i],r=shape.radius*.1;
-  const rel=b.vectorToWorldFrame(vec([o.x,o.y-shape.radius,o.z]));
-  const x=b.vectorToWorldFrame(vec([1,0,0])),z=b.vectorToWorldFrame(vec([0,0,1]));
-  x.y=z.y=0;x.normalize();z.normalize();
-  const v=b.getVelocityAtWorldPoint(b.position.vadd(rel),new CANNON.Vec3());
-  const road=v.dot(x)*.1,side=v.dot(z)*.1;
+  const a=row[i];let r=shape.radius*.1;
+  const profile=W.roadProfile();
+  const axle=b.vectorToWorldFrame(vec([0,0,1])),front=b.vectorToWorldFrame(vec([1,0,0]));
+  const contacts=[];let sum=0;
+  for(const c of W.physics.contacts){
+    if((c.si!==shape&&c.sj!==shape)||!(c.multiplier>.00001))continue;
+    const first=c.bi===b,other=first?c.bj:c.bi;
+    const normal=c.ni.scale(first?-1:1),x=normal.cross(axle);
+    if(x.normalize()<.05)continue;
+    const z=x.cross(normal),rel=first?c.ri:c.rj,point=b.position.vadd(rel);
+    const v=b.getVelocityAtWorldPoint(point,new CANNON.Vec3()).vsub(other.getVelocityAtWorldPoint(point,new CANNON.Vec3()));
+    const surface=other.terrain?profile.mu*(other.roadScale??1):other.material?.friction;
+    contacts.push({x,z,rel,other,depth:c.flexDepth||0,normal,offset:first?c.rj:c.ri,load:c.multiplier,ground:surface>=0?surface:.8,road:v.dot(x)*.1,side:v.dot(z)*.1});
+    sum+=c.multiplier;
+  }
   if(!i){
-    const speed=b.velocity.dot(x)*.1;
+    const speed=b.velocity.dot(front)*.1;
     rt.accel=(rt.accel||0)*.9+.1*(speed-(rt.lastV??speed))/h;rt.lastV=speed;
   }
-  let ground=.8;
-  for(const c of W.physics.contacts)if(c.si===shape||c.sj===shape){
-    const surface=(c.si===shape?c.bj:c.bi).material?.friction;
-    if(surface>=0)ground=surface;
-  }
-  const normal=n?rt.load[i]*.1:0,grip=Math.max(0,d.mu)*ground*normal;
-  const ports=allByRole(d,role).filter(p=>d.model.connected?.[p]);
+  a.airborne=!contacts.length;
+  const depth=contacts.reduce((m,c)=>Math.max(m,c.depth),0);
+  a.squash=(a.squash||0)+(depth-(a.squash||0))*(1-Math.exp(-h/.014));
+  r=Math.max(.8*shape.radius,shape.radius-a.squash)*.1;
+  a.patch=2*Math.sqrt(Math.max(0,a.squash*(2*shape.radius-a.squash)))*100;
+  a.planes=contacts.filter(c=>c.depth>.0001).map(c=>({n:b.quaternion.inverse().vmult(c.normal),depth:c.depth})).slice(0,6);
+  const ports=allByRole(d,role).filter(p=>!d.model?.balance||d.model.connected?.[p]);
   a.connected=!!ports.length;
   const motors=ports.map(p=>({p,m:motorSpec(d,d.ports[p])}));
   // Wheel and reflected motor inertia, expressed as equivalent tread mass.
   const inertia=(r>.035?.024:.012)+motors.reduce((s,{m})=>s+.000018/(r*m.ratio)**2,0);
   let driveForce=0; a.pct=0;a.blocked=false;
   for(const {p,m} of motors){
-    const load=d.model.loads?.[p],cmd=(rt.cmd[p]||0)*Math.sign(m.ratio);
+    const load=d.model?.loads?.[p],cmd=(rt.cmd[p]||0)*Math.sign(m.ratio);
     const target=cmd*m.free;
     const drag=load?(load.external+load.friction*(Math.abs(a.speed)<.05?1.25:1))/Math.max(.0001,(MOTORS[d.ports[p].motor]?.[0]||.12)*d.volt/7.3):0;
     const capacity=Math.max(0,1-Math.max(0,Math.sign(target-a.speed)*a.speed/Math.max(.001,m.free)));
@@ -2599,25 +2741,64 @@ function tread(item,role,i,h,shape,o,n){
     a.pct=Math.max(a.pct,100*Math.min(1,Math.abs(force)*r/Math.max(.0001,m.stall)+(cmd?drag:0)));
     if(cmd&&Math.abs(a.speed)<.05&&a.pct>98)a.blocked=true;
   }
-  const roll=Math.min(grip,.018*normal)*Math.max(-1,Math.min(1,road/.025));
-  const predicted=a.speed*r+h*(driveForce-roll)/inertia;
-  const needed=(predicted-road)/(h*(1/inertia+2/b.mass));
-  const lateral=Math.max(-grip,Math.min(grip,-side*b.mass*.20/h));
-  const limit=Math.sqrt(Math.max(0,grip**2-lateral**2));
-  const F=Math.max(-limit,Math.min(limit,needed));
-  a.speed=(predicted-h*F/inertia)/r;
-  a.slip=Math.abs(a.speed*r-road)>.04;
+  const predicted=a.speed*r+h*driveForce/inertia;
+  let drag=0,slip=0;
+  for(const c of contacts){
+    const w=c.load/sum,normal=Math.min(sum,rt.load[i])*w*.1;
+    const pressure=Math.max(.1,rt.load[i]*.1/(shape.width/.14));
+    const grip=Math.max(0,d.mu)*c.ground*normal*Math.min(1.12,Math.max(.76,(1.5/pressure)**.065))*
+      (1-.14*Math.min(1,Math.abs(predicted-c.road)/.25));
+    const needed=(predicted-c.road)*w/(h*(1/inertia+2/b.mass));
+    const lateral=Math.max(-grip,Math.min(grip,-c.side*b.mass*.20*w/h));
+    const limit=Math.sqrt(Math.max(0,grip**2-lateral**2));
+    const F=Math.max(-limit,Math.min(limit,needed));
+    drag+=F+Math.min(grip,((c.other.terrain?profile.roll:.015)+.19*a.squash/shape.radius)*normal)*Math.max(-1,Math.min(1,c.road/.025));
+    const force=c.x.scale(F*10).vadd(c.z.scale(lateral*10));
+    b.applyForce(force,c.rel);
+    if(c.other.mass)c.other.applyForce(force.negate(),c.offset);
+  }
+  a.speed=(predicted-h*drag/inertia)/r;
+  for(const c of contacts)slip+=c.load/sum*Math.abs(a.speed*r-c.road);
+  a.slip=a.airborne?Math.abs(a.speed*r)>.015:slip>.04;
   for(const {p,m} of motors){
     (rt.speeds??={})[p]=a.speed/m.ratio;
     rt.pos[p]=(rt.pos[p]||0)+rt.speeds[p]*h*180/Math.PI;
   }
-  if(n)b.applyForce(x.scale(F*10).vadd(z.scale(lateral*10)),rel);
+
 }
 
 
 function drive(h){
   for(const item of W.items.filter(i=>i.rt)){
     const d=item.data, b=item.body, rt=item.rt;
+    rt.floorLoads.clear();rt.edgeHit=null;
+    if(rt.edgeHold>0)rt.edgeHold-=h;else rt.lastEdge=null;
+    const up=b.vectorToWorldFrame(vec([0,1,0]));
+    rt.inclination=Math.acos(Math.max(-1,Math.min(1,up.y)))*180/Math.PI;
+    rt.overturned=up.y<0;
+
+    if(rt.pads.size)for(const contact of W.physics.contacts){
+      const pad=rt.pads.get(contact.si)||rt.pads.get(contact.sj);
+      if(!pad||!(contact.multiplier>0))continue;
+      const first=contact.bi===b,other=first?contact.bj:contact.bi;
+      const offset=first?contact.ri:contact.rj,point=b.position.vadd(offset);
+      const n=contact.ni,load=contact.multiplier;
+      const {c,mu}=pad;
+      if(Math.abs(n.y)<.7&&load>.15&&(!rt.edgeHit||load>rt.edgeHit.load))rt.edgeHit={c,load};
+      if(n.y*(first?-1:1)>.35){
+        const row=rt.floorLoads.get(c[5])||{c,load:0};
+        row.flex=Math.max(row.flex||0,contact.flexDepth||0);row.load+=load*.1;rt.floorLoads.set(c[5],row);
+      }
+      if(!mu)continue;
+      const v=b.getVelocityAtWorldPoint(point,new CANNON.Vec3()).vsub(other.getVelocityAtWorldPoint(point,new CANNON.Vec3()));
+      const tan=v.vsub(n.scale(v.dot(n))),speed=tan.length();
+      const surface=other.terrain?W.roadProfile().mu*(other.roadScale??1):other.material?.friction??.8;
+      const friction=mu*Math.max(0,surface)/.8*(1+.18*Math.exp(-speed/.2));
+      const force=tan.scale(-Math.min(friction*load/Math.max(.18,speed),b.mass/(h*6)));
+      b.applyForce(force,offset);
+      if(other.mass)other.applyForce(force.negate(),point.vsub(other.position));
+    }
+    if(rt.edgeHit){rt.edgeHold=.25;rt.lastEdge=rt.edgeHit}
     if(rt.py) control(item,h);
     else if(d===selected){
       const k=c=>keys.has(c)?1:0, f=k('w')-k('s'), t=k('d')-k('a');
@@ -2663,40 +2844,12 @@ function drive(h){
       for(const l of links)poseLink(item,l,next,state.speed);
       speeds[p]=state.speed;rt.pos[p]=next*180/Math.PI;
     }
-    const lw=b.angularVelocity, inv=b.quaternion.inverse(), av=inv.vmult(lw);
-    av.x=Math.max(-2,Math.min(2,av.x)); av.z=Math.max(-2,Math.min(2,av.z)); b.quaternion.vmult(av,lw);
     ['left','right'].forEach((role,i)=>{
-      const shape=b.shapes[i+1], o=b.shapeOffsets[i+1], r=shape.radius;
-      let N=0, n=0;
-      for(const c of W.physics.contacts) if(c.si===shape||c.sj===shape){ N+=c.multiplier; n++; }
-      rt.load[i]+=(Math.max(0,N)-rt.load[i])*.3; rt.contact[i]=n;
-      if(d.model?.balance&&d.chassis){
-        tread(item,role,i,h,shape,o,n);return;
-      }
-      if(!n) return;
-      const rel=b.vectorToWorldFrame(vec([o.x,o.y-r,o.z]));
-      const fwd=b.vectorToWorldFrame(vec([1,0,0])), side=b.vectorToWorldFrame(vec([0,0,1]));
-      fwd.y=side.y=0; fwd.normalize(); side.normalize();
-      const v=b.getVelocityAtWorldPoint(b.position.vadd(rel),new CANNON.Vec3());
-      const vf=v.dot(fwd), k=b.mass/h*.25, max=d.mu*rt.load[i];
-      const ps=allByRole(d,role);
-      let F=ps.length?0:-vf*k;
-      for(const p of ps){ // 同じ側のモーターは駆動力を合算
-        const m=motorSpec(d,d.ports[p]);
-        if(rt.pos) rt.pos[p]=(rt.pos[p]??0)+vf/r/m.ratio*h*180/Math.PI;
-        if(rt.py&&!rt.cmd[p]&&[0,4].includes(rt.settings?.[p]?.stop))continue;
-        const target=(rt.cmd[p]??0)*m.free*Math.sign(m.ratio)*r;
-        const want=(target-vf)*k/ps.length;
-        const load=d.model?.loads?.[p];
-        const remaining=want*vf>0?Math.max(0,1-Math.abs(vf/r)/m.free):1;
-        const drag=load?(load.external+load.friction*(Math.abs(vf)<.001?1.25:1))/(MOTORS[d.ports[p].motor]?.[0]*d.volt/7.3||.12):0;
-        const lim=m.stall*100/r*Math.max(0,remaining-(target*want>0?drag:0));
-        F+=Math.max(-lim,Math.min(lim,want));
-      }
-      if(Math.abs(F)>max) F=Math.sign(F)*max*.82;
-      F-=Math.max(-.02*rt.load[i],Math.min(.02*rt.load[i],vf*k));
-      const S=Math.max(-max,Math.min(max,-v.dot(side)*k));
-      b.applyForce(fwd.scale(F).vadd(side.scale(S)),rel);
+      const shape=b.shapes[i+1];
+      let N=0,n=0;
+      for(const c of W.physics.contacts)if((c.si===shape||c.sj===shape)&&c.multiplier>.00001){N+=c.multiplier;n++}
+      rt.load[i]=n?rt.load[i]*.7+N*.3:0;rt.contact[i]=n;
+      tread(item,role,i,h,shape,b.shapeOffsets[i+1],n);
     });
     if(rt.flex){
       const angles=Object.fromEntries(PORTS.map(p=>[p,(rt.pos[p]||0)*Math.PI/180]));
@@ -2740,9 +2893,15 @@ function telemetry(){
   ['左','右'].forEach((n,i)=>t+=`\n${n}タイヤ  接地${item.rt.contact[i]}点  ${(item.rt.load[i]*.1).toFixed(2)} N`);
   if(d.model?.balance){t='組立時の重心 XYZ  '+d.model.balance.builderCenter.map(x=>x.toFixed(1)).join(' / ')+' mm'+t.slice(t.indexOf(String.fromCharCode(10)))}
   if(item.rt.traction){
+    const state=item.rt;
+    t+=String.fromCharCode(10)+'傾き '+state.inclination.toFixed(1)+'°'+(state.overturned?'　転倒':state.inclination>55?'　大きな傾き':'');
+    if(state.lastEdge)t+=String.fromCharCode(10)+'段差接触 '+(state.lastEdge.c[6]||'部品')+' '+(state.lastEdge.load*.1).toFixed(2)+' N';
+
     t+=String.fromCharCode(10)+'質量 '+M.toFixed(1)+' g　加速度 '+(item.rt.accel||0).toFixed(2)+' m/s²';
+    t+=String.fromCharCode(10)+$('roadType').selectedOptions[0].text+'　タイヤ変形 / 接地長（推定）';
+    t+=String.fromCharCode(10)+item.rt.traction.map((a,i)=>(i?'右':'左')+' '+(a.squash*100).toFixed(2)+' / '+a.patch.toFixed(1)+' mm').join('　');
     item.rt.traction.forEach((a,i)=>{
-      t+=String.fromCharCode(10)+(i?'右':'左')+' '+Math.round(a.speed*30/Math.PI)+' rpm　負荷 '+Math.round(a.pct)+'%　'+(a.slip?'空転':a.blocked?'停止':a.connected?'駆動':'自由輪');
+      t+=String.fromCharCode(10)+(i?'右':'左')+' '+Math.round(a.speed*30/Math.PI)+' rpm　負荷 '+Math.round(a.pct)+'%　'+(a.airborne?(a.slip?'浮き・空転':'浮き'):a.slip?'空転':a.blocked?'停止':a.connected?'駆動':'自由輪');
     });
   }
   for(const p of new Set(item.rt.links.map(l=>l.port))){
@@ -2756,6 +2915,14 @@ function telemetry(){
     t+=String.fromCharCode(10)+'アーム '+p+'  '+((item.rt.pos[p]||0)*l.ratio).toFixed(1)+'°　Q / E';
   }
   if(item.rt.flex)t+=String.fromCharCode(10)+'自由関節 '+item.rt.flex.world.constraints.length+' 軸';
+  if(item.rt.pads.size||d.chassis?.autoFloor){
+    const rows=[...item.rt.floorLoads.values()].filter(x=>x.load>.005).sort((a,b)=>b.load-a.load);
+    t+=String.fromCharCode(10)+'車輪以外の接地 '+rows.length+' 個';
+    for(const {c,load,flex} of rows.slice(0,3)){
+      const label=({ball:'球',plastic:'樹脂',rubber:'ゴム',roll:'代用',skid:'滑り'})[c[4]];
+      t+=String.fromCharCode(10)+(c[6]||'部品')+' #'+(c[5]+1)+' '+label+' '+load.toFixed(2)+' N　変形 '+(flex*100).toFixed(2)+' mm';
+    }
+  }
   const live=readSensors(item);
   t+='\n測定誤差 '+(d.sensorMode||'標準')+'　ヨー '+displayAngles(item,live)[0]/10+'°　角速度 Z '+live.gyro[2]/10+' °/s';
   for(const p of PORTS){const value=sensorText(live,p);if(value)t+='\n'+p+'　'+value}
@@ -2768,10 +2935,10 @@ function wire(){
   ensure(d); const c=d.ports[port];
   const row=(label,el)=>{ const l=document.createElement('label'); l.append(label,el); box.append(l); };
   const redo=()=>{ rebuild(); wire(); };
-  const sel=(label,opts,val,set)=>{ const s=document.createElement('select'); opts.forEach(o=>s.append(new Option(o,o))); s.value=val; s.onchange=()=>{set(s.value); redo();}; row(label,s); };
+  const sel=(label,opts,val,set)=>{ const s=document.createElement('select'); opts.forEach(o=>s.append(new Option(o,o))); s.value=val; s.onchange=()=>{set(s.value); if(label!=='ポート'&&label!=='測定誤差（全ポート）'&&c.role==='force')c.manualTip=true; redo();}; row(label,s); };
   const field=(label,obj,key,type='number')=>{ const i=document.createElement('input'); i.type=type; i.step='any';
     if(type==='checkbox') i.checked=obj[key]; else i.value=obj[key];
-    i.onchange=()=>{ obj[key]=type==='checkbox'?i.checked:type==='number'?Math.max(key.length===1?-9999:0,+i.value):i.value; redo(); }; row(label,i); };
+    i.onchange=()=>{ obj[key]=type==='checkbox'?i.checked:type==='number'?Math.max(key.length===1?-9999:0,+i.value):i.value; if(obj===c.pos&&c.role==='force')c.manualTip=true; redo(); }; row(label,i); };
   box.append(`対象: 機体 #${d.id}`);
   sel('測定誤差（全ポート）',['標準','強め','オフ'],d.sensorMode||'標準',v=>d.sensorMode=v);
   sel('ポート',PORTS,port,v=>port=v);
@@ -3170,6 +3337,15 @@ function worldFrame(item,p){
 }
 function updateTips(item){
   const {rt,body:b}=item;
+  let moved=false;
+  for(const {i,n,at,pivot} of rt.movingPads){
+    const pose=rt.flex?.poses?.get(n.index);
+    const f=followPath(n.path,(rt.pos[n.port]||0)*Math.PI/180,n.ratio);
+    const q=pose?.q||new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(...n.axis),f[0]);
+    const p=at.clone().sub(pivot).applyQuaternion(q).add(pivot).add(pose?.shift||new THREE.Vector3(...f.slice(1)));
+    if(b.shapeOffsets[i].distanceSquared(p)>1e-12){b.shapeOffsets[i].copy(p);moved=true}
+  }
+  if(moved){b.updateBoundingRadius();b.aabbNeedsUpdate=true}
   for(const t of rt.tips){
     const {origin,dir}=mountFrame(item,t.p);
     t.axis=dir.clone().applyQuaternion(b.quaternion);
@@ -4708,7 +4884,15 @@ async function readLDraw(text,localParts){
             }
           });
         }else await walk(ref,child,col,depth+1,marked||!!kind);
-        if(kind){
+        const mode=localParts&&depth===0?localParts[partIndex-1].userData.support:'';
+        if(localParts&&depth===0&&out.p.length>start&&mode!=='off'){
+          const {partID:id,partName:name}=localParts[partIndex-1].userData;
+          (out.pads??=[]).push({index:partIndex-1,mode,id,name,start,end:out.p.length});
+        }
+        if((mode==='roll'||mode==='skid')&&out.p.length>start){
+          (out.feet??=[]).push({index:partIndex-1,mode,start,end:out.p.length});
+        }
+        if(kind){ 
           const box=new THREE.Box3();
           for(let i=start;i<out.p.length;i+=3) box.expandByPoint(new THREE.Vector3(...out.p.slice(i,i+3)));
           if(box.isEmpty()) box.expandByPoint(new THREE.Vector3().applyMatrix4(child));
@@ -4771,7 +4955,76 @@ async function importModel(file){
     const asRobot=!!builderSources.get(file)||$('mtarget').value==='robot';let spinYaw=0;
     const robotData=selected?.type==='robot'?selected:list.find(d=>d.type==='robot');
     if(asRobot&&!robotData) throw new Error('機体がありません');
-    const tyres=m.marks.filter(k=>k.kind==='tyre').slice(0,2), casters=m.marks.filter(k=>k.kind==='caster');
+    const feet=m.feet||[],assigned=new Set(feet.map(t=>t.index));
+    const tyres=m.marks.filter(k=>k.kind==='tyre'&&!assigned.has(k.index)).slice(0,2);
+    const casters=m.marks.filter(k=>k.kind==='caster'&&!assigned.has(k.index)&&builderSources.get(file)?.[k.index]?.userData.support!=='off');
+    const builder=!!builderSources.get(file);
+    function autoPads(){
+      const pads=[],wheelIDs=new Set(tyres.map(t=>t.index));
+      // Extreme vertices in several downhill directions approximate the lower hull.
+      const dirs=[[0,0,1],[0,0,-1]];
+      for(const slope of [.045,.55,1.8])for(let j=0;j<8;j++){
+        const a=(j+.5)*Math.PI/4;dirs.push([slope*Math.cos(a),slope*Math.sin(a),1]);
+        if(slope===.55)dirs.push([Math.cos(a),Math.sin(a),-1]);
+      }
+      for(const t of m.pads||[]){
+        if(wheelIDs.has(t.index))continue;
+        const rubber=['45590','2815','61254','39367','49295','x90','x37','x71'].includes(t.id);
+        const kind=t.mode||(t.id==='52629'?'ball':rubber?'rubber':'plastic');
+        const push=(v,r)=>pads.push([...rel(v),r,kind,t.index,t.name]);
+        if(t.id==='52629'){
+          const mark=m.marks.find(k=>k.index===t.index);
+          if(mark){push(mark.center,mark.size.y/200);continue}
+        }
+        const chosen=[];
+        for(const [x,z,y] of dirs){
+          let best=Infinity,idx=t.start;
+          for(let j=t.start;j<t.end;j+=3){
+            const score=y*m.p[j+1]+x*m.p[j]+z*m.p[j+2];
+            if(score<best){best=score;idx=j}
+          }
+          const v=new THREE.Vector3().fromArray(m.p,idx);
+          if(chosen.some(p=>p.distanceToSquared(v)<16))continue;
+          chosen.push(v);
+          const radius=1.5*scale;
+          push(v.clone().addScaledVector(new THREE.Vector3(x,y,z).normalize(),radius),radius/100);
+        }
+        // Retain intermediate low spots on long parts so a short ledge can catch the belly.
+        const low=new Map();
+        for(let j=t.start;j<t.end;j+=3){
+          const key=Math.floor(m.p[j]/14)+','+Math.floor(m.p[j+2]/14);
+          if(!low.has(key)||m.p[low.get(key)+1]>m.p[j+1])low.set(key,j);
+        }
+        for(const idx of low.values()){
+          const v=new THREE.Vector3().fromArray(m.p,idx);
+          if(chosen.some(p=>p.distanceToSquared(v)<81))continue;
+          chosen.push(v);v.y+=1.5*scale;push(v,.015*scale);
+        }
+      }
+      return pads;
+    }
+    // Sample the bottom face after all builder transforms, keeping contact points on real vertices.
+    function footContacts(){
+      const result=[];
+      for(const t of feet){
+        let y=Infinity;
+        for(let j=t.start;j<t.end;j+=3)y=Math.min(y,m.p[j+1]);
+        const pts=[];
+        for(let j=t.start;j<t.end;j+=3){
+          if(m.p[j+1]>y+.35)continue;
+          pts.push(new THREE.Vector3(m.p[j],m.p[j+1],m.p[j+2]));
+        }
+        const chosen=[];
+        for(const [x,z] of [[1,1],[-1,-1],[1,-1],[-1,1]]){
+          const v=pts.reduce((a,b)=>a.x*x+a.z*z>b.x*x+b.z*z?a:b);
+          if(chosen.some(p=>p.distanceTo(v)<6))continue;
+          chosen.push(v);
+          const [u,h,w]=rel(v),r=.03;
+          result.push([u,h+r,w,r,t.mode,t.index]);
+        }
+      }
+      return result;
+    }
     if(asRobot&&tyres.length===2){ // 車軸を Z に、キャスターを後ろ(-X)に向ける
       const axle=tyres[1].center.clone().sub(tyres[0].center), mean=(l)=>l.reduce((s,k)=>s.add(k.center),new THREE.Vector3()).divideScalar(l.length||1);
       let yaw=-Math.atan2(axle.x,axle.z);
@@ -4804,6 +5057,10 @@ async function importModel(file){
     const rel=v=>v.clone().sub(origin).toArray().map(n=>n/100);
     const model={p:m.p.map((v,i)=>Math.round((v-origin.getComponent(i%3))*10)),c:m.c,box:size.toArray().map(n=>Math.max(1,n))};
     if(asRobot){
+      if(builder&&wheels)model.treads=tyres.map(t=>{
+        const span=m.pads?.find(v=>v.index===t.index);
+        return span?[span.start,span.end]:null;
+      });
       const d=ensure(robotData); d.model=model; delete d.chassis;
       if(balance){
         d.mass=Math.max(1,Math.round(balance.grams*10)/10);d.mu=balance.mu;
@@ -4845,9 +5102,10 @@ async function importModel(file){
         }
       }
       if(wheels){
-        const W3=tyres.map(k=>[...rel(k.center),k.size.y/200]), bottom=W3[0][1]-W3[0][3];
+        const W3=tyres.map(k=>[...rel(k.center),k.size.y/200,Math.max(.06,Math.min(k.size.x,k.size.z)/100)]), bottom=W3[0][1]-W3[0][3];
         let C=casters.map(k=>[rel(k.center)[0],bottom+.1,rel(k.center)[2],.1]);
-        if(!C.length) C=[-.3,.3].map(z=>[W3[0][0]-.9,bottom+.1,z+(W3[0][2]+W3[1][2])/2,.1]);
+        if(builder)C=autoPads();else C.push(...footContacts());
+        if(!builder&&!C.length) C=[-.3,.3].map(z=>[W3[0][0]-.9,bottom+.1,z+(W3[0][2]+W3[1][2])/2,.1]);
         const a=rel(box.min), b=rel(box.max); a[1]=bottom+.1;
         d.chassis={wheels:W3,casters:C,box:[0,1,2].map(i=>(a[i]+b[i])/2).concat([0,1,2].map(i=>Math.max(.05,(b[i]-a[i])/2)))};
         // Assign nearest detected motor to each drive wheel (left/right)
@@ -5291,8 +5549,11 @@ async function importModel(file){
         }
         detectedNotes.push(`${p}=${roleLabel[k.kind]}(${d.ports[p].dir})`);
       }
+      if(feet.length)detectedNotes.push('接地パーツ '+feet.length+'個');
       d._autoWireNote=detectedNotes.length?`\n自動配線反映: ${detectedNotes.join(', ')}`:'';
-      d.pos[1]=model.balance?Math.max(...d.chassis.wheels.map(w=>(w[3]-w[1])*100)):35;
+      if(!wheels&&builder)d.chassis={box:[0,.12,0,.8,.23,.48],wheels:[[.25,-.07,-.6,.28],[.25,-.07,.6,.28]],casters:autoPads()};
+      if(builder)d.chassis.autoFloor=true;
+      d.pos[1]=d.chassis&&(model.balance||builder)?Math.max(...[...d.chassis.wheels,...d.chassis.casters].map(w=>(w[3]-w[1])*100)):35;
       rebuild(); select(d);
     } else {
       const d={id:nextId++,type:'model',pos:[0,model.box[1]/2,0],rot:[0,0,0],size:[...model.box],mass:100,rest:.2,fric:1,fixed:false,model};
@@ -8261,6 +8522,11 @@ requestAnimationFrame(loop);
     }
     train.limits=[sweep(-1),sweep(1)];train.jointCount=steps.length*2;
   }
+  $('msSupport').onchange=e=>{
+    const it=getSel();if(!it)return;
+    const mode=e.target.value;pushUndo();it.support=mode;updateUI();
+    if(['roll','skid'].includes(it.support))showToast('支えの底面をタイヤの底と同じ高さに合わせてください');
+  };
   $('msGround').onclick=()=>{
     const it=getSel();if(!it)return;
     pushUndo();it.ground=!it.ground;updateUI();
@@ -8544,7 +8810,7 @@ requestAnimationFrame(loop);
 
   function snapshot(){
     const index=uid=>msItems.findIndex(i=>i.uid===uid);
-    return {items:msItems.map(it=>({id:it.id,ground:!!it.ground,col:it.col,pos:[...it.pos],rot:[...it.rot]})),selected:index(msSelId),
+    return {items:msItems.map(it=>({id:it.id,ground:!!it.ground,support:it.support||'',col:it.col,pos:[...it.pos],rot:[...it.rot]})),selected:index(msSelId),
       links:joints.map(j=>({...j,rod:index(j.rod),body:index(j.body)}))};
   }
   function pushUndo(){
@@ -8554,7 +8820,7 @@ requestAnimationFrame(loop);
   }
   function restoreSnapshot(snap){
     clearSceneItems();
-    for(const s of snap.items)addItem(s.id,s.col,s.pos,s.rot,false).ground=s.ground;
+    for(const s of snap.items)Object.assign(addItem(s.id,s.col,s.pos,s.rot,false),{ground:s.ground,support:s.support||''});
     joints=snap.links.map(j=>({...j,rod:msItems[j.rod].uid,body:msItems[j.body].uid}));
     msSelId=msItems[snap.selected]?.uid??null;
     updateSelBox();
@@ -8619,6 +8885,17 @@ requestAnimationFrame(loop);
     refreshDrive();
     updateSnapUI();
     const sel=getSel();
+    $('msSupport').disabled=!sel;
+    $('msSupport').value=sel?.support||'';
+    const feet=msItems.filter(it=>it.support==='roll'||it.support==='skid');
+    let footLabel=feet.length?'指定 '+feet.length+'個':'';
+    if(sel&&feet.includes(sel)){
+      const base=it=>new THREE.Box3().setFromObject(it.mesh,true).min.y;
+      const tyres=msItems.filter(it=>PARTS[it.id]==='tyre'&&!feet.includes(it)).slice(0,2);
+      const gap=base(sel)-(tyres.length?Math.min(...tyres.map(base)):0);
+      footLabel+='　'+(tyres.length?'タイヤ底との差 ':'底面 ')+(gap>0?'+':'')+gap.toFixed(1)+' mm';
+    }
+    $('msFootInfo').textContent=footLabel;
     $('msGround').disabled=!sel||MS_MAP[sel.id].cat!=='beam';
     $('msGround').textContent=sel?.ground?'固定支点 ✓':'固定支点';
     const undoBtn=document.getElementById('msUndo');
@@ -8941,7 +9218,7 @@ requestAnimationFrame(loop);
   document.getElementById('msDup').onclick=()=>{
     const sel=getSel(); if(!sel) return;
     pushUndo();
-    addItem(sel.id, sel.col, [sel.pos[0]+msGrid*2, sel.pos[1], sel.pos[2]], [...sel.rot], true);
+    addItem(sel.id, sel.col, [sel.pos[0]+msGrid*2, sel.pos[1], sel.pos[2]], [...sel.rot], true).support=sel.support||'';updateUI();
   };
   document.getElementById('msDel').onclick=()=>{
     const sel=getSel(); if(!sel) return;
@@ -8964,7 +9241,10 @@ requestAnimationFrame(loop);
     if(!msItems.length){ showToast('パーツを1つ以上配置してください'); return; }
     const ldr=buildLdrText();
     const file=new File([ldr], 'mini_studio.ldr', {type:'text/plain'});
-    const parts=msItems.map(it=>it.mesh.clone(true)),trains=[];parts.balance=weigh();parts.hub=msItems.findIndex(it=>it.id==='53444c01');
+    const parts=msItems.map(it=>it.mesh.clone(true)),trains=[];parts.forEach((m,i)=>{
+      const it=msItems[i];
+      Object.assign(m.userData,{support:it.support||'',partID:it.id,partName:MS_MAP[it.id].name});
+    });parts.balance=weigh();parts.hub=msItems.findIndex(it=>it.id==='53444c01');
     for(const root of msItems.filter(motor)){
       const train=transmission(root);if(train.locked)continue;buildChain(train);trains.push(train);const limits=train.limits||travel(train);
       for(const {it,pivot,axis,ratio,stages,path} of train){
