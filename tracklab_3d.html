@@ -8522,7 +8522,7 @@ function fixedBallMesh(d){
   const motors=new Set(d.chassis.casters.filter(v=>/^[ML]モーター/.test(v[6]||'')).map(v=>v[5]));
   for(const n of m.motion||[]){
     if(n.rotor||motors.has(n.index))continue;
-    if(n.flex||['left','right'].includes(d.ports[n.port]?.role)||m.linkages?.some(l=>l.port===n.port))
+    if(n.flex||['left','right'].includes(d.ports[n.port]?.role)||d.ports[n.port]?.role==='aux')
       for(const [start,count] of n.ranges)skip.fill(1,start/3,(start+count)/3);
   }
   const bin=(x,y,z)=>(x*4096+y)*4096+z;
@@ -8927,7 +8927,7 @@ function makeItem(data) {
       body.updateInertiaWorld(true);
     }
   }
-  if(data.type==='ball')body.shapes[0].fieldBall=true;
+  if(data.type==='ball'){body.shapes[0].fieldBall=true;body.shapes[0].collisionFilterGroup=32;}
   if(data.type==='robot'&&data.chassis?.autoFloor&&data.model?.p?.length)body.shapes[0].builderData=data;
   decorate(m, data);
   m.position.set(...data.pos.map(n => n / U));
@@ -8945,8 +8945,85 @@ function buildItems(list) {
   items = list.map(makeItem);
 }
 
+// Rigid auxiliary tracks include shafts and gears even when no beam was exported.
+// Build the moving surfaces from the very same vertex ranges used by syncDrive.
+const armSurfaces=new WeakMap();
+function ballTracks(d){
+  const m=d.model;
+  if(armSurfaces.has(m))return armSurfaces.get(m);
+  const motors=new Set(d.chassis.casters.filter(v=>/^[ML]モーター/.test(v[6]||'')).map(v=>v[5]));
+  const result=[];
+  for(const n of m.motion||[]){
+    if(n.rotor||motors.has(n.index)||n.flex||d.ports[n.port]?.role!=='aux'||!n.ranges?.length)continue;
+    const p=[],pivot=V(...n.pivot),axis=V(...n.axis);
+    for(const [start,count] of n.ranges){
+      for(let k=start*3;k<(start+count)*3;k+=3)
+        p.push(m.p[k]-pivot.x*1000,m.p[k+1]-pivot.y*1000,m.p[k+2]-pivot.z*1000);
+    }
+    if(!p.length)continue;
+    const geom={model:{p},chassis:{casters:[]}};
+    const bounds=new THREE.Box3(),v=new THREE.Vector3();
+    for(let i=0;i<p.length;i+=3)bounds.expandByPoint(v.fromArray(p,i).multiplyScalar(.001));
+    result.push({n,pivot,axis,bounds,near:fixedBallMesh(geom)});
+  }
+  armSurfaces.set(m,result);return result;
+}
+function armFrame(b,t,angle,prev){
+  const f=followPath(t.n.path,angle*Math.PI/180,t.n.ratio);
+  const rot=prev?b.previousQuaternion:b.quaternion,origin=prev?b.previousPosition:b.position;
+  const q=new CANNON.Quaternion();q.setFromAxisAngle(t.axis,f[0]);
+  return {q:rot.mult(q),p:rot.vmult(t.pivot.vadd(V(f[1],f[2],f[3]))).vadd(origin)};
+}
+function resolveBars(it,balls,h){
+  const b=it.body,rt=it.rt,d=it.data;
+  if(!d.chassis?.autoFloor||!d.model?.motion?.length)return;
+  const old=rt.lastArmPose??={};
+  for(const t of ballTracks(d)){
+    const angle=rt.pos[t.n.port]||0;
+    const start=armFrame(b,t,old[t.n.port]||0,true),end=armFrame(b,t,angle,false);
+    const lo=t.bounds.min,hi=t.bounds.max;
+    for(const ball of balls){
+      const R=ball.shapes[0].radius;
+      const a=start.q.conjugate().vmult(ball.previousPosition.vsub(start.p));
+      const z=end.q.conjugate().vmult(ball.position.vsub(end.p));
+      // Reject the complete swept segment, never just the final position.
+      if(Math.min(a.x,z.x)>hi.x+R||Math.max(a.x,z.x)<lo.x-R||
+         Math.min(a.y,z.y)>hi.y+R||Math.max(a.y,z.y)<lo.y-R||
+         Math.min(a.z,z.z)>hi.z+R||Math.max(a.z,z.z)<lo.z-R)continue;
+      const delta=z.vsub(a);
+      const count=Math.min(256,Math.max(1,Math.ceil(delta.length()/(R*.4))));
+      const path=a.clone(),step=delta.scale(1/count);
+      let touched=false;
+      for(let k=0;k<count;k++){
+        path.vadd(step,path);
+        const closest=t.near(path,R*1000);
+        if(!closest)continue;
+        const normal=path.vsub(closest),len=normal.normalize();
+        if(len<1e-9)continue;
+        path.vadd(normal.scale(R-len+1e-6),path);
+        const into=step.dot(normal);
+        if(into<0)step.vsub(normal.scale(into),step);
+        const wn=end.q.vmult(normal);
+        const surface=end.q.vmult(closest).vadd(end.p).vsub(start.q.vmult(closest).vadd(start.p)).scale(1/h);
+        const closing=ball.velocity.vsub(surface).dot(wn);
+        if(closing<0)ball.velocity.vsub(wn.scale(closing),ball.velocity);
+        touched=true;
+      }
+      if(touched){
+        ball.position.copy(end.q.vmult(path).vadd(end.p));ball.aabbNeedsUpdate=true;
+        if(ball.sleepState!==0)ball.wakeUp();
+      }
+    }
+  }
+  for(const p of Object.keys(rt.pos))old[p]=rt.pos[p];
+}
 function step(dt, pre) {
-  for (let n = 0; n < 4; n++) { pre(dt / 4); for(const i of items)if(i.rt)updateTips(i); physics.step(dt / 4); for(const i of items)if(i.rt)samplePhysics(i,dt/4); } // すり抜け対策のサブステップ
+  const balls=items.filter(i=>i.data.type==='ball'&&i.body.mass>0).map(i=>i.body);
+  for (let n = 0; n < 4; n++) { pre(dt / 4); for(const i of items)if(i.rt)updateTips(i); physics.step(dt / 4);
+    for(const i of items)if(i.rt){
+      if(balls.length)resolveBars(i,balls,dt/4);
+      samplePhysics(i,dt/4);
+    } } // すり抜け対策のサブステップ
   for (const { mesh: m, body: b } of items) {
     if (!b) continue;
     if (b.position.y < -40) b.sleep();
@@ -9456,7 +9533,9 @@ function setup(){
     rt.links=(d.model?.linkages||[]).map(l=>{
       const body=new CANNON.Body({type:CANNON.Body.KINEMATIC,material:zero,collisionFilterGroup:2,collisionFilterMask:~2});
       const yaw=new CANNON.Quaternion();yaw.setFromAxisAngle(vec([0,1,0]),l.yaw);
+      const meshBalls=d.chassis?.autoFloor&&d.ports[l.port]?.role==='aux'&&d.model.motion?.some(n=>n.port===l.port&&!n.rotor&&!n.flex&&n.ranges?.length);
       for(const bx of l.boxes)body.addShape(new CANNON.Box(vec(bx.s).scale(.5)),vec(bx.p),yaw);
+      if(meshBalls)for(const shape of body.shapes)shape.collisionFilterMask &= ~32;
       W.physics.addBody(body);arms.push(body);
       return {...l,body,axis:vec(l.axis),pivot:vec(l.pivot),center:vec(l.center)};
     });
