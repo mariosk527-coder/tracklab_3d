@@ -341,8 +341,8 @@ body{height:100vh;height:100dvh;padding-top:env(safe-area-inset-top);padding-bot
 <section id="sharePane">
 <strong>ファイルで共有</strong>
 <div class="projectRow"><button id="projectImport">インポート</button><button id="shareNow">現在の1件を共有（ZIP）</button><button id="projectZip">全件をZIPで保存</button></div>
-<input type="file" id="shareFiles" multiple hidden accept=".lab3d,.zip">
-<small>.lab3d または ZIP をここにドロップできます。同名の場合は番号を付けて追加します。<br>プログラムや採点コードも含みます。実行前に内容を確認してください。</small>
+<input type="file" id="shareFiles" multiple hidden>
+<small>「インポート」で .lab3d または ZIP を選択してください。ここにドロップすることもできます。同名の場合は番号を付けて追加します。<br>プログラムや採点コードも含みます。実行前に内容を確認してください。</small>
 <details id="partsIO" style="margin-top:10px;border-top:1px solid #bfd8de;padding-top:9px">
 <summary style="cursor:pointer;font-weight:bold">個別に入出力・別のプロジェクトから取り込む</summary>
 <div class="projectRow">
@@ -357,7 +357,7 @@ body{height:100vh;height:100dvh;padding-top:env(safe-area-inset-top);padding-bot
 <small id="localInfo" role="status"></small>
 <div class="projectRow" style="border-top:1px solid #bfd8de;margin-top:10px">
 <button id="partOut">個別に保存</button><button id="partIn">ファイルから取り込む</button></div>
-<input type="file" hidden id="partFile" accept=".tlpart,.lab3d,.py">
+<input type="file" hidden id="partFile">
 
 <small>個別ファイル（.tlpart）または既存の .lab3d から選んだ項目を取り込めます。どちらの方法でも変更前のコピーを一覧に残します。</small>
 </details>
@@ -366,7 +366,7 @@ body{height:100vh;height:100dvh;padding-top:env(safe-area-inset-top);padding-bot
 <small>一覧の「書き出し」で、選んだ1件を .lab3d ファイルに保存できます。</small>
 </dialog>
 <header>
-<button id="panelToggle">☰ パネル</button><button id="projectsBtn">プロジェクト ▾</button><button id="new">新規</button><button id="open" title="別プロジェクトとして読み込み。競技パックは現在のフィールドに適用">ファイルを開く</button><button type="button" data-draft title="このブラウザに今すぐ保存。別の端末で使う場合は「保存」でファイルを作成してください">復元中…</button><button id="save" title="プログラムとビルド途中の部品を含む .lab3d ファイルを保存">ファイルに保存</button><button id="pack">競技パック保存</button><input type="file" id="file" accept=".lab3d,.arena3d,.zip" hidden>
+<button id="panelToggle">☰ パネル</button><button id="projectsBtn">プロジェクト ▾</button><button id="new">新規</button><button id="open" title="別プロジェクトとして読み込み。競技パックは現在のフィールドに適用">ファイルを開く</button><button type="button" data-draft title="このブラウザに今すぐ保存。別の端末で使う場合は「保存」でファイルを作成してください">復元中…</button><button id="save" title="プログラムとビルド途中の部品を含む .lab3d ファイルを保存">ファイルに保存</button><button id="pack">競技パック保存</button><input type="file" id="file" hidden>
 <button id="play">物理再生</button><select id="drawQuality" aria-label="3D画質" title="3D画質（このブラウザに保存）"><option value="standard">画質：標準</option><option value="high">画質：高画質</option><option value="eco">画質：軽量</option></select><button id="stop">停止</button><button id="reset">初期位置</button><button id="run">Python実行</button><button id="mainKeys" title="ショートカット一覧">操作 ?</button><button id="bMiniStudioTop" title="簡易ビルダー（テクニック/SPIKE/タイヤ/ホイール）">簡易ビルダー</button>
 <select id="fps" aria-label="FPS上限"><option>30</option><option>45</option><option selected>60</option></select>
 </header>
@@ -10522,7 +10522,10 @@ async function startAutosave(){
       const batch=[];let bytes=0;
       async function parse(text,filename){
         let j;
-        try{j=JSON.parse(text)}catch{throw Error(filename+' のデータを読み取れません')}
+        try{j=JSON.parse(text.replace(/^\uFEFF/,''))}catch{
+          if(text.startsWith('PK'))throw Error(filename+' は圧縮ファイルです。現行の .lab3d またはプロジェクトの ZIP を選択してください。');
+          throw Error(filename+' を読み取れません。プロジェクトの .lab3d または ZIP を選択してください。')
+        }
         await checkPortable(j);
         const name=(typeof j.name==='string'&&j.name.trim()||filename.replace(/\.lab3d$/i,'')).slice(0,64);
         batch.push({j:{...j,imported:true},name:name||blankName});
@@ -10540,6 +10543,17 @@ async function startAutosave(){
           if(!Object.keys(contents).length)throw Error('ZIPに .lab3d が含まれていません');
           for(const [name,buf] of Object.entries(contents))await parse(strFromU8(buf),name.split('/').pop());
         }else{budget(f.size);await parse(await f.text(),f.name)}
+      }
+      if(!ready&&batch.length===1&&!db){
+        const {j,name}=batch[0];
+        if(!confirm('ブラウザの保存領域を利用できません。「'+name+'」を一時的に開きますか？ 現在の編集内容は置き換わります。未保存の場合はキャンセルして先にファイルに保存してください。')){
+          note('読み込みを取り消しました。');return;
+        }
+        await restoreProject(j);
+        if(j.experiment)for(const k of experimentKeys)if(Object.hasOwn(j.experiment,k))expState[k]=j.experiment[k];
+        showName(name);panel.close();status('一時編集中',true);
+        showToast('一時的に開きました。変更は「ファイルに保存」で残してください。',6500);
+        return;
       }
       await sync();
       const switching=open&&batch.length===1;
@@ -10628,7 +10642,7 @@ async function startAutosave(){
     const id=rs.find(d=>d.id===prev)?.id??robot()?.id;
     if(id!=null)targetEl.value=String(id);
     $('partHelp').textContent=help[k];
-    $('partFile').accept='.tlpart,.lab3d'+(k==='program'?',.py':'');
+    // Custom extensions may be disabled by native file pickers. Check file content after selection.
     targetEl.onchange();
   }
   targetEl.onchange=()=>{
