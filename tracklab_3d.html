@@ -2910,7 +2910,10 @@ function setup(){
       Object.assign(shape,{spring:rubber?3600:ball?62000:32000,limit:rubber?.009:.002,relax:rubber?2.5:1.7});
       rt.pads.set(shape,pad);
       const n=d.model?.motion?.find(n=>n.index===c[5]&&(n.flex||n.port&&!['left','right'].includes(d.ports[n.port]?.role)));
-      if(n)rt.movingPads.push({i,n,at:new THREE.Vector3(...c.slice(0,3)),pivot:new THREE.Vector3(...n.pivot)});
+      // A motor motion track animates only its output disc. Its hull samples
+      // belong to the stationary housing. Older projects only saved the part name.
+      const housing=n?.rotor??/^[ML]モーター/.test(c[6]||'');
+      if(n&&!housing)rt.movingPads.push({i,n,at:new THREE.Vector3(...c.slice(0,3)),pivot:new THREE.Vector3(...n.pivot)});
     });
     Object.assign(rt,{seed:d.id,tick:0,walk:0,bias:0,drift:0,errorLevel:d.sensorMode==='オフ'?0:d.sensorMode==='強め'?1.8:1});
     rt.factoryBias=(noiseAt(rt,2,0)<0?-1:1)*(.045+.035*Math.abs(noiseAt(rt,3,0)));
@@ -6424,7 +6427,7 @@ async function importModel(file){
             list.push({port,path,limits:n.limits,pivot:rel(pivot),axis:axis.toArray(),ratio:n.ratio,grams:n.arm.grams,center:offset(n.arm.center),
               boxes:n.arm.boxes.map(b=>({p:offset(b.p),s:b.s.map(v=>v*scale*.01)})),yaw:spinYaw});
           }
-          return {index:n.index,flex:n.flex,port,path,ranges:n.ranges,pivot:rel(spin(n.pivot).multiplyScalar(scale)),axis:axis.toArray(),ratio:n.ratio*(wheel?direction[port]:1)};
+          return {index:n.index,rotor:!!n.rotor,flex:n.flex,port,path,ranges:n.ranges,pivot:rel(spin(n.pivot).multiplyScalar(scale)),axis:axis.toArray(),ratio:n.ratio*(wheel?direction[port]:1)};
         }).filter(n=>n.port||n.flex);
         const flex=builderSources.get(file)?.flex;
         if(flex?.bars.length){
