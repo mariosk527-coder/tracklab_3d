@@ -8800,11 +8800,11 @@ function makeRobot(body, data) {
       const v=new THREE.Vector3(),q=new THREE.Quaternion();
       const tracks=data.model.motion.map(n=>({...n,p:new THREE.Vector3(...n.pivot),a:new THREE.Vector3(...n.axis),last:0}));
       skin.frustumCulled=false;
-      g.syncDrive=(pos,poses)=>{
+      g.syncDrive=(pos,poses,traction,gearPos)=>{
         let changed=false;
         for(const t of tracks){
           const pose=poses?.get(t.index);
-          const deg=pos?.[t.port]||0;if(!pose&&deg===t.last)continue;
+          const deg=(!t.rotor?gearPos?.[t.port]:undefined)??pos?.[t.port]??0;if(!pose&&deg===t.last)continue;
           t.last=deg;changed=true;
           const f=followPath(t.path,deg*Math.PI/180,t.ratio),shift=new THREE.Vector3(...f.slice(1));
           if(pose){q.copy(pose.q);shift.copy(pose.shift)}
@@ -8824,10 +8824,10 @@ function makeRobot(body, data) {
   if(k&&data.model?.treads){
     const attr=g.children[0].geometry.attributes.position,rest=attr.array.slice(),p=new THREE.Vector3();
     const sync=g.syncDrive;
-    g.syncDrive=(pos,poses,traction)=>{
+    g.syncDrive=(pos,poses,traction,gearPos)=>{
       // Restore undeformed coordinates before the rigid wheel rotation.
       for(const span of data.model.treads)if(span)attr.array.set(rest.subarray(span[0],span[1]),span[0]);
-      sync?.(pos,poses);
+      sync?.(pos,poses,traction,gearPos);
       data.model.treads.forEach((span,i)=>{
         if(!span)return;
         const [start,end]=span,[x,y,z,r]=k.wheels[i],a=traction?.[i];
@@ -8863,8 +8863,8 @@ function makeRobot(body, data) {
     wheel.rotation.x=Math.PI/2;
     if(!data.model){
       const attr=wheel.geometry.attributes.position,rest=attr.array.slice(),sync=g.syncDrive;
-      g.syncDrive=(pos,poses,traction)=>{
-        sync?.(pos,poses,traction);attr.array.set(rest);
+      g.syncDrive=(pos,poses,traction,gearPos)=>{
+        sync?.(pos,poses,traction,gearPos);attr.array.set(rest);
         for(const {n,depth} of traction?.[z<0?0:1]?.planes||[]){
           const local=new THREE.Vector3(n.x,n.z,-n.y),v=new THREE.Vector3();
           for(let j=0;j<attr.count;j++){
@@ -8979,7 +8979,7 @@ function resolveBars(it,balls,h){
   if(!d.chassis?.autoFloor||!d.model?.motion?.length)return;
   const old=rt.lastArmPose??={};
   for(const t of ballTracks(d)){
-    const angle=rt.pos[t.n.port]||0;
+    const angle=armPosition(rt,t.n.port);
     const start=armFrame(b,t,old[t.n.port]||0,true),end=armFrame(b,t,angle,false);
     const lo=t.bounds.min,hi=t.bounds.max;
     for(const ball of balls){
@@ -9015,7 +9015,7 @@ function resolveBars(it,balls,h){
       }
     }
   }
-  for(const p of Object.keys(rt.pos))old[p]=rt.pos[p];
+  for(const p of Object.keys(rt.pos))old[p]=armPosition(rt,p);
 }
 function step(dt, pre) {
   const balls=items.filter(i=>i.data.type==='ball'&&i.body.mass>0).map(i=>i.body);
@@ -9342,7 +9342,7 @@ function syncMeshes(){
   for(const it of W.items){
     const rt=it.rt;
     if(!rt||!it.mesh.syncDrive||rt.meshTick===rt.tick)continue;
-    it.mesh.syncDrive(rt.pos,rt.flex?.poses,rt.traction);
+    it.mesh.syncDrive(rt.pos,rt.flex?.poses,rt.traction,rt.gearPos);
     rt.meshTick=rt.tick;
   }
 }
@@ -9452,14 +9452,6 @@ function ensure(d){
 // ギア: "駆動:従動:効率:方向" をカンマ区切り(最大6段)
 // Torque is measured at the motor, in N m. Speed commands are regulated
 // up to the linear torque/speed envelope, with breakaway friction at rest.
-function loadedDrive(load,stall,free,command,omega,h){
-  const drag=load.external+load.friction*(Math.abs(omega)<.005?1.25:1);
-  const limit=Math.max(0,free*(1-drag/stall));
-  const target=Math.sign(command)*Math.min(Math.abs(command),limit);
-  const next=target+(omega-target)*Math.exp(-h/load.time);
-  const speed=Math.abs(next)<.005&&target===0?0:next;
-  return {speed,drag,stuck:!!command&&!speed&&!limit};
-}
 function maxDps(c){return (MOTORS[c.motor]?.[1]??Math.max(1,c.rpm||175))*6}
 function motorSpec(d,c){
   let ratio=c.rev?-1:1, eff=1;
@@ -9675,6 +9667,33 @@ function linkTorque(item,links,angle){
   }
   return torque;
 }
+// SI units. The encoder stays on the motor side. All attached masses are
+// referred to that shaft through the square of their angular speed ratio.
+const rotorJ=1.8e-5;
+function armDrive(stall,free,command,omega,drag,J,h){
+  const limit=Math.max(0,free*(1-drag/Math.max(stall,1e-9)));
+  const target=Math.sign(command)*Math.min(Math.abs(command),limit);
+  const time=Math.max(.001,J*free/Math.max(stall,1e-9));
+  let speed=target+(omega-target)*Math.exp(-h/time);
+  if(!target&&Math.abs(speed)<.005)speed=0;
+  return {speed,drag,stuck:!!command&&!limit,time};
+}
+function storedArmInertia(links){
+  let total=0;
+  for(const l of links){
+    let moment=0,weight=0;
+    for(const box of l.boxes){
+      const [x,y,z]=box.s,w=x*y*z;
+      const point=vec(box.p),axis=l.axis;
+      const own=((1-axis.x**2)*x*x+(1-axis.y**2)*y*y+(1-axis.z**2)*z*z)/12;
+      moment+=w*(point.cross(axis).lengthSquared()+own);weight+=w;
+    }
+    total+=l.grams*1e-5*l.ratio**2*(weight?moment/weight:l.center.cross(l.axis).lengthSquared());
+  }
+  return total;
+}
+function armPosition(rt,p){return rt.gearPos?.[p]??rt.pos[p]??0}
+
 function moveArm(item,p,h){
   const c=item.data.ports[p], a=item.rt.arms[p], b=item.body, spec=motorSpec(item.data,c);
   const len=c.len/100, m=c.mass/1000, ml=c.load/1000, mt=m+ml;
@@ -9688,7 +9707,7 @@ function moveArm(item,p,h){
   let target=cmd*spec.free*(opp?Math.max(0,1-Math.abs(tau)/spec.stall):1);
   if(!cmd&&Math.abs(tau)>spec.stall) target=Math.sign(tau);
   const I=Math.max(1e-6,(m*len*len/3+ml*len*len)/100);
-  const acc=Math.max(1,spec.stall+(opp?-1:1)*Math.abs(tau))/I;
+  const acc=Math.max(0,spec.stall+(opp?-1:1)*Math.abs(tau))/(I+rotorJ/spec.ratio**2);
   a.w+=Math.max(-acc*h,Math.min(acc*h,target-a.w));
   const next=a.angle+a.w*h, nd=dirAt(next);
   const minBoxY=ang=>{
@@ -9871,7 +9890,7 @@ function drive(h){
       if(!rt.py)rt.cmd[p]=commandFor(p)*(rt.links.some(l=>l.port===p)?.14:.6);
       const spec=motorSpec(d,c),free=spec.free/Math.abs(spec.ratio);
       const speeds=rt.speeds??={};rt.pos??={};
-      const links=rt.links.filter(l=>l.port===p),angle=(rt.pos[p]||0)*Math.PI/180,cmd=rt.cmd[p]||0;
+      const links=rt.links.filter(l=>l.port===p),extra=spec.ratio,angle=(rt.pos[p]||0)*extra*Math.PI/180,cmd=rt.cmd[p]||0;
       let tau=linkTorque(item,links,angle);
       if(rt.flex){
         const nodes=rt.flex.bars,ports=new Map();
@@ -9883,20 +9902,25 @@ function drive(h){
           tau+=b.vectorToWorldFrame(arm).cross(vec([0,-.0981*row.grams,0])).dot(b.vectorToWorldFrame(vec(driver.axis)))*driver.ratio/100;
         }
       }
-      const state=loadedDrive({...load,external:load.external+Math.max(0,-Math.sign(cmd)*tau)},spec.stall*Math.abs(spec.ratio),free,cmd*free,speeds[p]||0,h);
+      const k=Math.abs(extra),stall=spec.stall*k;
+      const J=rotorJ+k*k*((rt.reflected??={})[p]??=load.armJ??storedArmInertia(links));
+      const efficiency=load.armEff??(links.some(l=>Math.abs(l.ratio)!==1)?.9:1);
+      const drag=k*(load.external+load.friction*(Math.abs(speeds[p]||0)<.005?1.25:1))+Math.max(0,-Math.sign(cmd)*tau*extra)/efficiency;
+      const state=armDrive(stall,free,cmd*free,speeds[p]||0,drag,J,h);
+      (rt.armLag??={})[p]=state.time;
       if(links.length&&!cmd){
-        if(rt.py&&[0,4].includes(rt.settings?.[p]?.stop))state.speed=((speeds[p]||0)+tau*h/.0004)*Math.exp(-3*h);
+        if(rt.py&&[0,4].includes(rt.settings?.[p]?.stop))state.speed=((speeds[p]||0)+tau*extra*h/J)*Math.exp(-h*(3+k*load.friction/(J*Math.max(1,Math.abs(speeds[p]||0)))));
         else state.speed=0;
       }
-      let next=angle+state.speed*h;
+      let next=angle+state.speed*extra*h;
       const limits=links.find(l=>l.limits)?.limits;
-      (rt.armStop??={})[p]='';
+      (rt.armStop??={})[p]=state.stuck?'過負荷で停止':'';
       if(limits&&(next<limits[0]||next>limits[1])){
         next=Math.max(limits[0],Math.min(limits[1],next));state.speed=0;
         rt.armStop[p]='可動端・逆転で戻す';
       }
       for(const l of links){
-        poseLink(item,l,next,state.speed);
+        poseLink(item,l,next,state.speed*extra);
         l.body.updateAABB();
         if(l.body.aabb.lowerBound.y<0){
           const low=l.body.aabb.lowerBound.y;poseLink(item,l,angle,0);l.body.updateAABB();
@@ -9911,8 +9935,8 @@ function drive(h){
           }
         }
       }
-      for(const l of links)poseLink(item,l,next,state.speed);
-      speeds[p]=state.speed;rt.pos[p]=next*180/Math.PI;
+      for(const l of links)poseLink(item,l,next,state.speed*extra);
+      speeds[p]=state.speed;(rt.gearPos??={})[p]=next*180/Math.PI;rt.pos[p]=rt.gearPos[p]/extra;
     }
     ['left','right'].forEach((role,i)=>{
       const shape=b.shapes[i+1];
@@ -9922,7 +9946,7 @@ function drive(h){
       tread(item,role,i,h,shape,b.shapeOffsets[i+1],n);
     });
     if(rt.flex){
-      const angles=Object.fromEntries(PORTS.map(p=>[p,(rt.pos[p]||0)*Math.PI/180]));
+      const angles=Object.fromEntries(PORTS.map(p=>[p,armPosition(rt,p)*Math.PI/180]));
       rt.flex.step(h,angles,b);
       for(const {b:part,home,row} of rt.flex.bars.values()){
         const o=part.proxy;if(!o)continue;
@@ -9985,11 +10009,14 @@ function telemetry(){
     const bars=item.rt.links.filter(x=>x.port===p&&x.path);
     if(item.rt.armStop?.[p])t+='\n'+p+'　'+item.rt.armStop[p];
     if(bars.length){
-      const rad=(item.rt.pos[p]||0)*Math.PI/180;
+      const rad=armPosition(item.rt,p)*Math.PI/180;
       t+=String.fromCharCode(10)+'リンク '+p+'　入力 '+Math.round(rad*180/Math.PI)+'°　各節 '+bars.map(x=>Math.round(followPath(x.path,rad,x.ratio)[0]*180/Math.PI)+'°').join(' / ');
       continue;
     }
-    t+=String.fromCharCode(10)+'アーム '+p+'  '+((item.rt.pos[p]||0)*l.ratio).toFixed(1)+'°　Q / E';
+    t+=String.fromCharCode(10)+'アーム '+p+'  '+(armPosition(item.rt,p)*l.ratio).toFixed(1)+'°　Q / E';
+    const input=(item.rt.speeds?.[p]||0)*30/Math.PI;
+    const ratios=[...new Set(item.rt.links.filter(x=>x.port===p).map(x=>x.ratio*motorSpec(d,d.ports[p]).ratio))];
+    t+='\n入力 '+input.toFixed(1)+' rpm　出力 '+ratios.map(k=>(input*k).toFixed(1)+' rpm (×'+Number(k.toFixed(3))+')').join(' / ');
   }
   if(item.rt.flex)t+=String.fromCharCode(10)+'自由関節 '+item.rt.flex.world.constraints.length+' 軸';
   if(item.rt.pads.size||d.chassis?.autoFloor){
@@ -10066,7 +10093,7 @@ function wire(){
     box.append('書式 駆動:従動:効率:方向 例 12:36:0.9:1, 8:24');
   }
   if(c.role==='aux'&&d.model?.linkages?.some(l=>l.port===port)){
-    const note=document.createElement('div');note.textContent='組立アーム連動中　Q / E で操作';box.append(note);
+    const note=document.createElement('div');note.textContent='組立アーム連動中　Q / E で操作。組立済みのギア比は自動適用されます。ギア段には追加分だけ入力してください。';box.append(note);
   }else if(c.role==='aux'){
     field('簡易アーム',c,'arm','checkbox');
     if(c.arm){ field('長さ mm',c,'len'); sel('アーム方向',Object.keys(AXES),c.adir,v=>c.adir=v);
@@ -10383,13 +10410,13 @@ function control(item,h){
       let speed=Math.abs(j.v), stop=!sign;
       if(j.goal!==null){
         const stopAt=rt.links.find(l=>l.port===p)?.limits;
-        if(stopAt&&sign&&sign*(stopAt[sign>0?1:0]*180/Math.PI-rt.pos[p])<.001){
+        if(stopAt&&sign&&sign*(stopAt[sign*spec.ratio>0?1:0]*180/Math.PI/spec.ratio-rt.pos[p])<.001){
           (r.result??={})[j.g.id]=2;print('ポート '+p+' は可動範囲の端で停止しました');stop=true;
         }
         const moved=(rt.pos[p]-j.start)*sign, rem=j.goal-moved;
         const decel=opt.deceleration||1000;
         // Predict coasting during the drivetrain response time.
-        const lag=d.model?.loads?.[p]?.time||.032;
+        const lag=rt.armLag?.[p]||d.model?.loads?.[p]?.time||.032;
         const approach=Math.max(0,rem-Math.abs(rt.slew[p]||0)*lag*.82);
         if(opt.stop!==3)speed=Math.min(speed,Math.max(10,Math.sqrt(2*decel*approach)));
         if(rem<0&&opt.stop!==3&&Math.abs(rem)>1){
@@ -10439,7 +10466,7 @@ function mountFrame(item,p,basis=null){
     const n=d.model.motion?.find(t=>t.index===m.index);
     if(n){
       const pose=rt.flex?.poses?.get(n.index),pivot=new THREE.Vector3(...n.pivot);
-      const f=followPath(n.path,(rt.pos[n.port]||0)*Math.PI/180,n.ratio);
+      const f=followPath(n.path,armPosition(rt,n.port)*Math.PI/180,n.ratio);
       const q=pose?.q||new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(...n.axis),f[0]);
       origin.sub(pivot).applyQuaternion(q).add(pivot).add(pose?.shift||new THREE.Vector3(...f.slice(1)));
       dir.applyQuaternion(q);
@@ -10458,7 +10485,7 @@ function updateTips(item){
   let moved=false;
   for(const {i,n,at,pivot} of rt.movingPads){
     const pose=rt.flex?.poses?.get(n.index);
-    const f=followPath(n.path,(rt.pos[n.port]||0)*Math.PI/180,n.ratio);
+    const f=followPath(n.path,armPosition(rt,n.port)*Math.PI/180,n.ratio);
     const q=pose?.q||new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(...n.axis),f[0]);
     const p=at.clone().sub(pivot).applyQuaternion(q).add(pivot).add(pose?.shift||new THREE.Vector3(...f.slice(1)));
     if(b.shapeOffsets[i].distanceSquared(p)>1e-12){b.shapeOffsets[i].copy(p);moved=true}
@@ -10684,7 +10711,7 @@ function send(r,frame){
     const c=d.ports[p];
     if(['left','right','aux'].includes(c.role)){
       const sign=driveCW(d,p),spec=motorSpec(d,c);
-      const rate=rt.speeds?.[p]??(rt.cmd[p]??0)*spec.free/Math.abs(spec.ratio);
+      const rate=rt.arms[p]?rt.arms[p].w/spec.ratio:rt.speeds?.[p]??(rt.cmd[p]??0)*spec.free/Math.abs(spec.ratio);
       s.motors[p]=[sign*(rt.pos[p]??0),sign*rate*180/Math.PI,sign,maxDps(c)];
     }
     if(rt.arms[p]){ const a=rt.arms[p]; s.arms[p]=[a.angle*180/Math.PI,a.torque,a.pct]; }
@@ -13020,7 +13047,7 @@ async function importModel(file){
             const pivot=spin(n.pivot).multiplyScalar(scale);
             const offset=v=>spin(v).multiplyScalar(scale).sub(pivot).multiplyScalar(.01).toArray();
             const list=(model.linkages??=[]);
-            list.push({port,path,limits:n.limits,pivot:rel(pivot),axis:axis.toArray(),ratio:n.ratio,grams:n.arm.grams,center:offset(n.arm.center),
+            list.push({port,path,limits:n.limits,pivot:rel(pivot),axis:axis.toArray(),ratio:n.ratio,stages:n.stages,grams:n.arm.grams,center:offset(n.arm.center),
               boxes:n.arm.boxes.map(b=>({p:offset(b.p),s:b.s.map(v=>v*scale*.01)})),yaw:spinYaw});
           }
           return {index:n.index,rotor:!!n.rotor,flex:n.flex,port,path,ranges:n.ranges,pivot:rel(spin(n.pivot).multiplyScalar(scale)),axis:axis.toArray(),ratio:n.ratio*(wheel?direction[port]:1)};
@@ -15964,11 +15991,20 @@ requestAnimationFrame(loop);
   let running=false,angle=0,lastTick=0,plan=[],omega=0;
   const brake=$('msLoad'),friction=$('msFric');
   function resistance(train){
-    const output=train.at(-1);
+    const output=train.reduce((a,b)=>!a||b.stages>=a.stages?b:a,null);
+    let armJ=0;
+    for(const n of train){
+      if(motor(n.it))continue;
+      const entry=massCache.get(n.it.id);if(!entry)continue;
+      const axis=n.axis.clone().applyQuaternion(n.it.mesh.quaternion.clone().invert());
+      const center=entry.c.clone().applyMatrix4(n.it.mesh.matrixWorld).sub(n.pivot);
+      const own=axis.clone().applyMatrix3(partTensor(n.it,entry)).dot(axis);
+      armJ+=entry.g*1e-9*(own+center.cross(n.axis).lengthSq())*n.ratio**2;
+    }
     const bearings=joints.filter(j=>train.some(n=>n.it.uid===j.rod)&&ports(byUID(j.body).id)[j.slot].kind==='round').length;
     const shafts=train.filter(n=>MS_MAP[n.it.id].cat==='axle').length;
     const stages=output?.stages||0,k=Math.abs(output?.ratio||1);
-    return {external:+brake.value*.01*k/.9**stages,
+    return {armJ,armEff:.9**stages,outputRatio:output?.ratio??1,external:+brake.value*.01*k/.9**stages,
       friction:+friction.value*(.0015+.001*shafts+.002*bearings+.003*stages),
       time:.045+.012*train.length+.025*k*k};
   }
@@ -15976,10 +16012,23 @@ requestAnimationFrame(loop);
     const root=plan[0]?.it;
     if(!root)return;
     const [stall,free]=MOTORS[root.id==='54696'?'M':'L'];
-    const state=loadedDrive(plan.load??=resistance(plan),stall,free*Math.PI/30,rpm.value*Math.PI/30,omega,dt);
+    const load=plan.load??=resistance(plan);
+    let gravity=0;
+    for(const n of plan){
+      if(motor(n.it))continue;
+      const entry=massCache.get(n.it.id);if(!entry)continue;
+      const center=entry.c.clone().applyMatrix4(n.it.mesh.matrixWorld).sub(n.pivot);
+      const height=t=>{
+        const f=followPath(n.path,t,n.ratio);
+        return center.clone().applyAxisAngle(n.axis,f[0]).y+f[2];
+      };
+      gravity-=entry.g*9.81e-6*(height(angle+.001)-height(angle-.001))/.002;
+    }
+    const drag=load.external+load.friction*(Math.abs(omega)<.005?1.25:1)+Math.max(0,-Math.sign(+rpm.value)*gravity)/load.armEff;
+    const state=armDrive(stall,free*Math.PI/30,rpm.value*Math.PI/30,omega,drag,rotorJ+load.armJ,dt);
     if(running)omega=state.speed;
-    const out=Math.round(omega*30/Math.PI*(plan.jointCount?1:plan.at(-1).ratio)*10)/10;
-    $('msTorque').textContent=(running&&state.stuck?'過負荷で停止':running?(plan.jointCount?'入力 ':'出力 ')+out+' rpm':'試運転待機')+'　抵抗 '+(state.drag*100).toFixed(1)+' / '+(stall*100).toFixed(1)+' N·cm';
+    const out=Math.round(omega*30/Math.PI*(plan.jointCount?1:load.outputRatio)*10)/10;
+    $('msTorque').textContent=(running&&state.stuck?'過負荷で停止':running?(plan.jointCount?'入力 ':'入力 '+(omega*30/Math.PI).toFixed(1)+' rpm　出力 ')+out+' rpm':'試運転待機')+'　抵抗 '+(state.drag*100).toFixed(1)+' / '+(stall*100).toFixed(1)+' N·cm';
     $('msTorque').style.color=state.drag>=stall?'#fda4af':'#6ee7b7';
   }
   brake.oninput=friction.oninput=()=>{plan.load=null;speedInfo()};
@@ -16951,7 +17000,7 @@ requestAnimationFrame(loop);
       const train=transmission(root);if(train.locked)continue;buildChain(train);trains.push(train);const limits=train.limits||travel(train);
       for(const {it,pivot,axis,ratio,stages,path} of train){
         const m=parts[msItems.indexOf(it)];
-        m.userData.drive??={limits,path,arm:armShape(it,pivot,axis),stages,load:resistance(train),source:msItems.indexOf(root),pivot:pivot.toArray(),axis:axis.toArray(),ratio,rotor:motor(it)};
+        m.userData.drive??={limits,path,arm:armShape(it,pivot,axis),stages,load:(train.load??=resistance(train)),source:msItems.indexOf(root),pivot:pivot.toArray(),axis:axis.toArray(),ratio,rotor:motor(it)};
       }
     }
     parts.flex=freeSpec(trains);
