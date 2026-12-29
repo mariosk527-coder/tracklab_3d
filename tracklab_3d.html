@@ -3257,16 +3257,20 @@ function drive(h){
       if(other.mass)other.applyForce(force.negate(),point.vsub(other.position));
     }
     if(rt.edgeHit){rt.edgeHold=.25;rt.lastEdge=rt.edgeHit}
+    const manual=d===selected&&!rt.py;
+    const armKey=manual?(Number(keys.has('q'))-Number(keys.has('e'))):0;
+    const commandFor=p=>!d.manualArm||d.manualArm===p?armKey:0;
+    if(!rt.py)for(const p in rt.arms)rt.cmd[p]=commandFor(p)*.6;
     if(rt.py) control(item,h);
     else if(d===selected){
       const k=c=>keys.has(c)?1:0, f=k('w')-k('s'), t=k('d')-k('a');
       for(const [role,v] of [['left',f+t],['right',f-t]])for(const p of allByRole(d,role)) rt.cmd[p]=Math.max(-1,Math.min(1,v))*.6;
-      for(const p in rt.arms) rt.cmd[p]=(k('q')-k('e'))*.6;
+
     }
     for(const [p,load] of Object.entries(d.model?.loads||{})){
       const c=d.ports[p];
       if(c.role!=='aux'||rt.arms[p])continue;
-      if(!rt.py)rt.cmd[p]=d===selected?((+keys.has('q'))-(+keys.has('e')))*(rt.links.some(l=>l.port===p)?.14:.6):0;
+      if(!rt.py)rt.cmd[p]=commandFor(p)*(rt.links.some(l=>l.port===p)?.14:.6);
       const spec=motorSpec(d,c),free=spec.free/Math.abs(spec.ratio);
       const speeds=rt.speeds??={};rt.pos??={};
       const links=rt.links.filter(l=>l.port===p),angle=(rt.pos[p]||0)*Math.PI/180,cmd=rt.cmd[p]||0;
@@ -3287,16 +3291,26 @@ function drive(h){
         else state.speed=0;
       }
       let next=angle+state.speed*h;
-      const limits=links[0]?.limits;
+      const limits=links.find(l=>l.limits)?.limits;
+      (rt.armStop??={})[p]='';
       if(limits&&(next<limits[0]||next>limits[1])){
         next=Math.max(limits[0],Math.min(limits[1],next));state.speed=0;
+        rt.armStop[p]='可動端・逆転で戻す';
       }
       for(const l of links){
         poseLink(item,l,next,state.speed);
         l.body.updateAABB();
         if(l.body.aabb.lowerBound.y<0){
           const low=l.body.aabb.lowerBound.y;poseLink(item,l,angle,0);l.body.updateAABB();
-          if(low<l.body.aabb.lowerBound.y){next=angle;state.speed=0;break}
+          if(low<l.body.aabb.lowerBound.y-1e-8){
+            const floor=Math.min(0,l.body.aabb.lowerBound.y);
+            let ok=angle,bad=next;
+            for(let k=0;k<7;k++){
+              const mid=(ok+bad)/2;poseLink(item,l,mid,0);l.body.updateAABB();
+              if(l.body.aabb.lowerBound.y<floor)bad=mid;else ok=mid;
+            }
+            next=ok;state.speed=0;rt.armStop[p]='床に接触・逆転で戻す';
+          }
         }
       }
       for(const l of links)poseLink(item,l,next,state.speed);
@@ -3371,6 +3385,7 @@ function telemetry(){
   for(const p of new Set(item.rt.links.map(l=>l.port))){
     const l=item.rt.links.find(x=>x.port===p);
     const bars=item.rt.links.filter(x=>x.port===p&&x.path);
+    if(item.rt.armStop?.[p])t+='\n'+p+'　'+item.rt.armStop[p];
     if(bars.length){
       const rad=(item.rt.pos[p]||0)*Math.PI/180;
       t+=String.fromCharCode(10)+'リンク '+p+'　入力 '+Math.round(rad*180/Math.PI)+'°　各節 '+bars.map(x=>Math.round(followPath(x.path,rad,x.ratio)[0]*180/Math.PI)+'°').join(' / ');
@@ -3412,6 +3427,16 @@ function wire(){
   temp.onchange=()=>{d.hubTemp=Number.isFinite(temp.valueAsNumber)?Math.round(temp.valueAsNumber*10)/10:25;temp.value=d.hubTemp};
   row('仮想ハブの機種ID',hw);row('仮想ハブ温度 (℃)',temp);
   sel('ポート',PORTS,port,v=>port=v);
+  const arms=PORTS.filter(p=>d.ports[p].role==='aux'&&(d.ports[p].arm||d.model?.linkages?.some(l=>l.port===p)));
+  if(!arms.includes(d.manualArm))delete d.manualArm;
+  if(arms.length>1){
+    const pick=document.createElement('select');
+    pick.add(new Option('すべて',''));
+    for(const p of arms)pick.add(new Option('ポート '+p,p));
+    pick.value=d.manualArm||'';
+    pick.onchange=()=>{d.manualArm=pick.value;pick.blur();dirty=true};
+    row('Q / E の操作対象',pick);
+  }
   sel('役割',ROLES,c.role,v=>c.role=v);
   ['X','Y','Z'].forEach((a,k)=>field(`位置 ${a} (mm)`,c.pos,String(k)));
   sel('向き',Object.keys(AXES),c.dir,v=>c.dir=v);
@@ -3472,7 +3497,14 @@ function wire(){
   }
   box.append(pad);
 }
-function press(k){ keys.add(k); playing=true; }
+function press(k){
+  // Return only the selected, finished worker to manual control, without resetting its pose.
+  const rt=current()?.rt;
+  if(rt?.py&&rt.run?.ended&&(k==='q'||k==='e')){
+    rt.py=false;rt.cmd={};rt.slew={};rt.hold={};
+  }
+  keys.add(k);playing=true;
+}
 addEventListener('keydown',e=>{ const k=e.key.toLowerCase(); if('wasdqe'.includes(k)&&k.length===1&&!e.ctrlKey&&!e.metaKey&&$('blocks').hidden&&!e.target.matches('input,select,textarea')) press(k); });
 addEventListener('keyup',e=>keys.delete(e.key.toLowerCase()));
 addEventListener('blur',()=>keys.clear());
@@ -5998,10 +6030,17 @@ async function importModel(file){
           const tyrePos=rel(tyres[i].center).map(n=>Math.round(n*100));
           d.ports[p].pos=tyrePos;
           d.ports[p].dir=i===0?'-Z':'+Z';
-          if(availM.length){
+          if(availM.length||builder){
             availM.sort((x,y)=>x.center.distanceTo(tyres[i].center)-y.center.distanceTo(tyres[i].center));
             const wheel=m.motion?.find(n=>n.index===tyres[i].index);
             const order=wheel?availM.findIndex(x=>x.index===wheel.source):-1;
+            // Builder joints, unlike imported meshes, tell us exactly which shaft turns a wheel.
+            if(builder&&order<0){
+              (model.connected??={})[p]=false;
+              d.ports[p].role='none';usedPorts.delete(p);
+              detectedNotes.push((i?'右':'左')+'タイヤは駆動軸に未接続');
+              return;
+            }
             const mk=availM.splice(Math.max(0,order),1)[0];
             if(m.motion){
               d.ports[p].gears=order>=0&&wheel.stages?Math.abs(wheel.ratio)+':1:'+(.9**wheel.stages)+':'+Math.sign(wheel.ratio):'';
@@ -6278,6 +6317,12 @@ async function importModel(file){
       // Assign remaining motors to aux port(s)
       let armTriClaimed=null;
       const restMotors=motors.filter(k=>!k._assigned);
+      // Keep attached arms on C first, even with passive wheels or spare motors.
+      if(builder){
+        const attached=new Set((m.motion||[]).filter(n=>n.arm).map(n=>n.source));
+        restMotors.sort((a,b)=>Number(attached.has(b.index))-Number(attached.has(a.index)));
+        delete d.manualArm;
+      }
       for(const mk of restMotors){
         let p=byRole(d,'aux');
         if(!p||usedPorts.has(p)) p=PORTS.find(x=>!usedPorts.has(x)&&d.ports[x].role!=='vision');
@@ -6287,6 +6332,7 @@ async function importModel(file){
         d.ports[p].motor=mk.kind.slice(5);
         d.ports[p].pos=rel(mk.shaft?.pos??mk.center).map(n=>Math.round(n*100));
         d.ports[p].dir=mk.shaft?nearestAxisName(mk.shaft.dir):detectPartDir(mk);
+        if(builder&&m.motion?.some(n=>n.source===mk.index&&n.arm))detectedNotes.push(p+'=アーム用モーター');
         if(m.motion){d.ports[p].arm=false;delete d.ports[p].armModel;delete d.ports[p].armBoxes;d.ports[p].gears='';continue}
         let armEst=null, pick=null;
         const train=mk.shaft?gearTrain(mk.shaft):[];
@@ -9699,10 +9745,18 @@ requestAnimationFrame(loop);
     massLabel();
     running=false;angle=0;omega=0;runBtn.textContent='▶ 回す';
     const motors=msItems.filter(motor),prev=drivePick.value;
+    const picked=getSel();
+    let source=null,chosen=null;
+    if(picked&&!motor(picked)){
+      for(const m of motors){
+        const train=transmission(m);
+        if(train.some(n=>n.it===picked)){source=m;chosen=train;break}
+      }
+    }
     drivePick.replaceChildren(...motors.map((i,n)=>new Option((i.id==='54696'?'M':'L')+'モーター '+(n+1),i.uid)));
     if(!motors.length)drivePick.add(new Option('モーターなし',''));
-    drivePick.value=String((motor(getSel()||{})?getSel():byUID(+prev))?.uid||motors[0]?.uid||'');
-    plan=transmission(byUID(+drivePick.value));
+    drivePick.value=String((motor(picked||{})?picked:source||byUID(+prev))?.uid||motors[0]?.uid||'');
+    plan=chosen||transmission(byUID(+drivePick.value));
     swinging=null;
     runBtn.disabled=(!plan.length&&!freeSpec([]).bars.length)||!!plan.locked;
     speedInfo();
@@ -9732,6 +9786,10 @@ requestAnimationFrame(loop);
     if(plan.limits&&(angle<plan.limits[0]||angle>plan.limits[1])){
       angle=Math.max(plan.limits[0],Math.min(plan.limits[1],angle));omega=0;
       $('msTorque').textContent='接触で停止　逆転で戻す';
+    }
+    if(plan.limits&&!plan.jointCount){
+      const degrees=a=>Math.abs(a)>1e6?'制限なし':Math.round(a*180/Math.PI)+'°';
+      info.textContent='入力 '+degrees(angle)+'　可動域 '+plan.limits.map(degrees).join(' ～ ');
     }
     const restore=[];
     const moving=new Set(plan.map(n=>n.it)),fixed=msItems.filter(i=>!moving.has(i));
