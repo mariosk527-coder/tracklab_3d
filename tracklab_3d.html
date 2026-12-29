@@ -619,7 +619,7 @@ body{height:100vh;height:100dvh;padding-top:env(safe-area-inset-top);padding-bot
     <select id="msMotor" aria-label="試運転するモーター" style="width:auto;flex:none"></select>
     <button id="msRun" class="ms-btn primary">▶ 回す</button>
     <button id="msReverse" class="ms-btn">逆転</button><span id="msCW"></span>
-    <input id="msRPM" title="大きい出力軸を正面から見て、＋は時計回り、−は反時計回り" type="range" min="-120" max="120" step="5" value="30" aria-label="回転速度 rpm" style="width:108px;flex:none">
+    <input id="msRPM" title="大きい出力軸を正面から見て、＋は時計回り、−は反時計回り" type="range" min="-185" max="185" step="5" value="30" aria-label="回転速度 rpm" style="width:108px;flex:none">
     <button class="ms-btn" id="msSpatial" title="直交する2本のピンを使った自由振動の作例">立体リンク</button><button class="ms-btn" id="msChain" title="二組のリンクを連動させる作例。戻すで復元">六節リンク</button>
     <button class="ms-btn" id="msArm" title="走行用モーター2個とアーム用モーター1個。戻すで復元">アーム作例</button>
     <button class="ms-btn" id="msBevel" title="直角伝達の作例に切替。戻すで復元できます">直角ギア作例</button>
@@ -787,7 +787,14 @@ def _get(kind, p):
 # ===================== motor (3系) =====================
 _off = {}
 _stop_action = {}
+def _max_dps(p):
+    m=_s()['motors'].get(P[_pidx(p)],())
+    return m[3] if len(m)>3 else 1050
+def _percent_dps(port,value):
+    return round(_max_dps(port)*max(-100,min(100,value))/100)
 def _shaft_velocity(p,v):
+    cap=_max_dps(p)
+    v=max(-cap,min(cap,v))
     motor=_s().get('motors',{}).get(P[_pidx(p)],())
     return -v if len(motor)>2 and motor[2]==-1 else v
 def _pos(p): return _get('motors',p)[0]
@@ -814,11 +821,11 @@ _duty={}
 def m_duty(p, pwm):
     i=_pidx(p)
     pwm=_clip(int(pwm),-10000,10000)
-    _motor_api(m_run,[i,pwm*(1050 if _s()['ids'][P[i]]==49 else 810)/10000],dict(powerMode=True))
+    _motor_api(m_run,[i,pwm*_max_dps(i)/10000],dict(powerMode=True))
     _duty[i]=pwm
 def m_get_duty(p):
     i=_pidx(p)
-    return _duty.get(i,_clip(round(_get('motors',i)[1]*10000/(1050 if _s()['ids'][P[i]]==49 else 810)),-10000,10000))
+    return _duty.get(i,_clip(round(_get('motors',i)[1]*10000/_max_dps(i)),-10000,10000))
 
 motor = _mod('motor',
     run=m_run, stop=m_stop, run_for_time=m_rft, run_for_degrees=m_rfd,
@@ -1723,7 +1730,7 @@ class Motor:
     def get_default_speed(s): return s.speed
     def set_stop_action(s, action='coast'): s._stop = action
     def set_stall_detection(s, stop_when_stalled=True): s._stall = stop_when_stalled
-    def _v(s, v): return 10 * (s.speed if v is None else v)
+    def _v(s, v): return _percent_dps(s.p,s.speed if v is None else v)
     def run_for_degrees(s, degrees, speed=None): return m_rfd(s.p, degrees, s._v(speed))
     def run_for_rotations(s, rotations, speed=None): return m_rfd(s.p, rotations * 360, s._v(speed))
     def run_for_seconds(s, seconds, speed=None): return m_rft(s.p, seconds * 1000, s._v(speed))
@@ -1731,12 +1738,12 @@ class Motor:
         return m_rabs(s.p, degrees, s._v(speed), direction={'clockwise': 0, 'counterclockwise': 1, 'shortest path': 2}.get(direction, 2))
     def run_to_degrees_counted(s, degrees, speed=None): return m_rrel(s.p, degrees, s._v(speed))
     def start(s, speed=None): m_run(s.p, s._v(speed))
-    def start_at_power(s, power): m_run(s.p, _clip(power, -100, 100) * 10)
+    def start_at_power(s, power): m_run(s.p, _percent_dps(s.p,power))
     def stop(s): m_stop(s.p)
     def get_position(s): return absp(s.p) % 360
     def get_degrees_counted(s): return rel(s.p)
     def set_degrees_counted(s, v): m_rreset(s.p, v)
-    def get_speed(s): return round(_s()['motors'][P[s.p]][1] / 10)
+    def get_speed(s): return round(_s()['motors'][P[s.p]][1] * 100 / _max_dps(s.p))
     def was_interrupted(s): return False
     def was_stalled(s): return False
 
@@ -1748,7 +1755,7 @@ class MotorPair:
     def set_stop_action(s, action='brake'): s._stop = action
     def set_motor_rotation(s, amount, unit='cm'):
         s.cm = amount * (2.54 if unit == 'in' else 1)
-    def _v(s, v): return 10 * (s.speed if v is None else v)
+    def _v(s, v): return round(min(map(_max_dps,s.p))*max(-100,min(100,s.speed if v is None else v))/100)
     def _go(s, amount, unit, l, r):
         if unit == 'seconds':
             return _pair_drive(s.p,l,r,duration=amount*1000)
@@ -1757,13 +1764,13 @@ class MotorPair:
     def move(s, amount, unit='cm', steering=0, speed=None):
         return s._go(amount, unit, *_st(steering, s._v(speed)))
     def move_tank(s, amount, unit='cm', left_speed=None, right_speed=None):
-        return s._go(amount, unit, s._v(left_speed), s._v(right_speed))
+        return s._go(amount, unit, _percent_dps(s.p[0],s.speed if left_speed is None else left_speed), _percent_dps(s.p[1],s.speed if right_speed is None else right_speed))
     def start_tank(s, left_speed, right_speed):
-        _pair_drive(s.p,left_speed*10,right_speed*10)
+        _pair_drive(s.p,_percent_dps(s.p[0],left_speed),_percent_dps(s.p[1],right_speed))
     def start_tank_at_power(s, left_power, right_power):
         s.start_tank(_clip(left_power, -100, 100), _clip(right_power, -100, 100))
     def start(s, steering=0, speed=None):
-        s.start_tank(*[x / 10 for x in _st(steering, s._v(speed))])
+        _pair_drive(s.p,*_st(steering, s._v(speed)))
     def start_at_power(s, power, steering=0):
         s.start(steering, _clip(power, -100, 100))
     def stop(s): s.start_tank(0, 0)
@@ -2842,7 +2849,7 @@ function loop(now) {
 }
 // ===== 配線・駆動・アーム・テレメトリ (ステップ2) =====
 const PORTS=[...'ABCDEF'], ROLES=['left','right','aux','color','distance','force','vision','none'];
-const MOTORS={L:[.20,175],M:[.12,135],S:[.05,110]};
+const MOTORS={L:[.20,175],M:[.12,185],S:[.05,110]};
 const AXES={'+X':[1,0,0],'-X':[-1,0,0],'+Y':[0,1,0],'-Y':[0,-1,0],'+Z':[0,0,1],'-Z':[0,0,-1]};
 const vec=a=>new CANNON.Vec3(...a), keys=new Set(), zero=new CANNON.Material({friction:0,restitution:0});
 const arrow=new THREE.ArrowHelper(new THREE.Vector3(1,0,0),new THREE.Vector3(),.8,0xff0000,.25,.15);
@@ -2868,6 +2875,7 @@ function loadedDrive(load,stall,free,command,omega,h){
   const speed=Math.abs(next)<.005&&target===0?0:next;
   return {speed,drag,stuck:!!command&&!speed&&!limit};
 }
+function maxDps(c){return (MOTORS[c.motor]?.[1]??Math.max(1,c.rpm||175))*6}
 function motorSpec(d,c){
   let ratio=c.rev?-1:1, eff=1;
   for(const s of c.gears.split(',').slice(0,6)){
@@ -3464,6 +3472,7 @@ function wire(){
   if(['left','right','aux'].includes(c.role)){
     sel('モーター',['L','M','S','カスタム'],c.motor,v=>c.motor=v);
     if(c.motor==='カスタム'){ field('停止トルク Nm',c,'stall'); field('無負荷 rpm',c,'rpm'); }
+    box.append('速度指令 ±'+maxDps(c)+'°/秒（'+maxDps(c)/6+' rpm）');
     box.append('大きい出力軸を正面から見て、正回転は時計回り');
     field('逆回転',c,'rev','checkbox');
     field('ギア段',c,'gears','text');
@@ -4089,7 +4098,7 @@ function send(r,frame){
     if(['left','right','aux'].includes(c.role)){
       const sign=driveCW(d,p),spec=motorSpec(d,c);
       const rate=rt.speeds?.[p]??(rt.cmd[p]??0)*spec.free/Math.abs(spec.ratio);
-      s.motors[p]=[sign*(rt.pos[p]??0),sign*rate*180/Math.PI,sign];
+      s.motors[p]=[sign*(rt.pos[p]??0),sign*rate*180/Math.PI,sign,maxDps(c)];
     }
     if(rt.arms[p]){ const a=rt.arms[p]; s.arms[p]=[a.angle*180/Math.PI,a.torque,a.pct]; }
   }
@@ -6854,26 +6863,26 @@ const BLOCKS={
   ['broadcast','メッセージ {t:M:msg1} を送る','s','_broadcast(str($M))'],
   ['onmsg','メッセージ {t:M:msg1} を受け取ったとき','h','str($M)']]],
 'モーター':['#0090F5',[
-  ['mfor',`モーター ${PT} を {d:D:右回転=1,左回転=-1} 方向に {n:V:1} ${UNIT} 回す`,'s','await motor.run_for_degrees(port.$P, int($V*$U), $D*msp)'],
-  ['msec',`モーター ${PT} を {d:D:右回転=1,左回転=-1} 方向に {n:V:1} 秒回す`,'s','await motor.run_for_time(port.$P, int($V*1000), $D*msp)'],
-  ['mpos_go',`モーター ${PT} を {d:R:最短経路=SHORTEST_PATH,時計回り=CLOCKWISE,反時計回り=COUNTERCLOCKWISE} で {n:V:0} 度にする`,'s','await motor.run_to_absolute_position(port.$P, int($V), msp, direction=motor.$R)'],
-  ['mon',`モーター ${PT} を {d:D:右回転=1,左回転=-1} 方向に回し始める`,'s','motor.run(port.$P, $D*msp)'],
+  ['mfor',`モーター ${PT} を {d:D:右回転=1,左回転=-1} 方向に {n:V:1} ${UNIT} 回す`,'s','await motor.run_for_degrees(port.$P, int($V*$U), $D*_tl_speed(msp, port.$P))'],
+  ['msec',`モーター ${PT} を {d:D:右回転=1,左回転=-1} 方向に {n:V:1} 秒回す`,'s','await motor.run_for_time(port.$P, int($V*1000), $D*_tl_speed(msp, port.$P))'],
+  ['mpos_go',`モーター ${PT} を {d:R:最短経路=SHORTEST_PATH,時計回り=CLOCKWISE,反時計回り=COUNTERCLOCKWISE} で {n:V:0} 度にする`,'s','await motor.run_to_absolute_position(port.$P, int($V), _tl_speed(msp, port.$P), direction=motor.$R)'],
+  ['mon',`モーター ${PT} を {d:D:右回転=1,左回転=-1} 方向に回し始める`,'s','motor.run(port.$P, $D*_tl_speed(msp, port.$P))'],
   ['moff',`モーター ${PT} を止める`,'s','motor.stop(port.$P)'],
-  ['mspd','モーターの速度を {n:V:75} %にする','s','msp = int($V*10)'],
+  ['mspd','モーターの速度を {n:V:75} %にする','s','msp = $V'],
   ['mreset',`モーター ${PT} の位置を {n:V:0} にリセット`,'s','motor.reset_relative_position(port.$P, int($V))'],
   ['mpos',`モーター ${PT} の相対位置(度)`,'n','motor.relative_position(port.$P)'],
   ['mabsp',`モーター ${PT} の絶対位置(度)`,'n','motor.absolute_position(port.$P)'],
   ['mvel',`モーター ${PT} の速度(deg/s)`,'n','motor.velocity(port.$P)']]],
 '移動':['#FF548A',[
-  ['pair',`移動モーターを 左 ${PT.replace(':P:',':L:')} 右 ${PT.replace(':P:',':R:').replace('A=A,B=B','B=B,A=A')} にする`,'s',`motor_pair.pair(${PAIR}, port.$L, port.$R)`],
-  ['go',`{d:D:前=1,後ろ=-1} に {n:V:10} ${UNIT} 移動する`,'s',`await motor_pair.move_for_degrees(${PAIR}, int($D*$V*$U), 0, velocity=speed)`],
-  ['go_sec',`{d:D:前=1,後ろ=-1} に {n:V:1} 秒移動する`,'s',`await motor_pair.move_for_time(${PAIR}, int($V*1000), 0, velocity=$D*speed)`],
-  ['steer',`ステアリング {n:S:30} で {n:V:1} ${UNIT} 移動する`,'s',`await motor_pair.move_for_degrees(${PAIR}, int($V*$U), max(-100, min(100, int($S))), velocity=speed)`],
-  ['steer_sec','ステアリング {n:S:30} で {n:V:1} 秒移動する','s',`await motor_pair.move_for_time(${PAIR}, int($V*1000), max(-100, min(100, int($S))), velocity=speed)`],
-  ['start_move','ステアリング {n:S:0} で移動し始める','s',`motor_pair.move(${PAIR}, max(-100, min(100, int($S))), velocity=speed)`],
-  ['tank_start','左 {n:L:50} % 右 {n:R:50} % で移動し始める','s',`motor_pair.move_tank(${PAIR}, int($L*10), int($R*10))`],
+  ['pair',`移動モーターを 左 ${PT.replace(':P:',':L:')} 右 ${PT.replace(':P:',':R:').replace('A=A,B=B','B=B,A=A')} にする`,'s',`_tl_setpair(port.$L, port.$R)`],
+  ['go',`{d:D:前=1,後ろ=-1} に {n:V:10} ${UNIT} 移動する`,'s',`await motor_pair.move_for_degrees(${PAIR}, int($D*$V*$U), 0, velocity=_tl_speed(speed))`],
+  ['go_sec',`{d:D:前=1,後ろ=-1} に {n:V:1} 秒移動する`,'s',`await motor_pair.move_for_time(${PAIR}, int($V*1000), 0, velocity=$D*_tl_speed(speed))`],
+  ['steer',`ステアリング {n:S:30} で {n:V:1} ${UNIT} 移動する`,'s',`await motor_pair.move_for_degrees(${PAIR}, int($V*$U), max(-100, min(100, int($S))), velocity=_tl_speed(speed))`],
+  ['steer_sec','ステアリング {n:S:30} で {n:V:1} 秒移動する','s',`await motor_pair.move_for_time(${PAIR}, int($V*1000), max(-100, min(100, int($S))), velocity=_tl_speed(speed))`],
+  ['start_move','ステアリング {n:S:0} で移動し始める','s',`motor_pair.move(${PAIR}, max(-100, min(100, int($S))), velocity=_tl_speed(speed))`],
+  ['tank_start','左 {n:L:50} % 右 {n:R:50} % で移動し始める','s',`motor_pair.move_tank(${PAIR}, _tl_speed($L, _tl_pair[0]), _tl_speed($R, _tl_pair[1]))`],
   ['halt','移動を止める','s',`motor_pair.stop(${PAIR})`],
-  ['spd','移動の速度を {n:V:50} %にする','s','speed = int($V*10)']]],
+  ['spd','移動の速度を {n:V:50} %にする','s','speed = $V']]],
 'ライト':['#9B59B6',[
   ['img',`画像 {d:I:${IMG_OPTS}} を表示`,'s','light_matrix.show_image([3,1,5,13,14,27,29,31,33,42,44,39,9,8][$I-1])'],
   ['text','{t:V:HI} を表示する','s','await light_matrix.write(str($V))'],
@@ -6923,8 +6932,8 @@ const EXTENSIONS = {
     name: '詳細移動', color: '#be185d',
     desc: '左右別速度での時間指定・角度指定タンク移動',
     blocks: [
-      ['tank_deg', `タンク移動 左 {n:L:40} % 右 {n:R:40} % で {n:V:360} 度`, 's', `await motor_pair.move_tank_for_degrees(${PAIR}, int($V), int($L*10), int($R*10))`],
-      ['tank_sec', `タンク移動 左 {n:L:40} % 右 {n:R:40} % で {n:V:1} 秒`, 's', `await motor_pair.move_tank_for_time(${PAIR}, int($L*10), int($R*10), int($V*1000))`]
+      ['tank_deg', `タンク移動 左 {n:L:40} % 右 {n:R:40} % で {n:V:360} 度`, 's', `await motor_pair.move_tank_for_degrees(${PAIR}, int($V), _tl_speed($L, _tl_pair[0]), _tl_speed($R, _tl_pair[1]))`],
+      ['tank_sec', `タンク移動 左 {n:L:40} % 右 {n:R:40} % で {n:V:1} 秒`, 's', `await motor_pair.move_tank_for_time(${PAIR}, _tl_speed($L, _tl_pair[0]), _tl_speed($R, _tl_pair[1]), int($V*1000))`]
     ]
   },
   more_sensors: {
@@ -7255,7 +7264,7 @@ function initMyBlockModal(){
 
 function blocksToPython(){
   const G=python.pythonGenerator;
-  G.addReservedWords('hub,motor,motor_pair,runloop,color_sensor,color,distance_sensor,force_sensor,time,tracklab,huskylens,port,light_matrix,motion_sensor,button,sound,speed,msp,tempo,t0,_flags,_broadcast,_seen,_topic,math,random');
+  G.addReservedWords('hub,motor,motor_pair,runloop,color_sensor,color,distance_sensor,force_sensor,time,tracklab,huskylens,port,light_matrix,motion_sensor,button,sound,speed,msp,tempo,t0,_flags,_broadcast,_seen,_topic,math,random,_tl_pair,_tl_speed,_tl_caps,_tl_setpair');
   G.init(bws);
   const vars=['speed','msp','tempo','t0','_flags',...bws.getAllVariables().map(v=>G.getVariableName(v.getId()))];
   const tops=bws.getTopBlocks(true);
@@ -7294,11 +7303,19 @@ function blocksToPython(){
   const body=G.finish(code);
   const modules=['runloop','time',...['hub','motor','motor_pair','color_sensor','color','distance_sensor','force_sensor','tracklab','huskylens'].filter(m=>new RegExp('\\b'+m+'\\.').test(body))];
   const hubNames=['port','light_matrix','motion_sensor','button','sound'].filter(m=>new RegExp('\\b'+m+'\\.').test(body));
+  if(body.includes('_tl_setpair(')&&!modules.includes('motor_pair'))modules.push('motor_pair');
   const header=['import '+modules.join(', ')];
   if(modules.includes('motor_pair')&&!hubNames.includes('port'))hubNames.unshift('port');
   if(hubNames.length)header.push('from hub import '+hubNames.join(', '));
+  if(body.includes('_tl_speed(')||body.includes('_tl_setpair(')){
+    const ports=robot()?.ports;
+    header.push('_tl_caps = {'+PORTS.map(p=>'port.'+p+': '+maxDps(ports?.[p]||{})).join(', ')+'}');
+    header.push('_tl_pair = [port.A, port.B]');
+    header.push('def _tl_speed(percent, p=None):\n  limit = min(_tl_caps[x] for x in _tl_pair) if p is None else _tl_caps[p]\n  return round(limit * max(-100, min(100, percent)) / 100)');
+    if(body.includes('_tl_setpair('))header.push('def _tl_setpair(left, right):\n  motor_pair.pair('+PAIR+', left, right)\n  _tl_pair[:] = [left, right]');
+  }
   if(modules.includes('motor_pair'))header.push('motor_pair.pair('+PAIR+', port.A, port.B)');
-  header.push('speed, msp, tempo, t0, _flags = 500, 750, 120, time.ticks_ms(), {}');
+  header.push('speed, msp, tempo, t0, _flags = 50, 75, 120, time.ticks_ms(), {}');
   if(body.includes('_broadcast('))header.push('\ndef _broadcast(topic):\n  _flags[topic] = _flags.get(topic, 0) + 1');
   return header.join('\n')+'\n\n'+body.trimStart();
 }
@@ -9760,6 +9777,8 @@ requestAnimationFrame(loop);
     if(!motors.length)drivePick.add(new Option('モーターなし',''));
     drivePick.value=String((motor(picked||{})?picked:source||byUID(+prev))?.uid||motors[0]?.uid||'');
     plan=chosen||transmission(byUID(+drivePick.value));
+    const maxRPM=MOTORS[plan[0]?.it.id==='54675'?'L':'M'][1];
+    rpm.max=maxRPM;rpm.min=-maxRPM;
     swinging=null;
     runBtn.disabled=(!plan.length&&!freeSpec([]).bars.length)||!!plan.locked;
     speedInfo();
