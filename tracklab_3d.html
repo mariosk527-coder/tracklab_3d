@@ -9797,11 +9797,17 @@ function tread(item,role,i,h,shape,o,n){
     // Encoder feedback compensates rolling resistance, within the motor torque envelope.
     const trim=rt.driveTrim??={};
     const error=target-a.speed;
-    const regulated=rt.py&&cmd&&!a.airborne&&!a.slip&&Math.sign(cmd)===Math.sign(a.speed)&&!rt.settings?.[p]?.powerMode;
-    const limit=Math.min(.12*m.free,.8*Math.abs(target));
+    // Allow the position controller to supply holding torque near its goal,
+    // including the instant the slope drives the wheel backwards.
+    const job=rt.run?.jobs?.[p];
+    const climbing=rt.py&&job&&job.goal!=null&&rt.inclination>2;
+    const regulated=rt.py&&cmd&&!a.airborne&&!rt.settings?.[p]?.powerMode&&
+      (climbing||(!a.slip&&Math.sign(cmd)===Math.sign(a.speed)));
+    const limit=climbing?.35*m.free:Math.min(.12*m.free,.8*Math.abs(target));
     let offset=regulated?(trim[p]||0):0;
-    if(regulated&&Math.abs(error)<.055*m.free){
-      offset=Math.max(-limit,Math.min(limit,offset+error*h*7));
+    if(regulated&&(climbing||Math.abs(error)<.055*m.free)){
+      const delta=climbing?Math.max(-.15*m.free,Math.min(.15*m.free,error))*h*10:error*h*7;
+      offset=Math.max(-limit,Math.min(limit,offset+delta));
     }else offset*=Math.exp(-h*22);
     trim[p]=offset;
     const pull=idle?0:(error+offset)*r*gain/(1+gain*h/inertia);
@@ -10410,7 +10416,7 @@ function control(item,h){
       let speed=Math.abs(j.v), stop=!sign;
       if(j.goal!==null){
         const stopAt=rt.links.find(l=>l.port===p)?.limits;
-        if(stopAt&&sign&&sign*(stopAt[sign*spec.ratio>0?1:0]*180/Math.PI/spec.ratio-rt.pos[p])<.001){
+        if(stopAt&&sign&&j.goal-(rt.pos[p]-j.start)*sign>1&&sign*(stopAt[sign*spec.ratio>0?1:0]*180/Math.PI/spec.ratio-rt.pos[p])<.001){
           (r.result??={})[j.g.id]=2;print('ポート '+p+' は可動範囲の端で停止しました');stop=true;
         }
         const moved=(rt.pos[p]-j.start)*sign, rem=j.goal-moved;
@@ -10427,8 +10433,16 @@ function control(item,h){
         stop||=opt.stop===3?rem<=.5:Math.abs(rem)<=1;
         if(correcting&&Math.abs(rem)>1&&Math.abs(rem)>Math.abs(j.goal)+10)stop=true;
         if(!stop&&speed!==0){
-          if(Math.abs(moved-(j.last??0))>.05){j.last=moved;j.wait=0}
-          else if((j.wait=(j.wait||0)+h)>1.5){(r.result??={})[j.g.id]=2;stop=true}
+          // Only a new best position counts. Rocking, rolling backwards and
+          // oscillations around a blocked wheel must not keep an await alive.
+          const remaining=Math.abs(rem);
+          const threshold=Math.min(.25,Math.abs(j.v)*.1);
+          if(j.best===undefined||j.best-remaining>=threshold){
+            j.best=remaining;j.wait=0;
+          }else if((j.wait=(j.wait||0)+h)>1.5){
+            (r.result??={})[j.g.id]=2;stop=true;
+            print('ポート '+p+' は目標角に近づかないため停止しました（残り '+remaining.toFixed(1)+'°）');
+          }
         }
       }
       if(j.g.ms!==null){
@@ -10442,7 +10456,7 @@ function control(item,h){
         delete r.jobs[p];reached=true;
         v=opt.stop===3&&!r.result?.[j.g.id]?j.v:0;
         rt.vel[p]=v;
-        if(opt.stop===2)rt.hold[p]=j.goal===null?rt.pos[p]:j.start+sign*j.goal;
+        if(opt.stop===2)rt.hold[p]=j.goal===null||r.result?.[j.g.id]?rt.pos[p]:j.start+sign*j.goal;
         if(j.goal!==null&&[4,5].includes(opt.stop)&&!r.result?.[j.g.id])rt.expected[p]=j.start+sign*j.goal;
         finish(r,j.g);
       }
