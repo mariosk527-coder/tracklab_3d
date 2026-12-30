@@ -9116,7 +9116,11 @@ function field() {
   W.buildField(f);
   dirty = true;
 }
-function select(data) { selected = data; refresh(); wire(); }
+function select(data) {
+  selected=data;
+  if(data?.type==='robot'&&$('blocks').hidden&&pyId!==data.id){pyId=data.id;pyPanel()}
+  refresh();wire();
+}
 
 function refresh() {
   $('list').replaceChildren(...list.map(d => {
@@ -10331,7 +10335,7 @@ $('sourceFile').onchange=async e=>{
   const f=e.target.files[0],d=robot();e.target.value='';if(!f||!d)return;
   const code=await f.text();
   if(d.code&&d.code!==code&&!confirm('現在のコードを '+f.name+' の内容に置き換えますか？'))return;
-  d.code=$('code').value=$('spCode').value=code;updateModeBadge();updateSpGutter();
+  d.editorMode=/^\s*(from|import)\s+spike\b/m.test(code)?'v2':'v3';d.code=$('code').value=$('spCode').value=code;updateModeBadge();updateSpGutter();
 };
 document.addEventListener('click',e=>e.target.closest?.('.simWide')?.classList.remove('simWide'));
 const API=[
@@ -10379,6 +10383,12 @@ function stopPy(){
 }
 let pyWorkerUrl=null;
 function runPy(opts={}){
+  saveRobotEditor();
+  const programs=new Map();
+  for(const d of list.filter(x=>x.type==='robot')){
+    try{programs.set(d.id,executable(d))}
+    catch(e){showToast('機体 #'+d.id+' のブロック変換エラー '+e.message,6000);return}
+  }
   const silent=!!opts?.silent;
   $('pyDevices').replaceChildren();$('spDevices').replaceChildren();
   clearGraph();$('graphBox').hidden=true;$('graphBox').classList.remove('simWide');
@@ -10449,7 +10459,7 @@ function runPy(opts={}){
         finish(r,g);
       }
     };
-    r.worker.postMessage({type:'init',runtime:offlinePython(),api:$('spike').textContent,code:item.data.code??TEMPLATE['直進(3系)']});
+    r.worker.postMessage({type:'init',runtime:offlinePython(),api:$('spike').textContent,code:programs.get(item.data.id)});
     return r;
   });
   print('Pythonを読み込んでいます(初回は数十秒かかることがあります)');
@@ -10917,7 +10927,7 @@ function pyPanel(){
   pyId=d.id;
   const colorNames=['黄','水','緑','橙'];
   $('who').replaceChildren(...robots.map((x,i)=>new Option(`機体 #${x.id} (${colorNames[i%colorNames.length]})`,x.id)));
-  $('who').value=d.id; $('code').value=d.code??=TEMPLATE['直進(3系)'];
+  $('who').value=d.id; $('code').value=d.editorMode==='blocks'&&d.visualCode!=null?d.visualCode:(d.code??=TEMPLATE['直進(3系)']);
   updateModeBadge();
   const rt=W.items.find(i=>i.data===d)?.rt;
   const sl=$('statusLight');
@@ -10970,7 +10980,7 @@ function initPy(){
   $('led').append(...Array.from({length:25},()=>document.createElement('i')));
   $('who').onchange=()=>{ pyId=+$('who').value; pyPanel(); const rd=robot(); if(rd) select(rd); };
   const arq=$('addRobotQuick'); if(arq) arq.onclick=()=>{ const nr=addRobotSafe(); if(nr){ pyId=nr.id; pyPanel(); } };
-  $('code').oninput=()=>{ const d=robot(); if(d) d.code=$('code').value; updateModeBadge(); };
+  $('code').oninput=()=>{ const d=robot(); if(d){d.code=$('code').value;d.editorMode=/^\s*(from|import)\s+spike\b/m.test(d.code)?'v2':'v3'} updateModeBadge(); };
   const insert=t=>{ const c=$('code'); c.setRangeText(t,c.selectionStart,c.selectionEnd,'end'); c.oninput(); c.focus(); };
   $('code').onkeydown=e=>{
     if(e.key==='Tab'){ e.preventDefault(); insert('    '); }
@@ -12139,10 +12149,7 @@ function floorData(){
 function captureProject(){
   const field={};
   for(const e of fieldInputs())field[e.id]=e.type==='checkbox'?e.checked:e.value;
-  if(bws&&!$('blocks').hidden&&robot()){
-    robot().blocks=Blockly.serialization.workspaces.save(bws);
-    robot().editorMode=spMode;
-  }
+  saveRobotEditor();
   return {format:'lab3d',version:2,field,items:list,rules,pyId,selected:selected?.id,
     builder:builderDraft?.read(),extensions:[...activeExts],fps:$('fps').value};
 }
@@ -12224,7 +12231,7 @@ async function restoreProject(j){
       items.push(...robots.map(d=>({...d,id:++id})));
     }
     for(const e of fieldInputs()){ const v=j.field?.[e.id]; if(v===undefined) continue; if(e.type==='checkbox') e.checked=v; else e.value=v; }
-    list=items; nextId=Math.max(0,...list.map(d=>d.id))+1; pyId=null;
+    editingBot=null;$('blocks').hidden=true;list=items; nextId=Math.max(0,...list.map(d=>d.id))+1; pyId=null;
     rules={...newRules(),...j.rules};
     if(j.format==='lab3d'){
       importFlag=!!j.imported;
@@ -12233,7 +12240,7 @@ async function restoreProject(j){
       if(Array.isArray(j.extensions)){activeExts.clear();for(const id of j.extensions)if(Object.hasOwn(EXTENSIONS,id))activeExts.add(id)}
       if(['30','45','60'].includes(j.fps))$('fps').value=j.fps;
     }
-    setImage(img); rebuild(); select(list.find(d=>d.id===j.selected)??list[0]??null); pyPanel(); rulePanel();
+    setImage(img); rebuild(); select(list.find(d=>d.id===j.selected)??list[0]??null); if(j.pyId!=null)pyId=j.pyId;pyPanel(); rulePanel();
 }
 function initFiles(){
   $('open').onclick=()=>$('file').click();
@@ -14021,13 +14028,14 @@ function blocksToPython(){
   if(body.includes('_broadcast('))header.push('\ndef _broadcast(topic):\n  _flags[topic] = _flags.get(topic, 0) + 1');
   return header.join('\n')+'\n\n'+body.trimStart();
 }
-function compileVisual(){
+function compileVisual(convert=true){
   try{
     const d=robot();if(!d||!bws)return false;
     const result=blocksToPython();
     if(!result)throw Error('「開始したとき」などのイベントブロックを置いてください。');
     d.blocks=Blockly.serialization.workspaces.save(bws);
-    d.code=$('code').value=$('spCode').value=result;
+    d.visualCode=result;
+    if(convert)d.code=$('code').value=$('spCode').value=result;
     updateModeBadge();updateSpGutter();updateSpPyNotice();
     return true;
   }catch(e){
@@ -14121,10 +14129,33 @@ function syncSpWho(){
   sel.replaceChildren(...robots.map((x,i)=>new Option(`機体 #${x.id} (${colorNames[i%4]})`,x.id)));
   const d=robot(); if(d) sel.value=d.id;
 }
+let editingBot=null;
+function saveRobotEditor(){
+  const d=editingBot;
+  if(!d||d!==robot()||!bws||$('blocks').hidden)return;
+  d.blocks=Blockly.serialization.workspaces.save(bws);
+  d.editorMode=spMode;
+  if(spMode==='blocks'){
+    try{d.visualCode=blocksToPython()||'pass';}
+    catch(e){delete d.visualCode;console.warn(e)}
+  }else d.code=$('spCode').value;
+}
+function executable(d){
+  if(d.editorMode!=='blocks'||!d.blocks)return d.code??TEMPLATE['直進(3系)'];
+  if(d===editingBot&&!$('blocks').hidden)return blocksToPython()||'pass';
+  const prev=pyId,live=bws;
+  let scratch;
+  try{
+    pyId=d.id;defineBlocks();registerAllMyBlocks();
+    scratch=new Blockly.Workspace();bws=scratch;
+    Blockly.serialization.workspaces.load(d.blocks,scratch);
+    return d.visualCode=blocksToPython()||'pass';
+  }finally{bws=live;pyId=prev;scratch?.dispose();if(live)registerAllMyBlocks()}
+}
 function openBlocks(){
   const d=robot(); if(!d) return;
   if(!window.Blockly||!window.python){ showToast('ブロックエディターを読み込めませんでした。HTMLファイルを開き直してください。'); return; }
-  pyId=d.id; $('blocks').hidden=false;
+  pyId=d.id; editingBot=d; $('blocks').hidden=false;
   if(!$('spMatrix').children.length){
     $('spMatrix').append(...Array.from({length:25},()=>document.createElement('i')));
   }
@@ -14153,7 +14184,7 @@ function openBlocks(){
 }
 function closeBlocks(apply){
   const d=robot(); if(!d) return true;
-  if(bws) d.blocks=Blockly.serialization.workspaces.save(bws);
+  saveRobotEditor();
   if(apply){
     if(spMode==='blocks'){
       if(!compileVisual())return false;
@@ -14162,7 +14193,7 @@ function closeBlocks(apply){
     }
     updateModeBadge();
   }
-  $('blocks').hidden=true;dirty=true; return true;
+  $('blocks').hidden=true;editingBot=null;pyPanel();dirty=true; return true;
 }
 function initBlocks(){
   $('openBlocks').onclick=openBlocks;
@@ -14176,7 +14207,7 @@ function initBlocks(){
   };
   $('brun').onclick=()=>{
     if(spMode==='blocks'){
-      if(!compileVisual())return;
+      if(!compileVisual(false))return;
     }else{
       const d=robot(); if(d) d.code=$('code').value=$('spCode').value;
     }
@@ -14210,13 +14241,13 @@ function initBlocks(){
     $('spTabKb').hidden=t!=='kb';
   });
   $('spWho').onchange=()=>{
-    const cur=robot(); if(cur&&bws) cur.blocks=Blockly.serialization.workspaces.save(bws);
-    pyId=+$('spWho').value;
+    saveRobotEditor();
+    pyId=+$('spWho').value;editingBot=robot();
     const d=robot(); if(!d) return;
     registerAllMyBlocks();
     if(bws){ bws.updateToolbox(toolbox()); bws.clear(); Blockly.serialization.workspaces.load(d.blocks??{blocks:{languageVersion:0,blocks:[{type:'sp_start',x:40,y:40}]}},bws); }
     $('spCode').value=$('code').value=d.code??=TEMPLATE['直進(3系)'];
-    setSpMode(d.editorMode||'blocks',true);updateSpGutter(); updateSpPyNotice(); pyPanel();
+    setSpMode(d.editorMode||(d.blocks?'blocks':/^\s*(from|import)\s+spike\b/m.test(d.code)?'v2':'v3'),true);updateSpGutter(); updateSpPyNotice(); pyPanel();
     select(d);
   };
   // Blockly toolbar actions
@@ -17622,7 +17653,7 @@ async function startAutosave(){
   const kindEl=$('partKind'),targetEl=$('partTarget');
   const help={
     field:'床画像・寸法・壁・地面・配置物を置換。機体の位置は維持します。',
-    robot:'形状・ポート・センサー設定を移します。置換先の位置とプログラムは維持します。',
+    robot:'機体とプログラムを一緒に保存します。置換時は現在のプログラムを残すこともできます。',
     program:'Python・ブロック・自作ブロックを置換し、拡張機能を追加します。.py も取り込めます。',
     rules:'制限時間・競技モード・得点条件を置換。対象は同じ種類の中での順番で対応付けます。',
     builder:'簡易ビルダーの作業内容だけを置換します。配置済みの機体には影響しません。'
@@ -17687,7 +17718,7 @@ async function startAutosave(){
     if(!targetEl.hidden&&!targetEl.value)$('partHelp').textContent='先に機体を追加してください。';
   };
   kindEl.onchange=refreshParts;
-  const progKeys=['code','blocks','editorMode','myBlocks'];
+  const progKeys=['code','blocks','editorMode','myBlocks','visualCode'];
   const programOf=d=>Object.fromEntries(progKeys.filter(k=>Object.hasOwn(d,k)).map(k=>[k,d[k]]));
   function extract(j,k,id){
     const d=bots(j).find(o=>o.id===id);
@@ -17700,7 +17731,7 @@ async function startAutosave(){
     if(!d)throw Error('対象の機体がありません');
     if(k==='program')return {program:{code:TEMPLATE["直進(3系)"],...programOf(d)},extensions:j.extensions||[]};
     const body={...d};for(const key of progKeys)delete body[key];
-    return {body};
+    return {body,program:programOf(d),extensions:j.extensions||[]};
   }
   $('partOut').onclick=()=>{
     try{
@@ -17771,10 +17802,15 @@ async function startAutosave(){
       }else if(k==='robot'){
         if(v.body?.type!=='robot')invalid();
         const body={...v.body};for(const key of progKeys)delete body[key];
+        const withCode=v.program&&(target==='add'||confirm('機体と一緒にプログラムも置き換えますか？ キャンセルで現在のプログラムを維持します。'));
+        if(withCode){
+          Object.assign(body,programOf(v.program));
+          j.extensions=[...new Set([...(j.extensions||[]),...(v.extensions||[]).filter(x=>Object.hasOwn(EXTENSIONS,x))])];
+        }
         if(target==='add'&&bots(j).length<MAX_ROBOTS){
           const idx=bots(j).length,[x,z]=ROBOT_SLOTS[idx]??[-600,idx*200-200];
           body.pos=[x,body.pos[1],z];body.id=next;body.rindex=idx+1;j.items.push(body);j.selected=next;j.pyId=next;
-        }else if(d)j.items[j.items.indexOf(d)]={...body,id:d.id,pos:d.pos,rot:d.rot,rindex:d.rindex,...programOf(d)};
+        }else if(d)j.items[j.items.indexOf(d)]={...body,id:d.id,pos:d.pos,rot:d.rot,rindex:d.rindex,...(withCode?{}:programOf(d))};
         else invalid();
       }else{
         if(!d||!v.program||!Array.isArray(v.extensions)||(!v.program.blocks&&typeof v.program.code!=='string')||
