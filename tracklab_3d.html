@@ -9536,6 +9536,7 @@ function setup(){
       const n=d.model?.motion?.find(n=>n.index===c[5]&&(n.flex||n.port&&!['left','right'].includes(d.ports[n.port]?.role)));
       // A motor motion track animates only its output disc. Its hull samples
       // belong to the stationary housing. Older projects only saved the part name.
+      if(n?.path&&c[4]==='rubber'&&Math.abs(n.axis[1])>.98&&/ホイール|タイヤ/.test(c[6]||''))pad.steer=n;
       const housing=n?.rotor??/^[ML]モーター/.test(c[6]||'');
       if(n&&!housing)rt.movingPads.push({i,n,at:new THREE.Vector3(...c.slice(0,3)),pivot:new THREE.Vector3(...n.pivot)});
     });
@@ -9818,12 +9819,13 @@ function tread(item,role,i,h,shape,o,n){
   r=Math.max(.8*shape.radius,shape.radius-a.squash)*.1;
   a.patch=2*Math.sqrt(Math.max(0,a.squash*(2*shape.radius-a.squash)))*100;
   a.planes=contacts.filter(c=>c.depth>.0001).map(c=>({n:b.quaternion.inverse().vmult(c.normal),depth:c.depth})).slice(0,6);
-  const ports=allByRole(d,role).filter(p=>!d.model?.balance||d.model.connected?.[p]);
+  const shared=d.model?.sharedAxle;
+  const ports=shared?[shared]:allByRole(d,role).filter(p=>!d.model?.balance||d.model.connected?.[p]);
   a.connected=!!ports.length;
-  const motors=ports.map(p=>({p,m:motorSpec(d,d.ports[p])}));
+  const motors=ports.map(p=>{const m=motorSpec(d,d.ports[p]);return {p,m:shared?{...m,stall:m.stall*.5}:m}});
   // Wheel and reflected motor inertia, expressed as equivalent tread mass.
   const wheelJ=shape.spinInertia??.012*(shape.radius*.1)**2;
-  const inertia=motors.reduce((s,{m})=>s+.000018/(m.ratio*m.ratio),wheelJ)/(r*r);
+  const inertia=motors.reduce((s,{m})=>s+(shared?.000009:.000018)/(m.ratio*m.ratio),wheelJ)/(r*r);
   let brakeSlope=0;
   let driveForce=0; a.pct=0;a.blocked=false;
   for(const {p,m} of motors){
@@ -9869,7 +9871,7 @@ function tread(item,role,i,h,shape,o,n){
       (1-.14*Math.min(1,Math.abs(predicted-c.road)/.25));
     const invContact=contactInvMass(b,c.rel,c.x)+contactInvMass(c.other,c.offset,c.x);
     const needed=(predicted-c.road)*w/(h*(1/effective+invContact));
-    const lateral=Math.max(-grip,Math.min(grip,-c.side*b.mass*.20*w/h));
+    const lateral=Math.max(-grip,Math.min(grip,-c.side*b.mass*(shared?.11:.20)*w/h));
     const limit=Math.sqrt(Math.max(0,grip**2-lateral**2));
     const F=Math.max(-limit,Math.min(limit,needed));
     drag+=F+Math.min(grip,((c.other.terrain?profile.roll:.015)+.19*a.squash/shape.radius)*normal)*Math.max(-1,Math.min(1,c.road/.025));
@@ -9881,6 +9883,10 @@ function tread(item,role,i,h,shape,o,n){
   for(const c of contacts)slip+=c.load/sum*Math.abs(a.speed*r-c.road);
   a.slip=a.airborne?Math.abs(a.speed*r)>.015:slip>.04;
   for(const {p,m} of motors){
+    if(shared){
+      if(!i)continue;
+      row[0].speed=a.speed=(row[0].speed+a.speed)/2;
+    }
     (rt.speeds??={})[p]=a.speed/m.ratio;
     rt.pos[p]=(rt.pos[p]||0)+rt.speeds[p]*h*180/Math.PI;
   }
@@ -9911,10 +9917,21 @@ function drive(h){
       }
       if(!mu)continue;
       const v=b.getVelocityAtWorldPoint(point,new CANNON.Vec3()).vsub(other.getVelocityAtWorldPoint(point,new CANNON.Vec3()));
-      const tan=v.vsub(n.scale(v.dot(n))),speed=tan.length();
+      const tan=v.vsub(n.scale(v.dot(n)));
+      if(pad.steer){
+        const t=pad.steer,angle=followPath(t.path,armPosition(rt,t.port)*Math.PI/180,t.ratio)[0]*t.axis[1];
+        const along=b.vectorToWorldFrame(vec([Math.cos(angle),0,-Math.sin(angle)]));
+        along.vsub(n.scale(along.dot(n)),along);along.normalize();
+        const speed=tan.dot(along);
+        tan.vsub(along.scale(speed),tan);
+        const roll=along.scale(-load*W.roadProfile().roll*Math.tanh(speed/.18));
+        b.applyForce(roll,offset);
+        if(other.mass)other.applyForce(roll.negate(),point.vsub(other.position));
+      }
+      const speed=tan.length();
       const surface=other.terrain?W.roadProfile().mu*(other.roadScale??1):other.material?.friction??.8;
       const friction=mu*Math.max(0,surface)/.8*(1+.18*Math.exp(-speed/.2));
-      const force=tan.scale(-Math.min(friction*load/Math.max(.18,speed),b.mass/(h*6)));
+      const force=tan.scale(-Math.min(friction*load/Math.max(pad.steer?.075:.18,speed),b.mass/(h*(pad.steer?11:6))));
       b.applyForce(force,offset);
       if(other.mass)other.applyForce(force.negate(),point.vsub(other.position));
     }
@@ -13105,6 +13122,8 @@ async function importModel(file){
           }
           return {index:n.index,rotor:!!n.rotor,flex:n.flex,port,path,ranges:n.ranges,pivot:rel(spin(n.pivot).multiplyScalar(scale)),axis:axis.toArray(),ratio:n.ratio*(wheel?direction[port]:1)};
         }).filter(n=>n.port||n.flex);
+        const pair=tyres.map(t=>model.motion.find(x=>x.index===t.index)?.port);
+        if(pair.length===2&&pair[0]&&pair[0]===pair[1])model.sharedAxle=pair[0];
         const flex=builderSources.get(file)?.flex;
         if(flex?.bars.length){
           const turn=new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0,1,0),spinYaw);
@@ -16473,6 +16492,17 @@ requestAnimationFrame(loop);
       edges.push({a,b,pin,p:pin.mesh.position.clone(),n:zAxis(pin)});
       for(const it of parts)if(!known.has(it)&&(it.ground||it.id==='53444c01'||motor(it)))known.set(it,null);
     }
+    // A stationary crossmember may be braced through intermediate connectors.
+    const fixedIds=new Set(msItems.filter(i=>i.ground||motor(i)||i.id==='53444c01').map(i=>i.uid));
+    const rigid=new Map(msItems.map(i=>[i,[]]));
+    for(const j of joints){
+      const a=byUID(j.rod),b=byUID(j.body);
+      if(!a||!b||pins.includes(a)||known.get(a)&&!motor(a)||known.get(b)&&!motor(b))continue;
+      rigid.get(a).push(b);rigid.get(b).push(a);
+    }
+    const queue=msItems.filter(i=>fixedIds.has(i.uid));
+    for(const x of queue)for(const y of rigid.get(x))if(!fixedIds.has(y.uid)){fixedIds.add(y.uid);queue.push(y)}
+    for(const e of edges)for(const x of [e.a,e.b])if(fixedIds.has(x.uid)&&!known.has(x))known.set(x,null);
     const steps=[],other=(e,i)=>i===e.a?e.b:e.a;
     const anchors=it=>edges.filter(e=>(e.a===it||e.b===it)&&known.has(other(e,it)));
     let progress=true;
@@ -16497,6 +16527,31 @@ requestAnimationFrame(loop);
       }
     }
     if(!steps.length)return;
+    // Close the second steering arm between two already solved pivots.
+    const closures=[];
+    for(const it of msItems){
+      if(known.has(it))continue;
+      const list=anchors(it);
+      if(list.length<2)continue;
+      const [a,b]=list,l=known.get(other(a,it)),r=known.get(other(b,it)),src=l||r;
+      if(!src)continue;
+      const n=src.axis;
+      if([a,b].some(e=>Math.abs(e.n.dot(n))<.9999))continue;
+      const flat=p=>p.clone().addScaledVector(n,-n.dot(p));
+      const A=flat(a.p),B=flat(b.p);
+      if(A.distanceTo(B)<1)continue;
+      const node={...src,it,pivot:A,path:{step:Math.PI/180,minus:[[0,0,0,0]],plus:[[0,0,0,0]]}};
+      closures.push({l,r,node,A,B,n});known.set(it,node);train.push(node);
+    }
+    const followers=[];
+    for(const src of [...steps.flatMap(s=>[s.L,s.R]),...closures.map(c=>c.node)]){
+      const group=[src.it];
+      for(const x of group)for(const it of rigid.get(x)){
+        if(known.has(it)||fixedIds.has(it.uid))continue;
+        const node={...src,it};known.set(it,node);followers.push(node);group.push(it);
+      }
+    }
+    train.push(...followers);
     for(const e of edges){
       const src=known.get(e.a)||known.get(e.b);
       if(src&&known.has(e.a)&&known.has(e.b)&&!known.has(e.pin)){
@@ -16530,6 +16585,12 @@ requestAnimationFrame(loop);
             poses.set(node,{angle:theta,shift:target.clone().sub(orig)});
           }
         }
+        for(const {node,l,r,A,B,n} of closures){
+          const P=move(l,A),Q=move(r,B),u=B.clone().sub(A),v=Q.sub(P);
+          if(Math.abs(u.length()-v.length())>.15)return (k-1)*dir*dt;
+          const theta=Math.atan2(u.clone().cross(v).dot(n),u.dot(v));
+          poses.set(node,{angle:theta,shift:P.sub(A)});
+        }
         for(const node of mobile){
           const m=node.it.mesh,s=poses.get(node);
           m.position.copy(move(node,m.position));
@@ -16545,7 +16606,7 @@ requestAnimationFrame(loop);
       }
       return dir*360*dt;
     }
-    train.limits=[sweep(-1),sweep(1)];train.jointCount=steps.length*2;
+    train.limits=[sweep(-1),sweep(1)];train.jointCount=steps.length*2+closures.length;
   }
   $('msSupport').onchange=e=>{
     const it=getSel();if(!it)return;
