@@ -9573,7 +9573,18 @@ function setup(){
       for(const bx of l.boxes)body.addShape(new CANNON.Box(vec(bx.s).scale(.5)),vec(bx.p),yaw);
       if(meshBalls)for(const shape of body.shapes)shape.collisionFilterMask &= ~32;
       W.physics.addBody(body);arms.push(body);
-      return {...l,body,axis:vec(l.axis),pivot:vec(l.pivot),center:vec(l.center)};
+      const track=d.model.motion?.find(t=>t.index===l.partIndex&&t.port===l.port&&!t.rotor);
+      let floorPoints;
+      if(track?.ranges?.length){
+        const samples=[],seen=new Set();
+        for(const [start,count] of track.ranges)for(let j=start*3;j<(start+count)*3;j+=3){
+          const p=d.model.p,x=p[j],y=p[j+1],z=p[j+2],key=x+','+y+','+z;
+          if(seen.has(key))continue;
+          seen.add(key);samples.push(x*.001-l.pivot[0],y*.001-l.pivot[1],z*.001-l.pivot[2]);
+        }
+        if(samples.length)floorPoints=new Float32Array(samples);
+      }
+      return {...l,body,floorPoints,axis:vec(l.axis),pivot:vec(l.pivot),center:vec(l.center)};
     });
     for(const l of rt.links)poseLink(item,l,0,0);
     for(const p of PORTS){
@@ -9688,6 +9699,15 @@ function followPath(path,angle,ratio){
   const x=Math.min(points.length-1,Math.abs(angle)/path.step),i=Math.floor(x);
   const a=points[i],b=points[i+1]||a;
   return a.map((v,j)=>v+(b[j]-v)*(x-i));
+}
+function armFloorY(l){
+  const b=l.body,pts=l.floorPoints;
+  b.updateAABB();
+  if(!pts||b.aabb.lowerBound.y>.012)return b.aabb.lowerBound.y;
+  const up=b.quaternion.inverse().vmult(vec([0,1,0]));
+  let min=Infinity;
+  for(let j=0;j<pts.length;j+=3)min=Math.min(min,up.x*pts[j]+up.y*pts[j+1]+up.z*pts[j+2]);
+  return b.position.y+min;
 }
 function poseLink(item,l,angle,speed){
   const b=item.body,q=new CANNON.Quaternion(),body=l.body;
@@ -9987,15 +10007,16 @@ function drive(h){
       }
       for(const l of links){
         poseLink(item,l,next,state.speed*extra);
-        l.body.updateAABB();
-        if(l.body.aabb.lowerBound.y<0){
-          const low=l.body.aabb.lowerBound.y;poseLink(item,l,angle,0);l.body.updateAABB();
-          if(low<l.body.aabb.lowerBound.y-1e-8){
-            const floor=Math.min(0,l.body.aabb.lowerBound.y);
+        const low=armFloorY(l);
+        if(low<0){
+          poseLink(item,l,angle,0);
+          const before=armFloorY(l);
+          if(low<before-1e-8){
+            const floor=Math.min(0,before);
             let ok=angle,bad=next;
             for(let k=0;k<7;k++){
-              const mid=(ok+bad)/2;poseLink(item,l,mid,0);l.body.updateAABB();
-              if(l.body.aabb.lowerBound.y<floor)bad=mid;else ok=mid;
+              const mid=(ok+bad)/2;poseLink(item,l,mid,0);
+              if(armFloorY(l)<floor)bad=mid;else ok=mid;
             }
             next=ok;state.speed=0;rt.armStop[p]='床に接触・逆転で戻す';
           }
@@ -13124,7 +13145,7 @@ async function importModel(file){
             const pivot=spin(n.pivot).multiplyScalar(scale);
             const offset=v=>spin(v).multiplyScalar(scale).sub(pivot).multiplyScalar(.01).toArray();
             const list=(model.linkages??=[]);
-            list.push({port,path,limits:n.limits,pivot:rel(pivot),axis:axis.toArray(),ratio:n.ratio,stages:n.stages,grams:n.arm.grams,center:offset(n.arm.center),
+            list.push({partIndex:n.index,port,path,limits:n.limits,pivot:rel(pivot),axis:axis.toArray(),ratio:n.ratio,stages:n.stages,grams:n.arm.grams,center:offset(n.arm.center),
               boxes:n.arm.boxes.map(b=>({p:offset(b.p),s:b.s.map(v=>v*scale*.01)})),yaw:spinYaw});
           }
           return {index:n.index,rotor:!!n.rotor,flex:n.flex,port,path,ranges:n.ranges,pivot:rel(spin(n.pivot).multiplyScalar(scale)),axis:axis.toArray(),ratio:n.ratio*(wheel?direction[port]:1)};
@@ -16708,6 +16729,22 @@ requestAnimationFrame(loop);
     for(let i=0;i<msItems.length;i++)for(let j=0;j<i;j++){
       const a=msItems[i],b=msItems[j],k=contact(a,b);
       if(k)link(a,b,k);
+    }
+    // A through axle can engage several keyed holes even when only its end was snapped.
+    const keyed=msItems.flatMap(it=>globalPorts(it).filter(h=>h.kind==='cross'&&!h.male&&!h.fit));
+    for(const rod of msItems){
+      if(MS_MAP[rod.id].cat!=='axle')continue;
+      for(const p of globalPorts(rod)){
+        if(p.kind!=='shaft'||!p.male)continue;
+        for(const h of keyed){
+          if(h.it===rod||h.n.dot(p.n)>-.99999||links.get(rod).some(([other])=>other===h.it))continue;
+          const offset=p.p.clone().sub(h.p),depth=offset.dot(p.n);
+          if(depth<2.5||depth>p.reach+.05||h.blind&&depth>h.reach+.05||offset.cross(p.n).length()>.1)continue;
+          const dot=Math.abs(h.tangent.dot(p.tangent));
+          if(dot>.01&&dot<.99995)continue;
+          link(rod,h.it,1);
+        }
+      }
     }
     const q=[{it:root,axis:zAxis(root),pivot:vec(24,0,0).applyMatrix4(root.mesh.matrixWorld),ratio:1,stages:0}],seen=new Map([[root,q[0]]]);
     for(const node of q)for(const [it,k] of links.get(node.it)){
