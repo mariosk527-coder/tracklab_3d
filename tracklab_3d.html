@@ -6865,6 +6865,10 @@ return Blockly.Msg;
     </div>
     <div id="spPortStrip" class="sp-port-strip"></div>
     <div class="sp-spacer"></div>
+    <input type="file" id="ideFile" hidden>
+    <button id="ideIn" class="sp-top-btn" title="この機体に .py または .tlpart を読み込む">インポート</button>
+    <button id="ideOut" class="sp-top-btn" title="Python・ブロック・自作ブロックを保存">エクスポート</button>
+    <button id="idePy" class="sp-top-btn" title="ブロックの場合はPythonへ変換して保存">.py 保存</button>
     <button id="bext" class="sp-top-btn ext">＋ 拡張機能</button>
     <button id="spSideToggle" class="sp-top-btn">右パネル</button>
     <button id="bclose" class="sp-top-btn">保存して閉じる</button>
@@ -9973,7 +9977,11 @@ function drive(h){
     for(const [p,load] of Object.entries(d.model?.loads||{})){
       const c=d.ports[p];
       if(c.role!=='aux'||rt.arms[p])continue;
-      if(!rt.py)rt.cmd[p]=commandFor(p)*(rt.links.some(l=>l.port===p)?.14:.6);
+      if(!rt.py){
+        const manualRPM=Math.abs(d.model.manualRPM??30);
+        const fraction=rt.links.some(l=>l.port===p)?Math.min(1,manualRPM*6/maxDps(c)):.6;
+        rt.cmd[p]=commandFor(p)*fraction;
+      }
       const spec=motorSpec(d,c),free=spec.free/Math.abs(spec.ratio);
       const speeds=rt.speeds??={};rt.pos??={};
       const links=rt.links.filter(l=>l.port===p),extra=spec.ratio,angle=(rt.pos[p]||0)*extra*Math.PI/180,cmd=rt.cmd[p]||0;
@@ -10101,6 +10109,8 @@ function telemetry(){
       continue;
     }
     t+=String.fromCharCode(10)+'アーム '+p+'  '+(armPosition(item.rt,p)*l.ratio).toFixed(1)+'°　Q / E';
+    const gears=d.model?.motion?.filter(n=>n.port===p&&n.teeth);
+    if(gears?.length)t+='\n'+gears.map(n=>n.teeth+'歯 '+(armPosition(item.rt,p)*n.ratio).toFixed(1)+'°').join(' → ');
     const input=(item.rt.speeds?.[p]||0)*30/Math.PI;
     const ratios=[...new Set(item.rt.links.filter(x=>x.port===p).map(x=>x.ratio*motorSpec(d,d.ports[p]).ratio))];
     t+='\n入力 '+input.toFixed(1)+' rpm　出力 '+ratios.map(k=>(input*k).toFixed(1)+' rpm (×'+Number(k.toFixed(3))+')').join(' / ');
@@ -10180,7 +10190,7 @@ function wire(){
     box.append('書式 駆動:従動:効率:方向 例 12:36:0.9:1, 8:24');
   }
   if(c.role==='aux'&&d.model?.linkages?.some(l=>l.port===port)){
-    const note=document.createElement('div');note.textContent='組立アーム連動中　Q / E で操作。組立済みのギア比は自動適用されます。ギア段には追加分だけ入力してください。';box.append(note);
+    const note=document.createElement('div');note.textContent='組立アーム連動中　Q / E で操作（入力 '+(d.model.manualRPM??30)+' rpm）。組立済みのギア比は自動適用されます。ギア段には追加分だけ入力してください。';box.append(note);
   }else if(c.role==='aux'){
     field('簡易アーム',c,'arm','checkbox');
     if(c.arm){ field('長さ mm',c,'len'); sel('アーム方向',Object.keys(AXES),c.adir,v=>c.adir=v);
@@ -13122,7 +13132,7 @@ async function importModel(file){
       }
       if(m.motion){
         const spin=v=>new THREE.Vector3(...v).applyAxisAngle(new THREE.Vector3(0,1,0),spinYaw);
-        model.loads={};
+        model.loads={};if(builder)model.manualRPM=builderSources.get(file).manualRPM;
         const direction={};
         for(const mk of motors){
           if(!mk.port)continue;
@@ -13148,7 +13158,7 @@ async function importModel(file){
             list.push({partIndex:n.index,port,path,limits:n.limits,pivot:rel(pivot),axis:axis.toArray(),ratio:n.ratio,stages:n.stages,grams:n.arm.grams,center:offset(n.arm.center),
               boxes:n.arm.boxes.map(b=>({p:offset(b.p),s:b.s.map(v=>v*scale*.01)})),yaw:spinYaw});
           }
-          return {index:n.index,rotor:!!n.rotor,flex:n.flex,port,path,ranges:n.ranges,pivot:rel(spin(n.pivot).multiplyScalar(scale)),axis:axis.toArray(),ratio:n.ratio*(wheel?direction[port]:1)};
+          return {index:n.index,teeth:n.teeth||0,rotor:!!n.rotor,flex:n.flex,port,path,ranges:n.ranges,pivot:rel(spin(n.pivot).multiplyScalar(scale)),axis:axis.toArray(),ratio:n.ratio*(wheel?direction[port]:1)};
         }).filter(n=>n.port||n.flex);
         const pair=tyres.map(t=>model.motion.find(x=>x.index===t.index)?.port);
         if(pair.length===2&&pair[0]&&pair[0]===pair[1])model.sharedAxle=pair[0];
@@ -14217,6 +14227,53 @@ function closeBlocks(apply){
   $('blocks').hidden=true;editingBot=null;pyPanel();dirty=true; return true;
 }
 function initBlocks(){
+  const programFields=['code','blocks','myBlocks','editorMode','visualCode'];
+  const pickProgram=d=>Object.fromEntries(programFields.filter(k=>Object.hasOwn(d,k)).map(k=>[k,d[k]]));
+  $('ideOut').onclick=()=>{
+    saveRobotEditor();
+    const d=robot();if(!d)return;
+    downloadFile(projectFile({format:'tlpart',version:1,kind:'program',payload:{program:pickProgram(d),extensions:[...activeExts]}},'機体_'+d.id+'_プログラム'));
+  };
+  $('idePy').onclick=()=>{
+    try{
+      saveRobotEditor();const d=robot(),code=spMode==='blocks'?blocksToPython():d.code;
+      if(code==null)throw Error('開始ブロックを置いてください');
+      downloadFile(new File([code],'robot_'+d.id+'.py',{type:'text/plain;charset=utf-8'}));
+    }catch(e){showToast(e.message)}
+  };
+  $('ideIn').onclick=()=>$('ideFile').click();
+  $('ideFile').onchange=async e=>{
+    const file=e.target.files[0],d=robot();e.target.value='';
+    if(!file||!d)return;
+    try{
+      if(file.size>32*1024*1024)throw Error('ファイルが大きすぎます');
+      const text=await file.text(),py=/\.py$/i.test(file.name);
+      let next,ext=[];
+      if(py){
+        if(text.includes('\0'))throw Error('Pythonテキストを選んでください');
+        next={code:text,editorMode:/^\s*(from|import)\s+spike\b/m.test(text)?'v2':'v3'};
+      }else{
+        const j=JSON.parse(text);
+        if(j.format!=='tlpart'||j.kind!=='program'||!j.payload?.program)throw Error('プログラムの .tlpart または .py を選んでください');
+        next=pickProgram(j.payload.program);ext=j.payload.extensions||[];
+        if(!Array.isArray(ext)||typeof next.code!=='string'||next.myBlocks!=null&&!Array.isArray(next.myBlocks)||next.editorMode&&!['blocks','v2','v3'].includes(next.editorMode))throw Error('プログラムの形式が不正です');
+      }
+      if(d!==robot()||editingBot!==d)return;
+      if(!confirm('機体 #'+d.id+' の'+(py?'Pythonのみ':'Pythonとブロック')+'を「'+file.name+'」で置き換えますか？'))return;
+      saveRobotEditor();
+      const old=pickProgram(d),before=[...activeExts];
+      try{
+        if(!py)for(const k of programFields)delete d[k];
+        Object.assign(d,next);
+        for(const k of ext)if(Object.hasOwn(EXTENSIONS,k))activeExts.add(k);
+        openBlocks();pyPanel();
+      }catch(err){
+        for(const k of programFields)delete d[k];
+        Object.assign(d,old);activeExts.clear();before.forEach(k=>activeExts.add(k));openBlocks();throw err;
+      }
+      showToast('機体 #'+d.id+' に読み込みました');
+    }catch(err){showToast('読み込みエラー　'+err.message,5000)}
+  };
   $('openBlocks').onclick=openBlocks;
   $('bclose').onclick=()=>closeBlocks(false);
   $('bapply').onclick=()=>{
@@ -16906,7 +16963,9 @@ requestAnimationFrame(loop);
     }else swinging=null;lastTick=performance.now();runBtn.textContent=running?'■ 停止':'▶ 回す';if(!running){angle=0;omega=0}speedInfo()};
   $('msReverse').onclick=()=>{rpm.value=-rpm.value;speedInfo()};
   function drivePreview(){
-    const now=performance.now();const dt=Math.min(.1,(now-lastTick)/1000);motorStep(dt);angle+=omega*dt;lastTick=now;
+    const now=performance.now();const dt=Math.min(.1,(now-lastTick)/1000);const steps=Math.max(1,Math.round(dt*240)),h=dt/steps;
+    for(let tick=0;tick<steps;tick++){motorStep(h);angle+=omega*h}
+    lastTick=now;
     if(plan.limits===undefined)plan.limits=travel(plan);
     if(plan.limits&&(angle<plan.limits[0]||angle>plan.limits[1])){
       angle=Math.max(plan.limits[0],Math.min(plan.limits[1],angle));omega=0;
@@ -16916,6 +16975,8 @@ requestAnimationFrame(loop);
       const degrees=a=>Math.abs(a)>1e6?'制限なし':Math.round(a*180/Math.PI)+'°';
       info.textContent='入力 '+degrees(angle)+'　可動域 '+plan.limits.map(degrees).join(' ～ ');
     }
+    const gears=plan.filter(n=>teeth(n.it));
+    if(gears.length)info.textContent='入力 '+(angle*180/Math.PI).toFixed(1)+'°　'+gears.map(n=>teeth(n.it)+'歯 '+(angle*n.ratio*180/Math.PI).toFixed(1)+'°').join(' → ');
     const restore=[];
     const moving=new Set(plan.map(n=>n.it)),fixed=msItems.filter(i=>!moving.has(i));
     const check=[];
@@ -17484,12 +17545,12 @@ requestAnimationFrame(loop);
       if(it.id==='huskylens')m.userData.assembledKind='vision';
       if(['61254','2815'].includes(it.id)&&joints.some(j=>j.rod===it.uid))m.userData.assembledKind='tyre';
       Object.assign(m.userData,{support:it.support||'',partID:it.id,partName:MS_MAP[it.id].name});
-    });parts.balance=weigh(true);parts.hub=msItems.findIndex(it=>it.id==='53444c01');
+    });parts.manualRPM=Math.abs(+rpm.value);parts.balance=weigh(true);parts.hub=msItems.findIndex(it=>it.id==='53444c01');
     for(const root of msItems.filter(motor)){
       const train=transmission(root);if(train.locked)continue;buildChain(train);trains.push(train);const limits=train.limits||travel(train);
       for(const {it,pivot,axis,ratio,stages,path} of train){
         const m=parts[msItems.indexOf(it)];
-        m.userData.drive??={limits,path,arm:armShape(it,pivot,axis),stages,load:(train.load??=resistance(train)),source:msItems.indexOf(root),pivot:pivot.toArray(),axis:axis.toArray(),ratio,rotor:motor(it)};
+        m.userData.drive??={teeth:teeth(it),limits,path,arm:armShape(it,pivot,axis),stages,load:(train.load??=resistance(train)),source:msItems.indexOf(root),pivot:pivot.toArray(),axis:axis.toArray(),ratio,rotor:motor(it)};
       }
     }
     parts.flex=freeSpec(trains);
