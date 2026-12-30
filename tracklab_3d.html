@@ -15802,9 +15802,9 @@ requestAnimationFrame(loop);
   }
   function unhook(it){joints=joints.filter(j=>!touches(j,it))}
   // Express exposed connectors on the rigid assembly in the grabbed part's frame.
-  function movingPorts(it,ids=assembly(it)){
-    const out=ports(it.id).filter(a=>(preferEnd===null||a.index===preferEnd)&&openPort({...a,it}));
-    if(preferEnd!==null||ids.size===1)return out;
+  function movingPorts(it,ids=assembly(it),end=preferEnd){
+    const out=ports(it.id).filter(a=>(end===null||a.index===end)&&openPort({...a,it}));
+    if(end!==null||ids.size===1)return out;
     const inv=it.mesh.quaternion.clone().invert();
     for(const part of msItems)if(part!==it&&ids.has(part.uid)){
       for(const a of globalPorts(part))if(!a.fit&&openPort(a)){
@@ -15813,6 +15813,80 @@ requestAnimationFrame(loop);
       }
     }
     return out;
+  }
+  // Keep the chosen pin seated while aligning other parallel sockets.
+  function mateContext(it){
+    const ids=assembly(it);
+    const moving=movingPorts(it,ids,null);
+    const fixed=msItems.filter(x=>!ids.has(x.uid));
+    const saved=msItems.filter(x=>ids.has(x.uid)).map(x=>[x,{pos:x.pos.slice(),rot:x.rot.slice()}]);
+    const nearby=new Map();
+    return {ids,moving,fixed,saved,nearby};
+  }
+  function alignMate(it,a,t,q,depth,ctx){
+    const base=solve(it,a,t,q,depth);
+    base.count=1;
+    if(a.fit||t.fit)return base;
+    const {ids,moving,fixed,saved,nearby}=ctx;
+    const rot=new THREE.Quaternion().setFromEuler(new THREE.Euler(...base.rot));
+    const pairs=[],turns=new Map([[0,0]]);
+    const axis=t.n;
+    if(!nearby.has(t)){
+      const others=[];
+      for(const b of fixed){
+        if(boxOf(b).distanceToPoint(t.p)>120)continue;
+        for(const y of globalPorts(b)){
+          if(y===t||y.fit||y.male!==t.male||y.n.dot(axis)<.99999||!openPort(y))continue;
+          const d=y.p.clone().sub(t.p);
+          if(d.lengthSq()<1||d.lengthSq()>14400||Math.abs(d.dot(axis))>.12)continue;
+          others.push({y,d,len:d.length()});
+        }
+      }
+      nearby.set(t,others);
+    }
+    if(!nearby.get(t).length)return base;
+    for(const x of moving){
+      if(x.fit||x.male!==a.male||x.n.dot(a.n)<.99999)continue;
+      const offset=x.p.clone().sub(a.p).applyQuaternion(rot),len=offset.length();
+      if(len<1||len>120||Math.abs(offset.dot(axis))>.12)continue;
+      const source=globalPorts(x.owner||it)[x.index];
+      for(const {y,d,len:r} of nearby.get(t)){
+        if(Math.abs(len-r)>.1||!compatible(x,y))continue;
+        if(maxDepth(x.male?source:y,x.male?y:source)+.01<depth)continue;
+        const angle=Math.atan2(axis.dot(offset.clone().cross(d)),offset.dot(d));
+        if((a.kind==='cross'||t.kind==='cross')&&Math.abs(Math.sin(2*angle))>.005)continue;
+        const key=Math.round(angle*10000);
+        turns.set(key,angle);
+        pairs.push({offset,d,x,y});
+      }
+    }
+    if(!pairs.length)return base;
+    const options=[];
+    for(const angle of turns.values()){
+      const spin=new THREE.Quaternion().setFromAxisAngle(axis,angle);
+      const rotation=spin.clone().multiply(rot);
+      let count=1;
+      for(const {offset,d,x,y} of pairs){
+        if(offset.clone().applyQuaternion(spin).distanceToSquared(d)>.01)continue;
+        if(x.kind==='cross'||y.kind==='cross'){
+          const dot=Math.abs(x.tangent.clone().applyQuaternion(rotation).dot(y.tangent));
+          if(dot>.005&&dot<.99999)continue;
+        }
+        count++;
+      }
+      if(count>1)options.push({...base,count,angle,
+        pos:t.p.clone().addScaledVector(axis,-depth).sub(a.p.clone().applyQuaternion(rotation)).toArray(),
+        rot:new THREE.Euler().setFromQuaternion(rotation,'XYZ').toArray().slice(0,3)});
+    }
+    options.sort((u,v)=>v.count-u.count||Math.abs(u.angle)-Math.abs(v.angle));
+    if(!options.length)return base;
+    try{
+      for(const opt of options.slice(0,12)){
+        carry(it,opt);
+        if(!obstructed(ids))return opt;
+      }
+    }finally{for(const [x,p] of saved)put(x,p)}
+    return base;
   }
   function joinAligned(ids,first){
     const made=[first],pending=[];
@@ -15962,8 +16036,11 @@ requestAnimationFrame(loop);
       }
     }
     options.sort((a,b)=>a.rank-b.rank);
-    const seen=new Map();
-    for(const {a,target,plug,hole} of options){
+    if(!options.length)return null;
+    const seen=new Map(),ctx=mateContext(it);
+    let checked=0,firstRank;
+    for(const {rank,a,target,plug,hole} of options){
+      if(checked>=8||rank>firstRank+(mode==='grid'?1.5:4))break;
       if(mode!=='grid'){
         if(!seen.has(target))seen.set(target,visible(target));
         if(!seen.get(target))continue;
@@ -15972,8 +16049,15 @@ requestAnimationFrame(loop);
       const max=maxDepth(a.male?source:target,a.male?target:source);
       if(max<2.5)continue;
       const depth=Math.min(max,8);
-      best=solve(it,a,target,q,depth);
-      break;
+      const pose=alignMate(it,a,target,q,depth,ctx);
+      if(!checked++)firstRank=rank;
+      if(pose.count===1){
+        if(best)continue;
+        try{carry(it,pose);if(obstructed(ctx.ids))continue}
+        finally{for(const [x,p] of ctx.saved)put(x,p)}
+      }
+      if(!best||pose.count>best.count)best=pose;
+      if(best.count>=2||a.fit)break;
     }
     return best;
   }
@@ -16060,7 +16144,7 @@ requestAnimationFrame(loop);
     if(!a||!t||!compatible(a,t))return;
     const depth=Math.min(8,maxDepth(a.male?a:t,a.male?t:a));
     if(depth<2.5){tipHud.textContent='差し込める長さが足りません';return}
-    const pose=solve(it,ports(it.id)[preferEnd],t,it.mesh.quaternion,depth);
+    const pose=alignMate(it,ports(it.id)[preferEnd],t,it.mesh.quaternion,depth,mateContext(it));
     pushUndo();commit(it,pose);
   };
   document.getElementById('msIn').onclick=()=>adjust(4);
@@ -16114,7 +16198,7 @@ requestAnimationFrame(loop);
       }highlight(d.m);
       if(msSelBox)msSelBox.material.color.setHex(d.m?0x10dbaa:0x38bdf8);
       tipHud.classList.toggle('fit',!!d.m);
-      tipHud.textContent=fit?'ギアの中心距離を合わせました':d.m?'離して接続　'+label(d.m.local)+' → '+label(d.m.target)+'　'+Number(d.m.j.depth.toFixed(2))+' mm':
+      tipHud.textContent=fit?'ギアの中心距離を合わせました':d.m?(d.m.count>1?d.m.count+'か所を同時接続　':'離して接続　')+label(d.m.local)+' → '+label(d.m.target)+'　'+Number(d.m.j.depth.toFixed(2))+' mm':
         (autoMate&&!e.altKey?'輪に近づけて接続　／　Alt で一時解除':'自由配置')+'　Esc で取消';
     },true);
     function finish(cancel){
