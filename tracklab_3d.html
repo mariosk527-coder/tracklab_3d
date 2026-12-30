@@ -8648,7 +8648,7 @@ function tire(r,width){
 
 
 let items = [];   // {data, mesh, body}
-let statics = [];
+let statics = [], fieldStops=[];
 let floorTexture = null;
 const setFloorTexture = t => { if(t)t.anisotropy=Math.min(4,renderer.capabilities.getMaxAnisotropy());floorTexture = t; };
 
@@ -8693,6 +8693,10 @@ function buildField(f) {
   if (f.front) addStatic(w, h, t, 0, h / 2, d / 2 + t / 2, 0x30414e);
   if (f.left) addStatic(t, h, d, -w / 2 - t / 2, h / 2, 0, 0x30414e);
   if (f.right) addStatic(t, h, d, w / 2 + t / 2, h / 2, 0, 0x30414e);
+  fieldStops=[];
+  for(const [side,axis,sign] of [['left','x',-1],['right','x',1],['back','z',-1],['front','z',1]]){
+    if(f[side])fieldStops.push({axis,sign,across:axis==='x'?'z':'x',edge:(axis==='x'?w:d)/2,span:(axis==='x'?d:w)/2,height:h});
+  }
   if (f.grid) {
     const p = [];
     for (let x = -w / 2; x <= w / 2 + 1e-6; x += 1) p.push(x, .002, -d / 2, x, .002, d / 2);
@@ -9017,13 +9021,48 @@ function resolveBars(it,balls,h){
   }
   for(const p of Object.keys(rt.pos))old[p]=armPosition(rt,p);
 }
+// Swept inner faces supplement the discrete solver, including arm-to-ball corrections.
+const wallLo=V(0,0,0),wallHi=V(0,0,0),oldLo=V(0,0,0),oldHi=V(0,0,0);
+const wallPos=V(0,0,0),wallRot=new CANNON.Quaternion();
+function shapeBounds(b,k,pos,q,lo,hi){
+  q.vmult(b.shapeOffsets[k],wallPos);wallPos.vadd(pos,wallPos);
+  q.mult(b.shapeOrientations[k],wallRot);
+  b.shapes[k].calculateWorldAABB(wallPos,wallRot,lo,hi);
+}
+function guardWalls(b){
+  if(!b||!b.mass||b.sleepState===CANNON.Body.SLEEPING)return;
+  for(const {axis,sign,across,edge,span,height} of fieldStops){
+    if(sign*b.position[axis]+b.boundingRadius<edge)continue;
+    let push=0;
+    for(let k=0;k<b.shapes.length;k++){
+      shapeBounds(b,k,b.position,b.quaternion,wallLo,wallHi);
+      const end=sign*(sign>0?wallHi:wallLo)[axis]-edge;
+      if(end<=push)continue;
+      shapeBounds(b,k,b.previousPosition,b.previousQuaternion,oldLo,oldHi);
+      const start=sign*(sign>0?oldHi:oldLo)[axis]-edge;
+      if(start>.002||end<=start)continue;
+      const time=Math.max(0,-start/(end-start));
+      const at=(a,z)=>a+(z-a)*time;
+      if(at(oldLo.y,wallLo.y)>=height-1e-6||at(oldHi.y,wallHi.y)<=0||
+         at(oldLo[across],wallLo[across])>span||at(oldHi[across],wallHi[across])< -span)continue;
+      push=end;
+    }
+    if(push){
+      b.position[axis]-=sign*push;
+      if(sign*b.velocity[axis]>0)b.velocity[axis]*=-Math.min(1,Math.max(0,b.material?.restitution||0));
+      b.aabbNeedsUpdate=true;
+    }
+  }
+}
 function step(dt, pre) {
   const balls=items.filter(i=>i.data.type==='ball'&&i.body.mass>0).map(i=>i.body);
   for (let n = 0; n < 4; n++) { pre(dt / 4); for(const i of items)if(i.rt)updateTips(i); physics.step(dt / 4);
     for(const i of items)if(i.rt){
       if(balls.length)resolveBars(i,balls,dt/4);
       samplePhysics(i,dt/4);
-    } } // すり抜け対策のサブステップ
+    }
+    if(fieldStops.length)for(const item of items)guardWalls(item.body);
+  } // すり抜け対策のサブステップ
   for (const { mesh: m, body: b } of items) {
     if (!b) continue;
     if (b.position.y < -40) b.sleep();
@@ -13616,6 +13655,34 @@ runloop.run(main())
 `;
 
 let blocksDefined=false;
+function numericPython(v){
+  if(!v)return '0';
+  if(/^-?(?:0|[1-9]\d*)(?:\.\d+)?$/.test(v))return v;
+  return '_tl_num('+v+')';
+}
+function bindNumericInputs(G){
+  const slots={
+    math_arithmetic:['A','B'],math_modulo:['DIVIDEND','DIVISOR'],
+    math_single:['NUM'],math_round:['NUM'],math_random_int:['FROM','TO'],
+    math_change:['DELTA'],controls_repeat_ext:['TIMES'],
+    lists_getIndex:['AT'],lists_setIndex:['AT']
+  };
+  const get=G.valueToCode;
+  G.valueToCode=function(b,key,order){
+    if(!slots[b.type]?.includes(key))return get.call(this,b,key,order);
+    const v=get.call(this,b,key,99);
+    if(!v)return v;
+    const n=numericPython(v);
+    return ['math_random_int','controls_repeat_ext','lists_getIndex','lists_setIndex'].includes(b.type)?'int('+n+')':'('+n+')';
+  };
+  for(const t of ['math_arithmetic','math_modulo','math_single','math_round','math_random_int']){
+    const original=G.forBlock[t];
+    G.forBlock[t]=function(b,g){
+      const [expr]=original.call(this,b,g);
+      return ['_tl_calc(lambda: '+expr+')',0];
+    };
+  }
+}
 function registerBlockList(colour, defs){
   const G=python.pythonGenerator;
   for(const [type,msg,shape,code] of defs){
@@ -13640,8 +13707,7 @@ function registerBlockList(colour, defs){
         if(spec?.[0]==='b')return value?'('+value+')':'False';
         if(spec?.[0]==='t')return value||JSON.stringify(spec[2]||'');
         if(!value)return String(Number(spec?.[2])||0);
-        if(b.getInputTargetBlock(n)?.type==='text')return 'float('+value+" or '0')";
-        return /^-?\d+(?:\.\d+)?$/.test(value)?value:'('+value+')';
+        return numericPython(value);
       });
       return shape==='n'||shape==='b'?[`(${out})`,0]:out?out.replace(/\n?$/,'\n'):'';
     };
@@ -13649,6 +13715,7 @@ function registerBlockList(colour, defs){
 }
 function defineBlocks(){
   if(blocksDefined) return; blocksDefined=true;
+  bindNumericInputs(python.pythonGenerator);
   for(const [,[colour,defs]] of Object.entries(BLOCKS)) registerBlockList(colour, defs);
   for(const ext of Object.values(EXTENSIONS)) registerBlockList(ext.color, ext.blocks);
 }
@@ -13772,12 +13839,7 @@ function registerMyBlockDef(mb){
     const vals = args.map((a, i) => {
       let v = G.valueToCode(b, `ARG${i}`, 99);
       if (!v) return a.kind === 'bool' ? 'False' : '0';
-      // 既存のテキストシャドウに入った数値文字列('100', '-3.5', '')を数値リテラルに変換
-      if (a.kind === 'num') {
-        const m = v.trim().match(/^(['"])(-?\d+(?:\.\d+)?)\1$/);
-        if (m) v = m[2];
-        else if (v.trim() === "''" || v.trim() === '""') v = '0';
-      }
+      if(a.kind==='num')return numericPython(v);
       return v;
     });
     return `await ${fnName}(${vals.join(', ')})\n`;
@@ -13870,8 +13932,10 @@ function initMyBlockModal(){
 
 function blocksToPython(){
   const G=python.pythonGenerator;
-  G.addReservedWords('hub,motor,motor_pair,runloop,color_sensor,color,distance_sensor,force_sensor,time,tracklab,huskylens,port,light_matrix,motion_sensor,button,sound,speed,msp,tempo,t0,_flags,_broadcast,_seen,_topic,math,random,_tl_pair,_tl_speed,_tl_caps,_tl_setpair');
+  G.addReservedWords('hub,motor,motor_pair,runloop,color_sensor,color,distance_sensor,force_sensor,time,tracklab,huskylens,port,light_matrix,motion_sensor,button,sound,speed,msp,tempo,t0,_flags,_broadcast,_seen,_topic,math,random,_tl_pair,_tl_speed,_tl_caps,_tl_setpair,_tl_num,_tl_calc');
   G.init(bws);
+  // Numeric Blockly variables can be read before their first assignment.
+  if(G.definitions_.variables)G.definitions_.variables=G.definitions_.variables.replace(/ = None$/gm,' = 0');
   const vars=['speed','msp','tempo','t0','_flags',...bws.getAllVariables().map(v=>G.getVariableName(v.getId()))];
   const tops=bws.getTopBlocks(true);
   const mbs=getMyBlocks();
@@ -13913,11 +13977,24 @@ function blocksToPython(){
   const header=['import '+modules.join(', ')];
   if(modules.includes('motor_pair')&&!hubNames.includes('port'))hubNames.unshift('port');
   if(hubNames.length)header.push('from hub import '+hubNames.join(', '));
+  if(body.includes('_tl_num(')||body.includes('_tl_calc('))header.push(`def _tl_num(value):
+  try:
+    if isinstance(value, int):
+      return int(value)
+    n = float(value)
+    return n if n - n == 0 else 0
+  except (TypeError, ValueError, OverflowError):
+    return 0`);
+  if(body.includes('_tl_calc('))header.push(`def _tl_calc(fn):
+  try:
+    return _tl_num(fn())
+  except (ZeroDivisionError, ValueError, OverflowError):
+    return 0`);
   if(body.includes('_tl_speed(')||body.includes('_tl_setpair(')){
     const ports=robot()?.ports;
     header.push('_tl_caps = {'+PORTS.map(p=>'port.'+p+': '+maxDps(ports?.[p]||{})).join(', ')+'}');
     header.push('_tl_pair = [port.A, port.B]');
-    header.push('def _tl_speed(percent, p=None):\n  limit = min(_tl_caps[x] for x in _tl_pair) if p is None else _tl_caps[p]\n  return round(limit * max(-100, min(100, percent)) / 100)');
+    header.push('def _tl_speed(percent, p=None):\n  try:\n    percent = float(percent or 0)\n  except (TypeError, ValueError, OverflowError):\n    return 0\n  if percent != percent:\n    return 0\n  limit = min(_tl_caps[x] for x in _tl_pair) if p is None else _tl_caps[p]\n  return round(limit * max(-100, min(100, percent)) / 100)');
     if(body.includes('_tl_setpair('))header.push('def _tl_setpair(left, right):\n  motor_pair.pair('+PAIR+', left, right)\n  _tl_pair[:] = [left, right]');
   }
   if(modules.includes('motor_pair'))header.push('motor_pair.pair('+PAIR+', port.A, port.B)');
