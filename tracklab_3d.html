@@ -15636,7 +15636,7 @@ requestAnimationFrame(loop);
       for(const x of [-8,8]){
         hole('y',x,0,bent?-8:0);
         if(bent){port('pin',vec(-20,0,x),'x',-1,8);port('pin',vec(x,0,-20),'z',-1,8)}
-        else for(const k of pair)port('pin',vec(x,0,11.8*k),'z',k,7.8);
+        else for(const k of pair)port('pin',vec(x,0,12*k),'z',k,8);
       }
       hole('z',0,0,bent?-8:0);if(bent){hole('y',-8,0,8);hole('x',-8)}
     }
@@ -15647,13 +15647,13 @@ requestAnimationFrame(loop);
     if(id==='53444c01')for(const k of pair){
       for(const y of [-12,-4,4]){hole('z',32*k,y,0,56);hole('x',0,y,16*k,88)}
       hole('z',16*k,-12,0,56);
-      for(const j of pair){socket('y',1,40*k,16,24*j);for(const [x,z] of [[40,24],[40,8],[24,24]])socket('y',-1,x*k,-16,z*j)}
+      for(const j of pair){socket('y',1,40*k,16,24*j,8);for(const [x,z] of [[40,24],[40,8],[24,24]])socket('y',-1,x*k,-16,z*j,8)}
     }
     if(id==='54675'||id==='54696'){
       const L=id==='54675',a=L?20:12;
       hole('z',24,0,0,32,'cross');
       for(const k of pair){
-        for(const x of L?[-32,-16,16,32]:[-32,16,32])for(const z of [-12,4])socket('y',k,x,k*a,z);
+        for(const x of L?[-32,-16,16,32]:[-32,16,32])for(const z of [-12,4])socket('y',k,x,k*a,z,8);
         if(L){hole('z',24,16*k,-4,24);for(const x of [-24,-8])for(const j of pair)socket('z',j,x,16*k,j>0?8:-16)}
         for(const j of L?pair:[-1])socket('x',j,j*36,k*(a-4),-4);
         socket('z',1,24+8*k,0,16);socket('z',1,24,k*8,16);
@@ -15851,7 +15851,7 @@ requestAnimationFrame(loop);
       if(len<1||len>120||Math.abs(offset.dot(axis))>.12)continue;
       const source=globalPorts(x.owner||it)[x.index];
       for(const {y,d,len:r} of nearby.get(t)){
-        if(Math.abs(len-r)>.1||!compatible(x,y))continue;
+        if(Math.abs(len-r)>(x.kind==='pin'||y.kind==='pin'?.81:.1)||!compatible(x,y))continue;
         if(maxDepth(x.male?source:y,x.male?y:source)+.01<depth)continue;
         const angle=Math.atan2(axis.dot(offset.clone().cross(d)),offset.dot(d));
         if((a.kind==='cross'||t.kind==='cross')&&Math.abs(Math.sin(2*angle))>.005)continue;
@@ -15866,16 +15866,21 @@ requestAnimationFrame(loop);
       const spin=new THREE.Quaternion().setFromAxisAngle(axis,angle);
       const rotation=spin.clone().multiply(rot);
       let count=1;
+      const offsets=[vec()],lo=vec(),hi=vec();
+      const loose=a.kind==='pin'||t.kind==='pin';
       for(const {offset,d,x,y} of pairs){
-        if(offset.clone().applyQuaternion(spin).distanceToSquared(d)>.01)continue;
+        const error=d.clone().sub(offset.clone().applyQuaternion(spin));
+        if(error.length()>(loose&&(x.kind==='pin'||y.kind==='pin')?.81:.10))continue;
         if(x.kind==='cross'||y.kind==='cross'){
           const dot=Math.abs(x.tangent.clone().applyQuaternion(rotation).dot(y.tangent));
           if(dot>.005&&dot<.99999)continue;
         }
-        count++;
+        offsets.push(error);lo.min(error);hi.max(error);count++;
       }
+      const shift=lo.add(hi).multiplyScalar(.5).projectOnPlane(axis);
+      if(offsets.some(e=>e.distanceTo(shift)>(loose?.41:.10)))continue;
       if(count>1)options.push({...base,count,angle,
-        pos:t.p.clone().addScaledVector(axis,-depth).sub(a.p.clone().applyQuaternion(rotation)).toArray(),
+        pos:t.p.clone().add(shift).addScaledVector(axis,-depth).sub(a.p.clone().applyQuaternion(rotation)).toArray(),
         rot:new THREE.Euler().setFromQuaternion(rotation,'XYZ').toArray().slice(0,3)});
     }
     options.sort((u,v)=>v.count-u.count||Math.abs(u.angle)-Math.abs(v.angle));
@@ -15900,7 +15905,7 @@ requestAnimationFrame(loop);
           if(x.fit||y.fit||!compatible(x,y)||x.n.dot(y.n)>-.99999)continue;
           const p=x.male?x:y,h=x.male?y:x;
           const d=p.p.clone().sub(h.p),depth=d.dot(p.n);
-          if(depth<2.5||depth>p.reach+.01||d.cross(p.n).length()>.1)continue;
+          if(depth<2.5||depth>p.reach+.01||d.cross(p.n).length()>(p.kind==='pin'?.41:.1))continue;
           if(h.kind==='cross'&&Math.abs(Math.sin(2*Math.acos(Math.min(1,Math.abs(p.tangent.dot(h.tangent))))))>.01)continue;
           pending.push({p,h,depth});
         }
@@ -16316,7 +16321,7 @@ requestAnimationFrame(loop);
       for(const hole of globalPorts(h)){
         if(hole.male||!compatible(tip,hole)||tip.n.dot(hole.n)>-.9999)continue;
         const d=tip.p.clone().sub(hole.p),depth=d.dot(tip.n);
-        if(depth<0||depth>tip.reach+.4||d.cross(tip.n).length()>.18)continue;
+        if(depth<0||depth>tip.reach+.4||d.cross(tip.n).length()>(tip.kind==='pin'?.41:.18))continue;
         bores.push({o:hole.p.clone().applyMatrix4(inv),n:tip.n.clone().transformDirection(inv),l:Math.min(depth,hole.reach)});
       }
     }
