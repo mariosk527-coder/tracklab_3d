@@ -8678,6 +8678,7 @@ function addStatic(w, h, d, x, y, z, color, map) {
   m.position.set(x, y, z);
   const body = new CANNON.Body({ mass: 0, material: material(.8, 1), shape: new CANNON.Box(V(w / 2, h / 2, d / 2)) });
   body.position.set(x, y, z);
+  if(y>0)body.shapes[0].collisionFilterGroup=64;
   if(y<0){body.shapes[0].collisionFilterGroup=8;body.terrain=true;body.material.friction=roadProfile().mu}
   scene.add(m); physics.addBody(body);
   statics.push({ mesh: m, body });
@@ -8944,6 +8945,7 @@ function makeItem(data) {
   scene.add(m);
 
   const item = { data, mesh: m, body };
+  if(body)body.simItem=item;
   m.userData.item = item;
   return item;
 }
@@ -9033,6 +9035,321 @@ function shapeBounds(b,k,pos,q,lo,hi){
   q.mult(b.shapeOrientations[k],wallRot);
   b.shapes[k].calculateWorldAABB(wallPos,wallRot,lo,hi);
 }
+const wallModels=new WeakMap();
+function wallSurface(item){
+  const model=item.data.model,key=item.data.type==="model"?item.mesh:model||item.mesh;
+  if(wallModels.has(key))return wallModels.get(key);
+  const groups=[];
+  function add(data,first,end,track){
+    if(first>=end)return;
+    const chunks=[];
+    for(let i=first;i<end;i+=9*64){
+      const stop=Math.min(i+9*64,end);
+      let x=Infinity,y=Infinity,z=Infinity,X=-Infinity,Y=-Infinity,Z=-Infinity;
+      for(let j=i;j<stop;j+=3){
+        x=Math.min(x,data[j]);X=Math.max(X,data[j]);
+        y=Math.min(y,data[j+1]);Y=Math.max(Y,data[j+1]);
+        z=Math.min(z,data[j+2]);Z=Math.max(Z,data[j+2]);
+      }
+      chunks.push({i,stop,x:(x+X)/2,y:(y+Y)/2,z:(z+Z)/2,w:(X-x)/2,h:(Y-y)/2,d:(Z-z)/2});
+    }
+    groups.push({data,chunks,track});
+  }
+  if(model){
+    const data=new Float32Array(model.p.length),ranges=[];
+    for(let i=0;i<data.length;i++)data[i]=model.p[i]*.001;
+    if(item.data.type==='model')for(let i=0;i<data.length;i+=3){
+      const v=item.mesh.scale;data[i]*=v.x;data[i+1]*=v.y;data[i+2]*=v.z;
+    }
+    for(const t of model.motion||[])for(const [a,n] of t.ranges||[])ranges.push([3*a,3*(a+n),t]);
+    let cursor=0;
+    for(const [i,end,t] of ranges.sort((a,b)=>a[0]-b[0])){
+      add(data,cursor,i,null);add(data,i,end,t);cursor=end;
+    }
+    add(data,cursor,data.length,null);
+  }else{
+    const root=item.mesh;root.updateMatrixWorld(true);
+    const inv=root.matrixWorld.clone().invert(),v=new THREE.Vector3();
+    root.traverse(m=>{
+      if(!m.isMesh||!m.geometry.attributes.position)return;
+      const mat=inv.clone().multiply(m.matrixWorld),geo=m.geometry,attr=geo.attributes.position;
+      const data=new Float32Array(3*(geo.index?.count||attr.count));
+      for(let i=0;i<data.length/3;i++)v.fromBufferAttribute(attr,geo.index?geo.index.getX(i):i).applyMatrix4(mat).toArray(data,i*3);
+      add(data,0,data.length,null);
+    });
+  }
+  wallModels.set(key,groups);return groups;
+}
+// Clip each candidate face to the actual rectangle of the wall in height and span.
+function wallHit(item,wall){
+  const {axis,sign,across,edge,span,height}=wall,b=item.body;
+  const radius=item.data.model?Math.max(b.boundingRadius,Math.hypot(...item.data.model.box)/100):b.boundingRadius;
+  if(sign*b.position[axis]+radius<edge)return;
+  const base=new THREE.Matrix4().makeRotationFromQuaternion(new THREE.Quaternion().copy(b.quaternion)).setPosition(b.position.x,b.position.y,b.position.z);
+  const mat=new THREE.Matrix4(),q=new THREE.Quaternion(),pivot=new THREE.Vector3(),point=new THREE.Vector3();
+  let best=edge-1e-7,hit=null;
+  const a=axis==='x'?0:2,c=2-a;
+  for(const {data,chunks,track:t} of wallSurface(item)){
+    mat.copy(base);
+    if(t&&item.rt){
+      const pose=item.rt.flex?.poses?.get(t.index);
+      const deg=t.rotor?item.rt.pos[t.port]||0:armPosition(item.rt,t.port);
+      const f=followPath(t.path,deg*Math.PI/180,t.ratio);
+      if(pose)q.copy(pose.q);else q.setFromAxisAngle(new THREE.Vector3(...t.axis),f[0]);
+      pivot.fromArray(t.pivot);
+      point.copy(pivot).applyQuaternion(q).negate().add(pivot).add(pose?.shift||new THREE.Vector3(...f.slice(1)));
+      mat.multiply(new THREE.Matrix4().makeRotationFromQuaternion(q).setPosition(point));
+    }
+    const m=mat.elements;
+    function consider(x,y,z){
+      const dist=x*sign;
+      if(dist>best){best=dist;hit=axis==='x'?V(x,y,z):V(z,y,x)}
+    }
+    for(const block of chunks){
+      const {x,y,z,w,h,d,i,stop}=block;
+      if(sign*(m[a]*x+m[a+4]*y+m[a+8]*z+m[a+12])+Math.abs(m[a])*w+Math.abs(m[a+4])*h+Math.abs(m[a+8])*d<=best)continue;
+      const center=k=>m[k]*x+m[k+4]*y+m[k+8]*z+m[k+12];
+      const ext=k=>Math.abs(m[k])*w+Math.abs(m[k+4])*h+Math.abs(m[k+8])*d;
+      if(center(1)-ext(1)>=height||center(1)+ext(1)<=0||Math.abs(center(c))-ext(c)>span)continue;
+      const inside=center(1)+ext(1)<height&&center(1)-ext(1)>0&&Math.abs(center(c))+ext(c)<=span;
+      for(let j=i;j<stop;j+=9){
+        let poly=null;
+        for(let k=j;k<j+9;k+=3){
+          point.fromArray(data,k).applyMatrix4(mat);
+          if(inside)consider(point[axis],point.y,point[across]);
+          else (poly??=[]).push([point[axis],point.y,point[across]]);
+        }
+        if(!poly||poly.every(p=>p[0]*sign<=best))continue;
+        for(const [k,s,lim] of [[1,1,height],[1,-1,0],[2,1,span],[2,-1,span]]){
+          if(!poly.length)break;
+          let prev=poly.at(-1),u=prev[k]*s-lim;
+          const out=[];
+          for(const p of poly){
+            const v=p[k]*s-lim;
+            if((u>0)!==(v>0)){
+              const r=u/(u-v);out.push([0,1,2].map(n=>prev[n]+r*(p[n]-prev[n])));
+            }
+            if(v<=0)out.push(p);
+            prev=p;u=v;
+          }
+          poly=out;
+        }
+        for(const p of poly)consider(...p);
+      }
+    }
+  }
+  return hit;
+}
+// Local triangle trees are immutable and shared between simulation resets.
+function surfaceTree(g){
+  if(g.tree)return g.tree;
+  const p=g.data,start=g.chunks[0].i,end=g.chunks.at(-1).stop;
+  const order=new Uint32Array((end-start)/9);
+  for(let i=0;i<order.length;i++)order[i]=start+i*9;
+  function build(lo,hi){
+    let x=Infinity,y=Infinity,z=Infinity,X=-Infinity,Y=-Infinity,Z=-Infinity;
+    for(let i=lo;i<hi;i++){
+      const j=order[i];
+      for(let k=j;k<j+9;k+=3){
+        x=Math.min(x,p[k]);y=Math.min(y,p[k+1]);z=Math.min(z,p[k+2]);
+        X=Math.max(X,p[k]);Y=Math.max(Y,p[k+1]);Z=Math.max(Z,p[k+2]);
+      }
+    }
+    const node={x:(x+X)/2,y:(y+Y)/2,z:(z+Z)/2,w:(X-x)/2,h:(Y-y)/2,d:(Z-z)/2,lo,hi};
+    if(hi-lo>(order.length<1600?1:6)){
+      const k=node.w>=node.h&&node.w>=node.d?0:node.h>=node.d?1:2;
+      const mid=3*[node.x,node.y,node.z][k];
+      let cut=lo;
+      for(let i=lo;i<hi;i++){
+        const j=order[i]+k;
+        if(p[j]+p[j+3]+p[j+6]<mid){
+          const tmp=order[i];order[i]=order[cut];order[cut++]=tmp;
+        }
+      }
+      if(Math.min(cut-lo,hi-cut)<(hi-lo)/12)cut=(lo+hi)>>1;
+      node.left=build(lo,cut);node.right=build(cut,hi);
+    }
+    return node;
+  }
+  g.order=order;return g.tree=build(0,order.length);
+}
+function partMatrices(item){
+  const b=item.body;
+  const base=new THREE.Matrix4().makeRotationFromQuaternion(new THREE.Quaternion().copy(b.quaternion)).setPosition(b.position.x,b.position.y,b.position.z);
+  return wallSurface(item).map(g=>{
+    const t=g.track,m=base.clone();
+    if(t&&item.rt){
+      const pose=item.rt.flex?.poses?.get(t.index),deg=t.rotor?item.rt.pos[t.port]||0:armPosition(item.rt,t.port);
+      const f=followPath(t.path,deg*Math.PI/180,t.ratio);
+      const q=pose?.q||new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(...t.axis),f[0]);
+      const p=new THREE.Vector3(...t.pivot),v=p.clone().applyQuaternion(q).negate().add(p).add(pose?.shift||new THREE.Vector3(...f.slice(1)));
+      m.multiply(new THREE.Matrix4().makeRotationFromQuaternion(q).setPosition(v.x,v.y,v.z));
+    }
+    const r=surfaceTree(g);
+    const bounds=new THREE.Box3(new THREE.Vector3(r.x-r.w,r.y-r.h,r.z-r.d),new THREE.Vector3(r.x+r.w,r.y+r.h,r.z+r.d)).applyMatrix4(m);
+    return {g,m,bounds};
+  });
+}
+function pairSurfaceContacts(a,b,ma,mb){
+  const rows=[],A=new THREE.Triangle(),B=new THREE.Triangle(),na=new THREE.Vector3(),nb=new THREE.Vector3();
+  const hit=new THREE.Vector3(),delta=new THREE.Vector3();
+  const av=[A.a,A.b,A.c],bv=[B.a,B.b,B.c],da=[0,0,0],db=[0,0,0];
+  const upper=.006;
+  function crosses(verts,ds,face){
+    for(let i=0;i<3;i++){
+      const j=(i+1)%3;
+      if((ds[i]>0)===(ds[j]>0))continue;
+      hit.lerpVectors(verts[i],verts[j],ds[i]/(ds[i]-ds[j]));
+      if(face.containsPoint(hit))return true;
+    }
+    return false;
+  }
+  function test(ma,mb){
+    const {g:l,m:L}=ma,{g:r,m:R}=mb;
+    if(!ma.bounds.intersectsBox(mb.bounds))return;
+    const tr=R.clone().invert().multiply(L),e=tr.elements;
+    function visit(u,v){
+      const X=e[0]*u.x+e[4]*u.y+e[8]*u.z+e[12]-v.x;
+      if(Math.abs(X)>v.w+Math.abs(e[0])*u.w+Math.abs(e[4])*u.h+Math.abs(e[8])*u.d+1e-7)return;
+      const Y=e[1]*u.x+e[5]*u.y+e[9]*u.z+e[13]-v.y;
+      if(Math.abs(Y)>v.h+Math.abs(e[1])*u.w+Math.abs(e[5])*u.h+Math.abs(e[9])*u.d+1e-7)return;
+      const Z=e[2]*u.x+e[6]*u.y+e[10]*u.z+e[14]-v.z;
+      if(Math.abs(Z)>v.d+Math.abs(e[2])*u.w+Math.abs(e[6])*u.h+Math.abs(e[10])*u.d+1e-7)return;
+      if(u.left&&(!v.left||u.w+u.h+u.d>=v.w+v.h+v.d)){visit(u.left,v);visit(u.right,v);return}
+      if(v.left){visit(u,v.left);visit(u,v.right);return}
+      for(let i=u.lo;i<u.hi;i++){
+        for(let k=0;k<3;k++)av[k].fromArray(l.data,l.order[i]+3*k).applyMatrix4(tr);
+        A.getNormal(na);if(!na.lengthSq())continue;
+        for(let j=v.lo;j<v.hi;j++){
+          for(let k=0;k<3;k++){
+            bv[k].fromArray(r.data,r.order[j]+3*k);
+            db[k]=delta.subVectors(bv[k],A.a).dot(na);
+          }
+          const depthA=-Math.min(...db);
+          if(depthA<0||Math.max(...db)<0)continue;
+          B.getNormal(nb);if(!nb.lengthSq())continue;
+          for(let k=0;k<3;k++)da[k]=delta.subVectors(av[k],B.a).dot(nb);
+          const depthB=-Math.min(...da);
+          if(depthB<0||Math.max(...da)<0||na.dot(nb)>.995)continue;
+          if(!crosses(av,da,B)&&!crosses(bv,db,A))continue;
+          const onB=depthB<=depthA;
+          const depth=Math.min(depthA,depthB,upper);
+          if(depth<1e-7)continue;
+          const n=delta.copy(onB?nb:na).transformDirection(R);
+          if(onB)n.negate();
+          hit.applyMatrix4(R);
+          const near=rows.find(x=>x.p.distanceToSquared(hit)<.0036&&x.n.dot(n)>.9);
+          if(near){if(near.depth<depth){near.depth=depth;near.p.copy(hit)}continue}
+          if(rows.length<48)rows.push({n:n.clone(),p:hit.clone(),depth,ma,mb});
+        }
+      }
+    }
+    visit(l.tree,r.tree);
+  }
+  for(const x of ma)for(const y of mb)test(x,y);
+  return rows.sort((a,b)=>b.depth-a.depth).slice(0,6);
+}
+// Relative velocity of a moving surface at the contact, in world units/s.
+function movingSurfaceVelocity(item,part,point){
+  const t=part.g.track,rt=item.rt;
+  if(!rt||!t||t.flex||t.rotor||item.data.ports[t.port]?.role!=='aux')return V(0,0,0);
+  const speed=rt.speeds?.[t.port]||0;
+  if(!speed)return V(0,0,0);
+  const rad=armPosition(rt,t.port)*Math.PI/180;
+  const f=followPath(t.path,rad,t.ratio),g=followPath(t.path,rad+speed*.001,t.ratio),b=item.body;
+  const center=b.pointToWorldFrame(V(...t.pivot).vadd(V(...f.slice(1))));
+  const omega=b.vectorToWorldFrame(V(...t.axis)).scale((g[0]-f[0])*1000);
+  return omega.cross(V(point.x,point.y,point.z).vsub(center)).vadd(b.vectorToWorldFrame(V(...g.slice(1)).vsub(V(...f.slice(1))).scale(1000)));
+}
+const drivenContacts=[];
+const rawContacts=physics.narrowphase.getContacts;
+physics.narrowphase.getContacts=function(p1,p2,world,result,pool,frictions,frictionPool){
+  for(const eq of drivenContacts)delete eq.computeB;
+  drivenContacts.length=0;
+  const pairs=[],cache=new Map();
+  const detailed=(a,b)=>a&&b&&(a.data.type==='robot'||a.data.type==='model'||b.data.type==='robot'||b.data.type==='model')&&
+    !(a.data.type==='ball'&&b.data.type==='robot'||b.data.type==='ball'&&a.data.type==='robot');
+  const keep=(a,b,sa,sb)=>{
+    if(a.meshProxy&&b.simItem&&b.simItem.data.type!=='ball'||b.meshProxy&&a.simItem&&a.simItem.data.type!=='ball')return false;
+    if(!detailed(a.simItem,b.simItem))return true;
+    return sa?.sensorTip||sb?.sensorTip||a.terrain&&b.simItem.data.type==='robot'&&sb!==b.shapes[0]||b.terrain&&a.simItem.data.type==='robot'&&sa!==a.shapes[0];
+  };
+  const first=result.length,old=frictions.length;
+  for(let i=0;i<items.length;i++){
+    const a=items[i],x=a.body;if(!x)continue;
+    for(let j=0;j<i;j++){
+      const b=items[j],y=b.body;if(!y||!x.mass&&!y.mass||!detailed(a,b))continue;
+      if(x.position.distanceSquared(y.position)>(x.boundingRadius+y.boundingRadius)**2)continue;
+      pairs.push([a,b]);
+    }
+  }
+  // Do not generate thousands of support-pad pairs between assembled robots.
+  for(let k=p1.length-1;k>=0;k--){
+    const x=p1[k],y=p2[k];
+    if(detailed(x.simItem,y.simItem)&&!x.terrain&&!y.terrain&&
+       !x.simItem.rt?.tips?.some(t=>t.shape.sensorTip)&&!y.simItem.rt?.tips?.some(t=>t.shape.sensorTip)){
+      p1.splice(k,1);p2.splice(k,1);
+    }
+  }
+  rawContacts.apply(this,arguments);
+  if(!pairs.length&&!items.some(i=>i.rt?.links?.length||i.rt?.flex))return;
+  const removed=new Set();
+  for(let i=result.length-1;i>=first;i--){
+    const c=result[i];
+    if(!keep(c.bi,c.bj,c.si,c.sj)||detailed(c.bi.simItem,c.bj.simItem)&&(c.bi.terrain||c.bj.terrain)&&Math.abs(c.ni.y)<.65&&!c.si.sensorTip&&!c.sj.sensorTip){
+      removed.add(c.bi.id+':'+c.bj.id);result.splice(i,1);pool.push(c);
+    }
+  }
+  for(let i=frictions.length-1;i>=old;i--){
+    const f=frictions[i];
+    if(removed.has(f.bi.id+':'+f.bj.id)){frictions.splice(i,1);frictionPool.push(f)}
+  }
+  const groups=item=>{if(!cache.has(item))cache.set(item,partMatrices(item));return cache.get(item)};
+  for(const [a,b] of pairs){
+    const ba=a.body,bb=b.body;
+    if(!ba.mass&&!bb.mass)continue;
+    const contacts=pairSurfaceContacts(a,b,groups(a),groups(b));
+    this.currentContactMaterial=world.defaultContactMaterial;
+    for(const {p,n,depth,ma,mb} of contacts){
+      if((ba.terrain||bb.terrain)&&Math.abs(n.y)>.65&&(a.data.chassis?.autoFloor||b.data.chassis?.autoFloor)&&
+         result.some(c=>((c.bi===ba&&c.bj===bb)||(c.bi===bb&&c.bj===ba))&&Math.abs(c.ni.y)>.65))continue;
+      const eq=this.createContactEquation(ba,bb,ba.shapes[0],bb.shapes[0]);
+      eq.ni.copy(n);
+      eq.ri.set(p.x-ba.position.x+n.x*depth/2,p.y-ba.position.y+n.y*depth/2,p.z-ba.position.z+n.z*depth/2);
+      eq.rj.set(p.x-bb.position.x-n.x*depth/2,p.y-bb.position.y-n.y*depth/2,p.z-bb.position.z-n.z*depth/2);
+      const rel=movingSurfaceVelocity(a,ma,p).vsub(movingSurfaceVelocity(b,mb,p)).dot(n);
+      if(Math.abs(rel)>1e-6){
+        const raw=eq.computeB;
+        eq.computeB=function(h){return raw.call(this,h)+this.b*rel};
+        drivenContacts.push(eq);
+      }
+      result.push(eq);
+      this.createFrictionEquationsFromContact(eq,frictions);
+    }
+  }
+};
+
+function robotWallContacts(item){
+  const b=item.body;
+  if(!b.mass||b.sleepState===CANNON.Body.SLEEPING)return;
+  for(const wall of fieldStops){
+    const p=wallHit(item,wall);if(!p)continue;
+    const {axis,sign,edge}=wall;
+    const depth=p[axis]*sign-edge;
+    if(depth<=0||b.previousPosition[axis]*sign>edge)continue;
+    const lever=p.vsub(b.position),normal=V(0,0,0);normal[axis]=-sign;
+    const speed=b.getVelocityAtWorldPoint(p,V(0,0,0)).dot(normal);
+    if(speed<0){
+      const impulse=-speed/contactInvMass(b,lever,normal);
+      b.applyImpulse(normal.scale(impulse),lever);
+      const v=b.getVelocityAtWorldPoint(p,V(0,0,0));
+      const tangent=v.vsub(normal.scale(v.dot(normal))),slip=tangent.normalize();
+      if(slip>1e-6)b.applyImpulse(tangent.scale(-Math.min(.35*impulse,slip/contactInvMass(b,lever,tangent))),lever);
+    }
+    b.position[axis]-=sign*depth;b.aabbNeedsUpdate=true;
+  }
+}
+
 function guardWalls(b){
   if(!b||!b.mass||b.sleepState===CANNON.Body.SLEEPING)return;
   for(const {axis,sign,across,edge,span,height} of fieldStops){
@@ -9063,9 +9380,10 @@ function step(dt, pre) {
   for (let n = 0; n < 4; n++) { pre(dt / 4); for(const i of items)if(i.rt)updateTips(i); physics.step(dt / 4);
     for(const i of items)if(i.rt){
       if(balls.length)resolveBars(i,balls,dt/4);
+      if(fieldStops.length)robotWallContacts(i);
       samplePhysics(i,dt/4);
     }
-    if(fieldStops.length)for(const item of items)guardWalls(item.body);
+    if(fieldStops.length)for(const item of items)if(!item.rt)guardWalls(item.body);
   } // すり抜け対策のサブステップ
   for (const { mesh: m, body: b } of items) {
     if (!b) continue;
@@ -9556,16 +9874,20 @@ function setup(){
       const {origin,dir}=mountFrame(item,p);
       // Unmounted default ports must not become invisible bumpers on terrain.
       if(d.chassis?.autoFloor&&!d.model?.mounts?.[p]&&!d.ports[p].manualTip)shape.collisionFilterMask=~8;
-      b.addShape(shape,vec(origin.addScaledVector(dir,-.05).toArray()));
+      shape.sensorTip=!!(d.model?.mounts?.[p]||d.ports[p].manualTip||!d.model);b.addShape(shape,vec(origin.addScaledVector(dir,-.05).toArray()));
       return {p,i,shape,load:0,pressed:false};
     });
+    for(const shape of b.shapes){
+      const tip=rt.tips.find(t=>t.shape===shape);
+      if(!tip||!(d.model?.mounts?.[tip.p]||d.ports[tip.p].manualTip))shape.collisionFilterMask&=~64;
+    }
     W.chassisInertia(b,d);
     rt.flex=hingeRig(d.model?.flex?structuredClone(d.model.flex):null,10);
     if(rt.flex){
       for(const {row,b:part} of rt.flex.bars.values()){
         if(row.anchor)continue;
         const proxy=new CANNON.Body({type:CANNON.Body.KINEMATIC,material:zero,collisionFilterGroup:2,collisionFilterMask:~2});
-        proxy.addShape(new CANNON.Box(vec(row.size).scale(.48)),vec([0,0,0]),new CANNON.Quaternion(...row.rot));
+        proxy.meshProxy=true;proxy.addShape(new CANNON.Box(vec(row.size).scale(.48)),vec([0,0,0]),new CANNON.Quaternion(...row.rot));
         proxy.position.copy(b.pointToWorldFrame(part.position.scale(.1)));
         W.physics.addBody(proxy);arms.push(proxy);part.proxy=proxy;
       }
@@ -9575,7 +9897,7 @@ function setup(){
       const yaw=new CANNON.Quaternion();yaw.setFromAxisAngle(vec([0,1,0]),l.yaw);
       const meshBalls=d.chassis?.autoFloor&&d.ports[l.port]?.role==='aux'&&d.model.motion?.some(n=>n.port===l.port&&!n.rotor&&!n.flex&&n.ranges?.length);
       for(const bx of l.boxes)body.addShape(new CANNON.Box(vec(bx.s).scale(.5)),vec(bx.p),yaw);
-      if(meshBalls)for(const shape of body.shapes)shape.collisionFilterMask &= ~32;
+      body.meshProxy=true;if(meshBalls)for(const shape of body.shapes)shape.collisionFilterMask &= ~32;
       W.physics.addBody(body);arms.push(body);
       const track=d.model.motion?.find(t=>t.index===l.partIndex&&t.port===l.port&&!t.rotor);
       let floorPoints;
