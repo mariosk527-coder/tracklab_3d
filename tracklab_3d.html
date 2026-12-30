@@ -14374,11 +14374,11 @@ requestAnimationFrame(loop);
     {id:'4265c',name:'ブッシュ1/2',cat:'axle',set:'45681',col:14,k:'cyl',r:4,len:4,axis:'z'},
 
     // === コネクタ ===
-    {id:'32013',name:'角度#1(180°)',cat:'conn',set:'45678',col:71,k:'box',w:20,h:8,d:8},
+    {id:'32013',name:'角度#1(片側)',cat:'conn',set:'45678',col:71,k:'box',w:20,h:8,d:8},
     {id:'32034',name:'角度#2(180°)',cat:'conn',set:'45678',col:0,k:'box',w:20,h:8,d:8},
-    {id:'32016',name:'角度#3(157°)',cat:'conn',set:'45681',col:322,k:'box',w:20,h:8,d:8},
+    {id:'32016',name:'角度#3(157.5°)',cat:'conn',set:'45681',col:322,k:'box',w:20,h:8,d:8},
     {id:'32192',name:'角度#4(135°)',cat:'conn',set:'45678',col:15,k:'box',w:20,h:8,d:8},
-    {id:'32015',name:'角度#5(112°)',cat:'conn',set:'45681',col:0,k:'box',w:20,h:8,d:8},
+    {id:'32015',name:'角度#5(112.5°)',cat:'conn',set:'45681',col:0,k:'box',w:20,h:8,d:8},
     {id:'32014',name:'角度#6(90°)',cat:'conn',set:'共通',col:14,k:'lbeam',w:16,h:8,d:16},
     {id:'6536',name:'垂直コネクタ',cat:'conn',set:'45681',col:0,k:'box',w:16,h:8,d:8},
     {id:'32291',name:'二重垂直',cat:'conn',set:'45681',col:0,k:'box',w:16,h:12,d:8},
@@ -14397,7 +14397,7 @@ requestAnimationFrame(loop);
     {id:'49283',name:'配線クリップ',cat:'conn',set:'共通',col:1,k:'box',w:12,h:8,d:8},
     {id:'39793',name:'ブロック1×3×3',cat:'conn',set:'共通',col:0,k:'box',w:24,h:8,d:24},
     {id:'48989',name:'垂直3L+4ピン',cat:'conn',set:'共通',col:71,k:'box',w:24,h:8,d:16},
-    {id:'65489',name:'垂直3L+4ピン(角穴)',cat:'conn',set:'共通',col:71,k:'box',w:24,h:8,d:16},
+    {id:'65489',name:'垂直3L+4ピン(横スリット)',cat:'conn',set:'共通',col:71,k:'box',w:24,h:8,d:16},
     {id:'55615',name:'L字+4ピン',cat:'conn',set:'共通',col:71,k:'lbeam',w:24,h:8,d:24},
     {id:'49130',name:'L字+4ピン(縦リブ)',cat:'conn',set:'共通',col:71,k:'lbeam',w:24,h:8,d:24},
 
@@ -14786,7 +14786,27 @@ requestAnimationFrame(loop);
       for(const x of [-20,20])add(loop(3.92,2.45,4.8),x,0,0,half);
       add(new THREE.CylinderGeometry(1.58,1.58,33,16),0,0,0,0,0,half);return g;
     }
-    if(id==='39789'||id==='3738'||id==='39793'){
+    if(id==='39793'){
+      // Four end sockets leave the intersecting transverse bores unobstructed.
+      for(const k of [-1,1]){
+        for(const j of [-1,1]){
+          add(loop(3.65,2.46,8.6),8*k,0,7.45*j);
+          add(loop(3.68,3.02,.65),8*k,0,11.83*j);
+        }
+        add(loop(3.56,2.45,7.95),0,0,8*k,half);
+        for(const sign of [-1,1]){
+          add(new THREE.BoxGeometry(11,.8,1.15),0,sign*3.1,k*11.22);
+          if(sign===1)add(new THREE.BoxGeometry(1.15,5.9,16),k*4,0,0);
+          add(new THREE.BoxGeometry(7.1,1.15,1.2),8*k,sign*3.22,4*sign);
+        }
+      }
+      for(const x of [-8,0,8]){
+        if(x===0)add(loop(3.62,2.45,7.96),0,0,0,half);
+        else for(const k of [-1,1])add(loop(3.73,2.45,1.35),x,3.3*k,0,half);
+      }
+      return g;
+    }
+    if(id==='39789'||id==='3738'){
       const block=id==='39793',brick=id==='39789',n=brick?4:8,h=block?8:brick?9.6:3.2;
       const s=plate(block?23.2:n*8,block?24:16,.5);
       for(const x of span(block?3:n-1))bore(s,x,0,brick?'axle':2.4);
@@ -14905,12 +14925,16 @@ requestAnimationFrame(loop);
     }
     if(['32013','32034','32016','32192','32015','32014'].includes(id)){
       const angle=({'32013':0,'32034':180,'32016':157.5,'32192':135,'32015':112.5,'32014':90})[id];
-      add(loop(3.55,2.4,8));
+      add(loop(3.58,2.46,7.28));
+      for(const k of [-1,1])add(loop(3.62,2.92,.7),0,0,k*3.64);
       for(const deg of angle?[0,angle]:[0]){
         const a=deg*Math.PI/180;
-        const arm=add(loop(3.54,'cross',8.2),7.85*Math.cos(a),7.85*Math.sin(a));
+        const profile=plate(7.05,7.05,2.39);bore(profile,0,0,'axle');
+        const arm=add(solid(profile,8.35,.08),7.82*Math.cos(a),7.82*Math.sin(a));
+        const web=add(new THREE.BoxGeometry(1.38,4.72,5.25),3.23*Math.cos(a),3.23*Math.sin(a));
+        web.rotation.z=a;
         arm.rotation.set(0,half,a,'ZXY');
-        add(loop(3.72,'cross',1.1),4.14*Math.cos(a),4.14*Math.sin(a)).rotation.set(0,half,a,'ZXY');
+
       }
       return g;
     }
@@ -14931,21 +14955,37 @@ requestAnimationFrame(loop);
       const n=id==='6536'?2:3;
       for(const x of span(n)){
         const axle=id==='32184'?x!==0:x>0;
-        add(loop(3.64,axle?'cross':2.4,8),x,0,0,axle?half:0);
+        add(loop(3.57,axle?'cross':2.45,7.82),x,0,0,axle?half:0);
+        for(const k of [-1,1])add(loop(3.68,axle?'cross':3.04,.46),x,axle?k*3.76:0,axle?0:k*3.76,axle?half:0);
       }
-      for(const x of span(n-1))add(new THREE.BoxGeometry(1.8,4,4),x);return g;
+      for(const x of span(n-1)){
+        add(new THREE.BoxGeometry(1.45,6.85,6.85),x);
+        for(const k of [-1,1]){
+          if(id==='42003'&&x<0)add(new THREE.BoxGeometry(8,.68,6.55),x,k*3.42);
+          const u=id==='32184'&&x<0?-1:1;
+          if(x>0||id==='32184'||n===2){add(new THREE.BoxGeometry(4.4,6.5,.66),x+1.8*u,0,k*3.36);add(new THREE.BoxGeometry(4.4,.66,6.5),x-1.8*u,k*3.36);}
+        }
+      }
+      return g;
     }
     if(id==='87408'){
       // Fork with opposing ears. Each pair shares a transverse pin axis.
       const cheek=plate(7.2,15.6,3.5);for(const y of [-4,4])bore(cheek,0,y);
       for(const z of [-10,10])add(solid(cheek,4,.04),0,4,z);
       add(loop(3.55,'cross',7.8),0,-8,0,half);
-      for(const z of [-6,6])add(new THREE.BoxGeometry(7,2,6),0,-3.75,z);
+      for(const z of [-9.8,9.8])add(new THREE.BoxGeometry(7.1,9,3.7),0,-6.9,z);
+      for(const z of [-5.6,5.6])add(new THREE.BoxGeometry(7.1,7.6,4.8),0,-8,z);
+      for(const z of [-10,10])for(const y of [0,8])for(const k of [-1,1])add(loop(3.21,2.46,.45),0,y,z+1.85*k);
       return g;
     }
     if(id==='6553'){
       add(loop(3.55,'cross',8),-8,0,0,half);
-      add(msAxleGeo(12),5.7,0,0,0,half);add(loop(3.48,0,4.7),-2.3,0,0,0,half);return g;
+      add(msAxleGeo(12),5.7,0,0,0,half);
+      for(const k of [-1,1]){
+        add(new THREE.BoxGeometry(8.05,6.5,.84),-4.25,0,k*3.14);
+        add(loop(3.79,'cross',.83),-8,k*3.57,0,half);
+      }
+      add(new THREE.BoxGeometry(1.12,7,7),-.7);return g;
     }
     if(id==='44375b'){
       const pts=[];
@@ -15029,29 +15069,89 @@ requestAnimationFrame(loop);
       if(id==='32054')add(loop(3.6,'cross',5),0,0,-l/2+2.5);
       return g;
     }
-    if(['3713','4265c','6538c','62462'].includes(id)){
-      const t=def.len,b=id==='62462'?2.46:'cross';
-      add(loop(3.47,b,t));
-      for(const side of [-1,1])add(loop(3.88,b,1.1),0,0,side*(t/2-.55));
+    if(id==='62462'){
+      for(const k of [-1,1]){
+        add(loop(3.84,2.46,6.6),0,0,k*3.97);
+        add(loop(3.84,3.01,.78),0,0,k*7.59);
+        const slit=new THREE.Shape(),a=k*half-.98;
+        slit.absarc(0,0,3.84,a,a+1.96,false);
+        slit.absarc(0,0,2.46,a+1.96,a,true);slit.closePath();
+        add(solid(slit,1.36,.025));
+      }
       return g;
     }
-    if(['32291','41678','63869','32039','6553','22961','87408','45590','49283','98585'].includes(id)){
-      if(id==='98585'){
-        add(loop(3.9,'cross',7.8));for(const k of [-1,1]){add(new THREE.BoxGeometry(1,3,5),4*k);add(new THREE.BoxGeometry(3,1,5),0,4*k)}
-        for(let j=0;j<4;j++){const a=j*half;add(loop(3.87,j%2?'cross':2.4,7.75),8*Math.cos(a),8*Math.sin(a));}
-      }else if(id==='49283'){
-        add(loop(3.55,'cross',7.7),0,-4);
-        add(new THREE.TorusGeometry(3.65,.88,10,32,Math.PI*1.6),0,3.5,0,0,0,Math.PI*.7);
-      }else if(['32291','41678','63869'].includes(id)){
-        const n=id==='63869'?3:2;
-        add(msBeamGeo(n,7.9,7.2),0,3.8,0,half);
-        if(id==='41678')for(const x of [-4,4])add(loop(3.88,'cross',7.7),x,-3.8,0,0,half);
-        else add(loop(3.88,'cross',n*8-.2),0,-3.8,0,0,half);
-      }else{
-        add(loop(3.88,id==='22961'||id==='87408'?2.45:'cross',7.8),-3.9);
-        if(id==='6553'||id==='22961')add(msAxleGeo(id==='6553'?12:8),id==='6553'?6:4,0,0,0,half);
-        else add(loop(3.88,'cross',7.8),3.9,0,0,0,id==='45590'?0:half);
+    if(id==='6538c'){
+      add(loop(3.81,'cross',15.92));
+      for(const z of [-7.52,0,7.52])add(loop(3.93,'cross',.77),0,0,z);
+      return g;
+    }
+    if(['3713','4265c'].includes(id)){
+      const t=def.len;add(loop(3.47,'cross',t));
+      for(const k of [-1,1])add(loop(3.88,'cross',1.1),0,0,k*(t/2-.55));return g;
+    }
+    if(id==='98585'){
+      const shell=new THREE.Shape();
+      for(let i=0;i<=160;i++){
+        const a=i*turn/160,r=11.69-.76*Math.pow(Math.cos(a*4),6);
+        shell[i?'lineTo':'moveTo'](r*Math.cos(a),r*Math.sin(a));
       }
+      shell.closePath();bore(shell,0,0,10.62);add(solid(shell,7.74,.055));
+      const web=new THREE.Shape();web.absarc(0,0,10.72,0,turn,false);
+      for(const [x,y] of [[0,0],[-8,0],[8,0],[0,-8],[0,8]]){
+        bore(web,x,y,x?2.45:'axle');
+        add(loop(3.57,x?2.46:'cross',7.95),x,y);
+      }
+      add(solid(web,1.1,.02));
+      for(const k of [-1,1])for(const j of [-1,1]){
+        add(new THREE.BoxGeometry(1,4.6,6.9),4*k,5*j);
+        add(new THREE.BoxGeometry(4.6,1,6.9),5*k,4*j);
+      }
+      return g;
+    }
+    if(id==='49283'){
+      add(loop(3.63,'cross',7.7),0,-4);
+      for(const k of [-1,1]){
+        add(new THREE.BoxGeometry(1.2,7.8,7.6),k*3.12,-.1);
+        add(new THREE.BoxGeometry(1.48,2.6,7.6),k*3,4.85);
+        add(new THREE.BoxGeometry(2.2,1.15,7.6),k*2.24,6.1);
+        add(new THREE.BoxGeometry(1.2,6.3,1.2),k*3.25,.1,3.22);
+      }
+      return g;
+    }
+    if(['32291','41678','63869'].includes(id)){
+      const triple=id==='63869',split=id==='41678',n=triple?3:2;
+      for(const x of span(n)){
+        add(loop(3.61,2.45,7.74),x,4);
+        for(const k of [-1,1])add(loop(3.74,2.96,.45),x,4,3.75*k);
+      }
+      for(const x of span(n-1))add(new THREE.BoxGeometry(1.32,6.4,7.2),x,4);
+      for(const x of split?[-6,6]:[0]){
+        const len=split?3.92:triple?7.88:15.86;
+        add(loop(3.54,'cross',len),x,-4,0,0,half);
+        for(const k of [-1,1])add(loop(3.82,'cross',.72),x+k*(len/2-.36),-4,0,0,half);
+        add(new THREE.BoxGeometry(len,1.35,6.1),x,0);
+        if(!split)for(const k of [-1,1])add(new THREE.BoxGeometry(split?len:.82,1.65,7),x+(split?0:k*(len/2-.41)),0);
+      }
+      return g;
+    }
+    if(id==='45590'){
+      const outline=new THREE.Shape();
+      outline.moveTo(-4,4.48);outline.bezierCurveTo(-1.2,4.48,-1,3.2,0,3.2);outline.bezierCurveTo(1,3.2,1.2,4.48,4,4.48);
+      outline.absarc(4,0,4.48,half,-half,true);
+      outline.bezierCurveTo(1.2,-4.48,1,-3.2,0,-3.2);outline.bezierCurveTo(-1,-3.2,-1.2,-4.48,-4,-4.48);
+      outline.absarc(-4,0,4.48,-half,half,true);outline.closePath();
+      for(const x of [-4,4])bore(outline,x,0,'axle');
+      mat.roughness=.78;mat.clearcoat=.04;add(solid(outline,7.8,.16));return g;
+    }
+    if(id==='22961'||id==='32039'){
+      const pin=id==='22961';add(loop(3.73,pin?2.46:'cross',7.76),-4);
+      for(const k of [-1,1])add(loop(3.83,pin?2.98:'cross',.54),-4,0,k*3.68);
+      if(pin)add(msAxleGeo(8),4,0,0,0,half);
+      else{
+        add(loop(3.37,'cross',8),3.85,0,0,0,half);
+        add(loop(3.8,'cross',1.2),7.2,0,0,0,half);
+      }
+      for(const k of [-1,1])add(new THREE.BoxGeometry(2.2,1.25,5.8),-1,k*2.75);
       return g;
     }
     if(['65489','49130','48989','55615'].includes(id)){
@@ -15059,20 +15159,32 @@ requestAnimationFrame(loop);
       for(const x of [-8,8])add(loop(3.92,2.4,8),x,0,bent?-8:0,half);
       add(loop(3.92,2.4,8),0,0,bent?-8:0);
       if(bent){add(loop(3.92,2.4,8),-8,0,8,half);add(loop(3.92,2.4,8),-8,0,0,0,half)}
+      for(const k of [-1,1]){
+        add(new THREE.BoxGeometry(9,.78,6.6),0,3.43*k,bent?-8:0);
+        if(bent)add(new THREE.BoxGeometry(6.6,.78,9),-8,3.43*k,0);
+      }
       for(const side of [-1,1])for(const x of [-8,8]){
         const axis=bent&&side===1;
         const pin=new THREE.Group();
         if(axis){pin.position.set(-16,0,x===-8?-8:8);pin.rotation.y=-half}
         else pin.position.set(x,0,bent?-16:side*7.8);
-        const barrel=new THREE.Mesh(loop(2.36,1.45,8),mat);
-        const ridge=new THREE.Mesh(loop(2.54,1.46,.85),mat);
-        ridge.position.z=side*3.15;pin.add(barrel,ridge);
-        const cut=new THREE.Mesh(new THREE.BoxGeometry(.6,4.76,3.7),_msDarkMat);
-        cut.position.z=side*2.2;cut.rotation.z=id==='49130'||id==='65489'?half:0;
-        cut.geometry=new THREE.BoxGeometry(.6,.9,3.7);
-        const across=id==='49130'||id==='65489';cut.position[across?'x':'y']=1.97;
-        const other=cut.clone();other.position[across?'x':'y']=-1.97;
-        pin.add(cut,other);g.add(pin);
+        // Split pin tips with a real air gap, retaining lip and base collar.
+        const dir=axis?1:side;
+        function ring(geo,z){
+          const part=new THREE.Mesh(geo,mat);part.position.z=z*dir;pin.add(part);
+        }
+        ring(loop(2.35,1.5,4.15),-1.95);
+        ring(loop(3.02,1.5,.67),-3.49);
+        const phase=id==='49130'||id==='65489'?half:0;
+        for(const offset of [phase,phase+Math.PI]){
+          for(const [r,z,t] of [[2.36,2.02,3.93],[2.53,3.13,.82]]){
+            const outline=new THREE.Shape(),lo=offset+.13,hi=offset+Math.PI-.13;
+            outline.absarc(0,0,r,lo,hi,false);
+            outline.absarc(0,0,1.47,hi,lo,true);outline.closePath();
+            ring(solid(outline,t,.035),z);
+          }
+        }
+        g.add(pin);
       }
       return g;
     }
@@ -15474,6 +15586,7 @@ requestAnimationFrame(loop);
       for(const x of grid(tri?5:3))hole('y',x,0,tri?8:id==='60484'?-8:0,t,Math.abs(x)===16?'cross':'round');
       for(const z of tri?[-8,0]:id==='60484'?[0,8]:[-8,8])hole('y',0,0,z,t);
     }
+    if(id==='39793')for(const x of [-8,8])hole('z',x,0,0,24);
     if(id==='14720'){for(const x of [-16,16])for(const z of grid(3))hole('y',x,0,z);for(const x of grid(3))hole('z',x)}
     const frame={'64179':[7,5],'39794':[11,7],'39790':[15,11],'39369':[19,11],'65817':[15,11]}[id];
     if(frame){
@@ -15505,16 +15618,18 @@ requestAnimationFrame(loop);
       const shaft=id==='32184'?x!==0:x>0;hole(shaft?'y':'z',x,0,0,8,shaft?'cross':'round');
     }
     if(['32291','41678','63869'].includes(id)){
-      const n=id==='63869'?3:2;for(const x of grid(n))hole('z',x,3.8);hole('x',0,-3.8,0,8*n,'cross');
+      const n=id==='63869'?3:2;for(const x of grid(n))hole('z',x,4);
+      if(id==='41678'){for(const k of pair)port('cross',vec(8*k,-4,0),'x',k,4);for(const k of pair)port('cross',vec(4*k,-4,0),'x',-k,4)}
+      else hole('x',0,-4,0,id==='63869'?8:16,'cross');
     }
     if(id==='6553'||id==='22961'){
-      if(id==='6553')hole('y',-8,0,0,8,'cross');else hole('z',-3.9);
+      if(id==='6553')hole('y',-8,0,0,8,'cross');else hole('z',-4);
       port('shaft',vec(id==='6553'?11.7:8), 'x',1,id==='6553'?11.7:8);
     }
-    if(id==='32039'){hole('z',-3.9,0,0,8,'cross');socket('x',1,7.8,0,0,7.5,'cross')}
+    if(id==='32039'){hole('z',-4,0,0,8,'cross');socket('x',1,7.8,0,0,7.5,'cross')}
     if(id==='98585'){hole('z',0,0,0,8,'cross');for(const k of pair){hole('z',8*k);hole('z',0,k*8,0,8,'cross')}}
     if(id==='87408'){for(const z of [-10,10])for(const y of [0,8])hole('z',0,y,z,4);hole('y',0,-8,0,8,'cross')}
-    if(id==='45590')for(const x of [-3.9,3.9])hole('z',x,0,0,8,'cross');
+    if(id==='45590')for(const x of [-4,4])hole('z',x,0,0,8,'cross');
     if(id==='49283')hole('z',0,-4,0,7.7,'cross');
     if(['48989','65489','55615','49130'].includes(id)){
       const bent=id==='55615'||id==='49130';
@@ -15523,7 +15638,7 @@ requestAnimationFrame(loop);
         if(bent){port('pin',vec(-20,0,x),'x',-1,8);port('pin',vec(x,0,-20),'z',-1,8)}
         else for(const k of pair)port('pin',vec(x,0,11.8*k),'z',k,7.8);
       }
-      hole('z');if(bent){hole('y',-8,0,8);hole('x',-8)}
+      hole('z',0,0,bent?-8:0);if(bent){hole('y',-8,0,8);hole('x',-8)}
     }
     if(id==='11215')for(const k of pair)hole('y',12*k,4*k,0,3.2);
     if(['3941','4032','15535','44375b','x346'].includes(id)){
@@ -15595,7 +15710,7 @@ requestAnimationFrame(loop);
     while(todo.length){
       const u=todo.pop();
       for(const j of joints){
-        if(j===except||j.rod!==u&&j.body!==u)continue;
+        if(j===except||except?.has?.(j)||j.rod!==u&&j.body!==u)continue;
         const other=j.rod===u?j.body:j.rod;
         if(!members.has(other)){members.add(other);todo.push(other)}
       }
@@ -15677,17 +15792,62 @@ requestAnimationFrame(loop);
       q.premultiply(new THREE.Quaternion().setFromAxisAngle(n,angle-Math.round(angle/(Math.PI/2))*Math.PI/2));
     }
     const p=target.p.clone().addScaledVector(target.n,-depth).sub(local.p.clone().applyQuaternion(q));
-    const j=local.male?{rod:it.uid,tip:local.index,body:target.it.uid,slot:target.index,depth}
-      :{rod:target.it.uid,tip:target.index,body:it.uid,slot:local.index,depth};
+    const owner=local.owner||it;
+    const j=local.male?{rod:owner.uid,tip:local.index,body:target.it.uid,slot:target.index,depth}
+      :{rod:target.it.uid,tip:target.index,body:owner.uid,slot:local.index,depth};
     return {pos:p.toArray(),rot:new THREE.Euler().setFromQuaternion(q,'XYZ').toArray().slice(0,3),j,target,local};
   }
   function put(it,pose){
     it.pos=pose.pos.slice();it.rot=pose.rot.slice();syncMesh(it);
   }
   function unhook(it){joints=joints.filter(j=>!touches(j,it))}
+  // Express exposed connectors on the rigid assembly in the grabbed part's frame.
+  function movingPorts(it,ids=assembly(it)){
+    const out=ports(it.id).filter(a=>(preferEnd===null||a.index===preferEnd)&&openPort({...a,it}));
+    if(preferEnd!==null||ids.size===1)return out;
+    const inv=it.mesh.quaternion.clone().invert();
+    for(const part of msItems)if(part!==it&&ids.has(part.uid)){
+      for(const a of globalPorts(part))if(!a.fit&&openPort(a)){
+        out.push({...a,owner:part,p:a.p.clone().sub(it.mesh.position).applyQuaternion(inv),
+          n:a.n.clone().applyQuaternion(inv),tangent:a.tangent.clone().applyQuaternion(inv)});
+      }
+    }
+    return out;
+  }
+  function joinAligned(ids,first){
+    const made=[first],pending=[];
+    joints.push(first);
+    const fixed=msItems.filter(b=>!ids.has(b.uid)).map(b=>[b,boxOf(b)]);
+    for(const a of msItems)if(ids.has(a.uid)){
+      const box=boxOf(a).expandByScalar(.2);
+      for(const [b,other] of fixed){
+        if(!box.intersectsBox(other))continue;
+        for(const x of globalPorts(a))for(const y of globalPorts(b)){
+          if(x.fit||y.fit||!compatible(x,y)||x.n.dot(y.n)>-.99999)continue;
+          const p=x.male?x:y,h=x.male?y:x;
+          const d=p.p.clone().sub(h.p),depth=d.dot(p.n);
+          if(depth<2.5||depth>p.reach+.01||d.cross(p.n).length()>.1)continue;
+          if(h.kind==='cross'&&Math.abs(Math.sin(2*Math.acos(Math.min(1,Math.abs(p.tangent.dot(h.tangent))))))>.01)continue;
+          pending.push({p,h,depth});
+        }
+      }
+    }
+    for(const {p,h,depth} of pending.sort((a,b)=>b.depth-a.depth)){
+      if(!openPort(p)||!openPort(h)||depth>maxDepth(p,h)+.01)continue;
+      const j={rod:p.it.uid,body:h.it.uid,tip:p.index,slot:h.index,depth};
+      joints.push(j);made.push(j);
+    }
+    if(made.length>1){
+      const batch=crypto.randomUUID?.()||Date.now()+'-'+Math.random();
+      for(const j of made)j.batch=batch;
+    }
+    return made.length;
+  }
   function commit(it,m){
-    if(!attempt(it,m)){updateSelBox();updateUI();return}joints.push(m.j);msSelId=it.uid;
+    if(!attempt(it,m)){updateSelBox();updateUI();return}
+    const count=joinAligned(assembly(it),m.j);msSelId=it.uid;
     updateSelBox();updateUI();
+    if(count>1)tipHud.textContent=count+'か所を同時に接続しました';
   }
   function project(p){
     const v=p.clone().project(msCam);
@@ -15705,7 +15865,7 @@ requestAnimationFrame(loop);
   function candidates(it){
     if(!autoMate||!it)return [];
     const carried=assembly(it);
-    const list=ports(it.id).filter(p=>(preferEnd===null||p.index===preferEnd)&&openPort({...p,it}));
+    const list=movingPorts(it,carried);
     if(!list.length)return [];
     const kinds=[...new Map(list.map(p=>[p.kind,p])).values()];
     const result=[];
@@ -15767,8 +15927,8 @@ requestAnimationFrame(loop);
   function match(it,free,point,mode='drag'){
     if(!autoMate||!targets.length)return null;
     const q=new THREE.Quaternion().setFromEuler(new THREE.Euler(...free.rot));
-    const pos=vec(...free.pos),all=ports(it.id);
-    const local=all.filter(a=>(preferEnd===null||a.index===preferEnd)&&openPort({...a,it})).map(a=>{
+    const pos=vec(...free.pos),all=movingPorts(it);
+    const local=all.map(a=>{
       const p=a.p.clone().applyQuaternion(q).add(pos);
       return {a,p,s:project(p),dir:a.n.clone().applyQuaternion(q)};
     });
@@ -15783,16 +15943,19 @@ requestAnimationFrame(loop);
         if(!compatible(a,target))continue;
         const tipDistance=Math.hypot(s.x-at.x,s.y-at.y);
         const distance=p.distanceTo(target.p);
+        const alignment=dir.dot(target.n)+1;
+        const reach=Math.min(8,(a.male?a:target).reach||4);
+        const seated=Math.sqrt(Math.max(0,distance*distance+reach*reach+2*reach*((p.x-target.p.x)*target.n.x+(p.y-target.p.y)*target.n.y+(p.z-target.p.z)*target.n.z)));
         if(mode==='grid'){
-          if(distance>5.25)continue;
+          if(distance>5.25&&(alignment>.01||seated>5.25))continue;
         }else{
           if(!target.fit&&facing<-.08)continue;
           if(mode==='tap'?mouse>radius:Math.min(mouse,tipDistance)>radius)continue;
         }
         const plug=a.male?a:target,hole=a.male?target:a;
-        const primary=mode==='grid'?distance:mode==='tap'?mouse:Math.min(mouse,tipDistance+3);
+        const primary=mode==='grid'?Math.min(distance+.35,seated):mode==='tap'?mouse:Math.min(mouse,tipDistance+3);
         const grip=!a.male&&mode==='drag'?Math.min(8,Math.hypot(at.x-point.x,at.y-point.y)*.11):0;
-        const rank=primary+grip+(dir.dot(target.n)+1)*(mode==='grid'?.65:1.45)
+        const rank=primary+grip+Math.min(seated,120)*.05+alignment*(mode==='grid'?3:4)
           +(mode==='grid'?0:(1-facing)*2+(mode==='tap'&&!a.male?a.p.length()*.055:Math.min(tipDistance,100)*.018))
           +(plug.kind==='shaft'&&hole.kind==='round'?.55:0);
         options.push({rank,a,target,plug,hole});
@@ -15805,7 +15968,8 @@ requestAnimationFrame(loop);
         if(!seen.has(target))seen.set(target,visible(target));
         if(!seen.get(target))continue;
       }
-      const max=maxDepth(a.male?{...a,it}:target,a.male?target:{...a,it});
+      const source=a.owner?globalPorts(a.owner)[a.index]:{...a,it};
+      const max=maxDepth(a.male?source:target,a.male?target:source);
       if(max<2.5)continue;
       const depth=Math.min(max,8);
       best=solve(it,a,target,q,depth);
@@ -15861,8 +16025,24 @@ requestAnimationFrame(loop);
       const amount=p.kind==='sphere'?18:14;
       vec(...it.pos).addScaledVector(h.n,(it===rod?1:-1)*amount).toArray(pos);
     }
-    if(!attempt(it,{pos,rot:it.rot},j))return;
-    if(delta===null)joints=joints.filter(x=>x!==j);else j.depth=depth;
+    const group=new Set(joints.filter(x=>x===j||j.batch&&x.batch===j.batch));
+    const moving=assembly(it,group),changes=[];
+    for(const x of group){
+      if(moving.has(x.rod)===moving.has(x.body)){
+        if(moving.has(x.rod)){showToast('別の接続を先に外してください');return}
+        continue;
+      }
+      const plug=globalPorts(byUID(x.rod))[x.tip],hole=globalPorts(byUID(x.body))[x.slot];
+      const dot=h.n.dot(hole.n)*(it===rod?1:-1)*(moving.has(x.rod)?1:-1);
+      const next=x.depth+(depth-j.depth)*dot;
+      if(dot<.9999||next>maxDepth(plug,hole,x)+.01||(delta===null?minimumDepth(x)>1:next<minimumDepth(x)-.01)){
+        showToast('同時接続した部品の差し込み範囲を超えています');return;
+      }
+      changes.push([x,next]);
+    }
+    if(!attempt(it,{pos,rot:it.rot},group))return;
+    if(delta===null)joints=joints.filter(x=>!changes.some(([c])=>c===x));
+    else for(const [x,next] of changes)x.depth=next;
     updateSelBox();updateUI();
   }
   document.getElementById('msCycle').onclick=()=>{
