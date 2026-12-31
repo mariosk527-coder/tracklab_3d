@@ -9596,7 +9596,50 @@ function guardWalls(b){
     }
   }
 }
+// Sweep against the three vertical faces in ramp-local coordinates.
+function guardRamp(it,ramp){
+  const b=it.body,r=ramp.body;
+  if(!b?.mass||it.rt||b.sleepState===CANNON.Body.SLEEPING)return;
+  const R=b.boundingRadius+r.boundingRadius+b.position.distanceTo(b.previousPosition);
+  if(b.position.distanceSquared(r.position)>R*R)return;
+  const [w,h,d]=ramp.data.size.map(n=>n/(2*U));
+  const inv=r.quaternion.conjugate(),a=r.pointToLocalFrame(b.previousPosition),z=r.pointToLocalFrame(b.position);
+  const qa=inv.mult(b.previousQuaternion),qz=inv.mult(b.quaternion);
+  const radius=it.data.type==='ball'?b.shapes[0].radius:0;
+  const v=V(0,0,0),p=V(0,0,0),q=V(0,0,0);
+  for(const sign of [0,1,-1]){
+    const side=sign!==0,axis=side?'z':'x',dir=sign||1,edge=(side?d:w)+radius;
+    if(dir*a[axis]+b.boundingRadius<edge||dir*z[axis]-b.boundingRadius>edge)continue;
+    let push=0;
+    function check(){
+      qa.vmult(v,p);p.vadd(a,p);qz.vmult(v,q);q.vadd(z,q);
+      const start=dir*p[axis]-edge,end=dir*q[axis]-edge;
+      if(start<-.002||end>=-push||end>=start)return;
+      const t=Math.max(0,start/(start-end)),y=p.y+t*(q.y-p.y);
+      if(y< -h||y>h)return;
+      if(side){
+        const x=p.x+t*(q.x-p.x);
+        if(x< -w||x>w||y>h*x/w+1e-7)return;
+      }else if(Math.abs(p.z+t*(q.z-p.z))>d)return;
+      push=-end;
+    }
+    if(radius)check();
+    else for(const g of wallSurface(it)){
+      const arr=g.data;
+      for(const chunk of g.chunks)for(let j=chunk.i;j<chunk.stop;j+=3){
+        v.set(arr[j],arr[j+1],arr[j+2]);check();
+      }
+    }
+    if(push>0){
+      const n=V(0,0,0);n[axis]=dir;r.quaternion.vmult(n,n);
+      z[axis]+=dir*push;b.position.vadd(n.scale(push),b.position);b.aabbNeedsUpdate=true;
+      const speed=b.velocity.dot(n);
+      if(speed<0)b.velocity.vsub(n.scale(speed*(1+Math.min(1,Math.max(0,it.data.rest||0)))),b.velocity);
+    }
+  }
+}
 function step(dt, pre) {
+  const ramps=items.filter(i=>i.data.type==='slope'&&i.body&&!i.body.mass);
   const balls=items.filter(i=>i.data.type==='ball'&&i.body.mass>0).map(i=>i.body);
   for (let n = 0; n < 4; n++) { pre(dt / 4); for(const i of items)if(i.rt)updateTips(i); physics.step(dt / 4);if(guides.length)constrainGuides();if(centerBalls.length)checkCenter();if(eventJoints.length)latchFlags();
     for(const i of items)if(i.rt){
@@ -9604,6 +9647,7 @@ function step(dt, pre) {
       if(fieldStops.length)robotWallContacts(i);
       samplePhysics(i,dt/4);
     }
+    for(const ramp of ramps)for(const item of items)guardRamp(item,ramp);
     if(fieldStops.length)for(const item of items)if(!item.rt)guardWalls(item.body);
   } // すり抜け対策のサブステップ
   for (const { mesh: m, body: b } of items) {
