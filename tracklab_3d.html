@@ -7007,6 +7007,7 @@ return Blockly.Msg;
     <button id="msKeys" class="ms-btn">操作一覧 ?</button><button id="msRedo" class="ms-btn">↷ やり直す</button><button id="msUndo" class="ms-btn" title="元に戻す">↶ 戻す</button>
     <button id="msRealBtn" class="ms-btn primary" title="セット別の収録数を確認">収録情報</button>
     <button id="msThemeBtn" class="ms-btn" title="Studio背景の明暗を切替">暗背景</button>
+    <button type="button" id="msRecall" class="ms-btn primary" title="走行画面に反映した組み立てを読み込む">現在の機体を読み込む</button>
     <button id="msStarter" class="ms-btn" title="基本シャーシを読み込む">基本形</button>
     <button id="msClear" class="ms-btn" title="すべてのパーツを消去">全消去</button>
     <div class="ms-spacer"></div>
@@ -13007,6 +13008,13 @@ function setImage(img){
   image=img; W.setFloorTexture(t); field();
 }
 let builderDraft;
+function legacyDraftOwner(j){
+ const bots=j.items.filter(d=>d.type==='robot');
+ return bots.find(d=>d.id===j.selected)??bots.find(d=>d.id===j.pyId)??bots[0];
+}
+function draftOf(j,d){
+ return d?.builder??(legacyDraftOwner(j)===d?j.builder:undefined);
+}
 const projectAssets=new WeakMap();
 function floorData(){
   if(!image)return null;
@@ -13021,8 +13029,9 @@ function captureProject(){
   const field={};
   for(const e of fieldInputs())field[e.id]=e.type==='checkbox'?e.checked:e.value;
   saveRobotEditor();
+  builderDraft?.commit();
   return {format:'lab3d',version:2,field,items:list,rules,pyId,selected:selected?.id,
-    builder:builderDraft?.read(),extensions:[...activeExts],fps:$('fps').value};
+    builderSnapshots:1,builder:builderDraft?.loose(),extensions:[...activeExts],fps:$('fps').value};
 }
 let exchange,importFlag=false;
 function safeFile(name){
@@ -13078,6 +13087,10 @@ async function checkPortable(j){
       if(d.hlMemory)for(const m of Object.values(d.hlMemory))require(Array.isArray(m.samples)&&m.samples.every(s=>vec(s.rgb)&&(s.kind!=='object'||vec(s.shape))),'カメラの学習データが不正です');
     }
   }
+  for(const d of j.items)if(d.type==='robot'&&d.builder!=null)
+    require(builderDraft.valid(d.builder,vec),'機体 #'+d.id+' の組み立てデータが不正です');
+  for(const d of j.items)if(d.type==='robot'&&d.appliedBuilder!=null)
+    require(builderDraft.valid(d.appliedBuilder,vec),'機体 #'+d.id+' の反映済み構成が不正です');
   if(j.builder)require(builderDraft.valid(j.builder,vec),'ビルダーの部品または接続データが不正です');
   if(j.rules)require(Array.isArray(j.rules.list)&&j.rules.list.every(r=>r&&typeof r==='object'),'ルールの形式が不正です');
   if(j.experiment){
@@ -13107,7 +13120,14 @@ async function restoreProject(j){
     if(j.format==='lab3d'){
       importFlag=!!j.imported;
       pyId=j.pyId??null;
-      if(j.builder)builderDraft.set(j.builder);
+      const owner=legacyDraftOwner(j);
+      if(owner&&j.builder&&!owner.builder)owner.builder=structuredClone(j.builder);
+      if(!j.builderSnapshots)for(const d of items){
+        if(d.type==='robot'&&d.model&&d.builder?.items?.length&&!d.appliedBuilder){
+          d.appliedBuilder=structuredClone(d.builder);d.appliedEstimate=true;
+        }
+      }
+      builderDraft.set(owner?null:j.builder);
       if(Array.isArray(j.extensions)){activeExts.clear();for(const id of j.extensions)if(Object.hasOwn(EXTENSIONS,id))activeExts.add(id)}
       if(['30','45','60'].includes(j.fps))$('fps').value=j.fps;
     }
@@ -13443,7 +13463,7 @@ async function importModel(file){
     if(!m.p.length) throw new Error('形状がありません。parts / p フォルダを指定してください');
     m.p=m.p.map(v=>v*scale); m.marks.forEach(k=>{ k.center.multiplyScalar(scale); k.size.multiplyScalar(scale); k.shaft?.pos.multiplyScalar(scale); }); (m.parts||[]).forEach(pt=>{ pt.center.multiplyScalar(scale); pt.size.multiplyScalar(scale); pt.min.multiplyScalar(scale); pt.max.multiplyScalar(scale); pt.axleHoles?.forEach(h=>h.c.multiplyScalar(scale)); pt.roundHoles?.forEach(h=>h.c.multiplyScalar(scale)); });
     const asRobot=!!builderSources.get(file)||$('mtarget').value==='robot';let spinYaw=0;
-    const robotData=selected?.type==='robot'?selected:list.find(d=>d.type==='robot');
+    const robotData=builderSources.get(file)?.owner??(selected?.type==='robot'?selected:list.find(d=>d.type==='robot'));
     if(asRobot&&!robotData) throw new Error('機体がありません');
     const feet=m.feet||[],assigned=new Set(feet.map(t=>t.index));
     const tyres=m.marks.filter(k=>k.kind==='tyre'&&!assigned.has(k.index)).slice(0,2);
@@ -14086,6 +14106,8 @@ async function importModel(file){
       if(!wheels&&builder)d.chassis={box:[0,.12,0,.8,.23,.48],wheels:[[.25,-.07,-.6,.28],[.25,-.07,.6,.28]],casters:autoPads()};
       if(builder)d.chassis.autoFloor=true;
       d.pos[1]=d.chassis&&(model.balance||builder)?Math.max(...[...d.chassis.wheels,...d.chassis.casters].map(w=>(w[3]-w[1])*100)):35;
+      d.appliedBuilder=builder?builderSources.get(file).appliedBuilder:null;
+      delete d.appliedEstimate;
       rebuild(); select(d);
     } else {
       const d={id:nextId++,type:'model',pos:[0,model.box[1]/2,0],rot:[0,0,0],size:[...model.box],mass:100,rest:.2,fric:1,fixed:false,model};
@@ -18174,7 +18196,8 @@ requestAnimationFrame(loop);
     msRaf=requestAnimationFrame(msLoop);
   }
 
-  let pendingBuild=null;
+  let pendingBuild=null,buildOwner=null,looseDraft=null;
+  const builderRobot=()=>selected?.type==='robot'&&list.includes(selected)?selected:robot()??null;
   const buildControls=['msGrip','msRPM','msLoad','msFric'];
   builderDraft={
     valid(data,vec){
@@ -18188,8 +18211,27 @@ requestAnimationFrame(loop);
       if(pendingBuild)return pendingBuild;
       return {...snapshot(),grid:msGrid,snap:autoMate,controls:Object.fromEntries(buildControls.map(id=>[id,$(id).value]))};
     },
+    commit(){
+      if(!msOpen)return;
+      const data=this.read();
+      if(buildOwner)buildOwner.builder=data;
+      else looseDraft=data;
+    },
+    loose(){return looseDraft??undefined},
     set(data){
-      pendingBuild=data||{items:[],links:[],selected:-1};
+      if(msOpen)closeMs();
+      looseDraft=data||null;
+      buildOwner=null;pendingBuild=null;
+      running=false;angle=omega=0;swinging=null;runBtn.textContent='▶ 回す';
+      msUndoStack=[];redoStack=[];
+    },
+    bind(owner){
+      if(owner&&owner===buildOwner&&!pendingBuild)return;
+      if(owner&&!owner.builder&&looseDraft){owner.builder=looseDraft;looseDraft=null}
+      buildOwner=owner;
+      pendingBuild=structuredClone((owner?(owner.builder??owner.appliedBuilder):looseDraft)||{items:[],links:[],selected:-1});
+      running=false;angle=omega=0;swinging=null;runBtn.textContent='▶ 回す';plan=[];
+
       msUndoStack=[];redoStack=[];
     },
     resume(){
@@ -18203,8 +18245,31 @@ requestAnimationFrame(loop);
       restoreSnapshot(data);pendingBuild=null;
     }
   };
+  function loadAssembly(data){
+    running=false;angle=omega=0;swinging=null;runBtn.textContent='▶ 回す';
+    pendingBuild=structuredClone(data);
+    builderDraft.resume();
+    fitMachine();builderDraft.commit();
+  }
+  $('msRecall').onclick=()=>{
+    const owner=buildOwner,data=owner?.appliedBuilder;
+    if(!owner||!list.includes(owner)){showToast('走行画面で機体を選択してください');return}
+    if(!data?.items?.length){
+      showToast('機体 #'+owner.id+' には反映済みの部品データがありません。ビルダーで「機体に反映」すると記録されます。',5500);return
+    }
+    if(drag)abortAssemblyDrag();
+    const before=builderDraft.read();
+    const warning=owner.appliedEstimate?'旧形式のため、保存されていた組み立てを読み込みます。走行画面の構成と異なる場合があります。\n':'';
+    if(!confirm(warning+'機体 #'+owner.id+' の構成（'+data.items.length+'部品・'+data.links.length+'接続）を読み込みますか？\n編集中の内容は「戻す」で復元できます。'))return;
+    redoStack=[];msUndoStack.push(before);if(msUndoStack.length>30)msUndoStack.shift();
+    loadAssembly(data);
+    showToast('機体 #'+owner.id+' の構成を読み込みました');
+  };
   function openMs(){
-    initRenderer();builderDraft.resume();
+    if(msOpen)return;
+    initRenderer();builderDraft.bind(builderRobot());builderDraft.resume();
+    $('msRecall').title=buildOwner?'機体 #'+buildOwner.id+' の反映済み構成を復元':'先に機体を追加してください';
+    $('msApply').textContent=buildOwner?'機体 #'+buildOwner.id+' に反映':'機体に反映';
     overlay.hidden=false;
     msOpen=true;
     resizeMs();
@@ -18213,6 +18278,7 @@ requestAnimationFrame(loop);
   }
   function closeMs(){
     if(drag)abortAssemblyDrag();
+    builderDraft.commit();
     msOpen=false;
     overlay.hidden=true;
     if(msRaf){ cancelAnimationFrame(msRaf); msRaf=0; }
@@ -18246,7 +18312,7 @@ requestAnimationFrame(loop);
     return lines.join('\n')+'\n';
   }
 
-  $('msRedo').onclick=()=>{const s=redoStack.pop();if(s){msUndoStack.push(snapshot());restoreSnapshot(s)}};
+  $('msRedo').onclick=()=>{const s=redoStack.pop();if(s){msUndoStack.push(s.controls?builderDraft.read():snapshot());if(s.controls)loadAssembly(s);else restoreSnapshot(s)}};
   const help=document.createElement('dialog');
   help.style.cssText='max-width:min(94vw,590px);border:1px solid #475569;background:#102337;color:#e2e8f0;border-radius:16px;padding:20px;line-height:1.7;font-size:14px';
   help.innerHTML='<button style="float:right" autofocus>閉じる Esc</button><h2 style="margin-top:0">操作とショートカット</h2>'+
@@ -18317,7 +18383,7 @@ requestAnimationFrame(loop);
   };
   document.getElementById('msUndo').onclick=()=>{
     const prev=msUndoStack.pop();
-    if(prev){redoStack.push(snapshot());restoreSnapshot(prev)}
+    if(prev){redoStack.push(prev.controls?builderDraft.read():snapshot());if(prev.controls)loadAssembly(prev);else restoreSnapshot(prev)}
   };
   document.getElementById('msStarter').onclick=()=>{
     pushUndo();
@@ -18422,8 +18488,14 @@ requestAnimationFrame(loop);
       }
     }
     builderSources.set(file,parts);
+    const target=buildOwner;
     closeMs();
+    if(!target||!list.includes(target)){showToast('組み立てを保存しました。機体を追加してから反映してください');return}
+    select(target);
+    parts.owner=target;
+    parts.appliedBuilder=structuredClone(target.builder);
     await importModel(file);
+    if(target.appliedBuilder!==parts.appliedBuilder){showToast('機体に反映できませんでした。読み込み結果を確認してください');return}
     showToast('簡易ビルダーの機体を反映しました');
   };
 })();
@@ -18616,25 +18688,26 @@ async function startAutosave(){
     robot:'機体とプログラムを一緒に保存します。置換時は現在のプログラムを残すこともできます。',
     program:'Python・ブロック・自作ブロックを置換し、拡張機能を追加します。.py も取り込めます。',
     rules:'制限時間・競技モード・得点条件を置換。対象は同じ種類の中での順番で対応付けます。',
-    builder:'簡易ビルダーの作業内容だけを置換します。配置済みの機体には影響しません。'
+    builder:'選択した機体の組み立てデータだけを置換します。走行用モデルを更新するにはビルダーで反映してください。'
   };
   const bots=j=>j.items.filter(d=>d.type==='robot');
   const sourceEl=$('localSource'),sourceBot=$('localBot'),direct=$('localApply'),localInfo=$('localInfo');
   let sourceMeta=null,sourceSeq=0;
   function localStatus(){
-    const k=kindEl.value,needsBot=['robot','program'].includes(k);
-    $('destLabel').hidden=!needsBot;
+    const k=kindEl.value,needsBot=['robot','program','builder'].includes(k);
+    $('destLabel').hidden=targetEl.hidden;
     sourceBot.hidden=!needsBot||!sourceMeta?.ids.length;
     direct.disabled=true;
     if(!sourceEl.value)localInfo.textContent=sourceEl.options.length>1?'取り込み元を選んでください。':'ほかの保存済みプロジェクトがありません。';
     else if(!sourceMeta)localInfo.textContent='読み込み中…';
-    else if(needsBot&&!sourceBot.value)localInfo.textContent='取り込み元に機体がありません。';
-    else if(k==='builder'&&!sourceMeta.builder)localInfo.textContent='取り込み元にビルダーの保存データがありません。';
+    else if(needsBot&&!sourceBot.value&&!(k==='builder'&&sourceMeta.builder))localInfo.textContent='取り込み元に機体がありません。';
+    else if(k==='builder'&&(sourceBot.value?!sourceMeta.builds.includes(+sourceBot.value):!sourceMeta.builder))localInfo.textContent='取り込み元にビルダーの保存データがありません。';
     else{
       direct.disabled=$('partIn').disabled;
       localInfo.textContent=sourceMeta.summary+'　取り込み元は変更されません。';
     }
   }
+  sourceBot.onchange=localStatus;
   sourceEl.onchange=async()=>{
     const seq=++sourceSeq;
     sourceMeta=null;sourceBot.replaceChildren();localStatus();
@@ -18643,7 +18716,7 @@ async function startAutosave(){
       const src=await readProject({key:sourceEl.value});
       if(seq!==sourceSeq)return;
       const ids=bots(src).map(o=>o.id);
-      sourceMeta={ids,builder:!!src.builder,summary:'機体 '+ids.length+' 台・配置物 '+(src.items.length-ids.length)+' 件・得点条件 '+(src.rules?.list?.length||0)+' 件'};
+      sourceMeta={ids,builder:!!src.builder,builds:bots(src).filter(d=>draftOf(src,d)).map(d=>d.id),summary:'機体 '+ids.length+' 台・配置物 '+(src.items.length-ids.length)+' 件・得点条件 '+(src.rules?.list?.length||0)+' 件'};
       sourceBot.replaceChildren(...ids.map(id=>new Option('機体 #'+id,id)));
       if(ids.includes(src.pyId))sourceBot.value=String(src.pyId);
       localStatus();
@@ -18664,8 +18737,8 @@ async function startAutosave(){
     const k=kindEl.value,rs=bots({items:list}),prev=+targetEl.value;
     targetEl.replaceChildren(...rs.map(d=>new Option('機体 #'+d.id,d.id)));
     if(k==='robot'&&rs.length<MAX_ROBOTS)targetEl.add(new Option('新しく追加','add'));
-    targetEl.hidden=!['robot','program'].includes(k);
-    const id=rs.find(d=>d.id===prev)?.id??robot()?.id;
+    targetEl.hidden=!['robot','program','builder'].includes(k)||k==='builder'&&!rs.length;
+    const id=(k==='builder'&&selected?.type==='robot'?selected.id:null)??rs.find(d=>d.id===prev)?.id??robot()?.id;
     if(id!=null)targetEl.value=String(id);
     $('partHelp').textContent=help[k];
     // Custom extensions may be disabled by native file pickers. Check file content after selection.
@@ -18685,12 +18758,13 @@ async function startAutosave(){
     if(k==='field')return {field:j.field,image:j.image,items:j.items.filter(o=>o.type!=='robot')};
     if(k==='rules')return {rules:j.rules,refs:j.items.map(({id,type})=>({id,type}))};
     if(k==='builder'){
-      if(!j.builder)throw Error('ビルダーの保存データがありません');
-      return {builder:j.builder};
+      const builder=draftOf(j,d);
+      if(!builder)throw Error('選んだ機体に組み立てデータがありません');
+      return {builder};
     }
     if(!d)throw Error('対象の機体がありません');
     if(k==='program')return {program:{code:TEMPLATE["直進(3系)"],...programOf(d)},extensions:j.extensions||[]};
-    const body={...d};for(const key of progKeys)delete body[key];
+    const body={...d,builder:draftOf(j,d)};for(const key of progKeys)delete body[key];
     return {body,program:programOf(d),extensions:j.extensions||[]};
   }
   $('partOut').onclick=()=>{
@@ -18732,7 +18806,7 @@ async function startAutosave(){
         if(src.format==='lab3d'){
           await checkPortable(src);
           const rs=bots(src);let id=rs[0]?.id;
-          if(rs.length>1&&['program','robot'].includes(k)){
+          if(rs.length>1&&['program','robot','builder'].includes(k)){
             const ans=prompt('読み込み元の機体番号を入力してください。候補 '+rs.map(r=>r.id).join(', '),String(src.pyId??id));
             if(ans===null)return;id=Number(ans);
           }
@@ -18758,7 +18832,7 @@ async function startAutosave(){
         if(!Array.isArray(v.refs)||!Array.isArray(v.rules?.list)||v.rules.list.some(r=>!Object.hasOwn(KIND,r.kind)))invalid();
         j.rules=v.rules;refs=remapRules(j.rules,v.refs,j.items);
       }else if(k==='builder'){
-        if(!v.builder)invalid();j.builder=v.builder;
+        if(!v.builder)invalid();if(d)d.builder=v.builder;else if(!bots(j).length)j.builder=v.builder;else invalid();
       }else if(k==='robot'){
         if(v.body?.type!=='robot')invalid();
         const body={...v.body};for(const key of progKeys)delete body[key];
