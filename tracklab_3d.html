@@ -9299,14 +9299,15 @@ function surfaceTree(g){
   }
   g.order=order;return g.tree=build(0,order.length);
 }
-function partMatrices(item){
+function partMatrices(item,port,angle){
   const b=item.body;
   const base=new THREE.Matrix4().makeRotationFromQuaternion(new THREE.Quaternion().copy(b.quaternion)).setPosition(b.position.x,b.position.y,b.position.z);
-  return wallSurface(item).map(g=>{
+  const surfaces=wallSurface(item);
+  return (port==null?surfaces:surfaces.filter(g=>g.track?.port===port&&!g.track.rotor&&!g.track.flex)).map(g=>{
     const t=g.track,m=base.clone();
     if(t&&item.rt){
       const pose=item.rt.flex?.poses?.get(t.index),deg=t.rotor?item.rt.pos[t.port]||0:armPosition(item.rt,t.port);
-      const f=followPath(t.path,deg*Math.PI/180,t.ratio);
+      const f=followPath(t.path,angle??(deg*Math.PI/180),t.ratio);
       const q=pose?.q||new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(...t.axis),f[0]);
       const p=new THREE.Vector3(...t.pivot),v=p.clone().applyQuaternion(q).negate().add(p).add(pose?.shift||new THREE.Vector3(...f.slice(1)));
       m.multiply(new THREE.Matrix4().makeRotationFromQuaternion(q).setPosition(v.x,v.y,v.z));
@@ -9472,7 +9473,16 @@ const rawContacts=physics.narrowphase.getContacts;
 physics.narrowphase.getContacts=function(p1,p2,world,result,pool,frictions,frictionPool){
   for(const eq of drivenContacts)delete eq.computeB;
   drivenContacts.length=0;
-  const pairs=[],cache=new Map();
+  const pairs=[],cache=new Map(),extents=new Map();
+  const groups=item=>{if(!cache.has(item))cache.set(item,partMatrices(item));return cache.get(item)};
+  function extent(item){
+    if(!extents.has(item)){
+      const box=new THREE.Box3();
+      for(const g of groups(item))box.union(g.bounds);
+      extents.set(item,box);
+    }
+    return extents.get(item);
+  }
   const detailed=(a,b)=>a&&b&&(a.data.type==='robot'||a.data.type==='model'||b.data.type==='robot'||b.data.type==='model')&&
     !(a.data.type==='ball'&&b.data.type==='robot'||b.data.type==='ball'&&a.data.type==='robot');
   const keep=(a,b,sa,sb)=>{
@@ -9485,7 +9495,11 @@ physics.narrowphase.getContacts=function(p1,p2,world,result,pool,frictions,frict
     const a=items[i],x=a.body;if(!x)continue;
     for(let j=0;j<i;j++){
       const b=items[j],y=b.body;if(!y||!x.mass&&!y.mass||!detailed(a,b))continue;
-      if(x.position.distanceSquared(y.position)>(x.boundingRadius+y.boundingRadius)**2)continue;
+      if(x.position.distanceSquared(y.position)>(x.boundingRadius+y.boundingRadius)**2){
+        if(!a.rt&&!b.rt)continue;
+        const robot=a.rt?a:b,other=a.rt?b:a;
+        if(other.rt?!extent(robot).intersectsBox(extent(other)):extent(robot).distanceToPoint(other.body.position)>other.body.boundingRadius)continue;
+      }
       if(a.data.type==='robot'&&b.data.type!=='robot')pairs.push([b,a]);else pairs.push([a,b]);
     }
   }
@@ -9510,7 +9524,7 @@ physics.narrowphase.getContacts=function(p1,p2,world,result,pool,frictions,frict
     const f=frictions[i];
     if(removed.has(f.bi.id+':'+f.bj.id)){frictions.splice(i,1);frictionPool.push(f)}
   }
-  const groups=item=>{if(!cache.has(item))cache.set(item,partMatrices(item));return cache.get(item)};
+  
   for(const [a,b] of pairs){
     const ba=a.body,bb=b.body;
     if(!ba.mass&&!bb.mass)continue;
@@ -9599,7 +9613,61 @@ function step(dt, pre) {
   }
 }
 
-return { U, scene, physics, chassisInertia, roadProfile, buildField, buildItems, step, setFloorTexture,
+// Sweep rigid output parts independently of the chassis. Free objects still use impulses.
+const fixedSurfaces=new WeakMap();
+function limitArm(item,port,from,to){
+  if(from===to||!item.data.model?.motion?.length)return to;
+  let targets,parts;
+  for(const ob of items){
+    const b=ob.body;
+    if(!b||b.mass||ob===item||ob.data.type==='ball')continue;
+    if(!parts)parts=partMatrices(item,port,from);
+    if(!parts.length)return to;
+    if(!parts.some(x=>{
+      const t=x.g.track,turn=Math.abs((to-from)*(t.ratio??1));
+      return t.path||x.bounds.distanceToPoint(b.position)<=b.boundingRadius+turn*(x.bounds.getSize(new THREE.Vector3()).length()+x.bounds.getCenter(new THREE.Vector3()).distanceTo(item.body.position)+Math.hypot(...t.pivot));
+    }))continue;
+    const key=[...b.position.toArray(),...b.quaternion.toArray()].join(',');
+    let entry=fixedSurfaces.get(ob);
+    if(!entry||entry.key!==key)fixedSurfaces.set(ob,entry={key,groups:partMatrices(ob)});
+    (targets??=[]).push([ob,entry.groups]);
+  }
+  if(!targets)return to;
+  const hits=(a,ob,groups)=>pairSurfaceContacts(ob,item,groups,a).length>0;
+  const direction=Math.sign(to-from),locks=item.rt.armLocks??=new Map();
+  const lock=locks.get(port);
+  const inside=targets.map(([o,g])=>hits(parts,o,g));
+  if(lock&&lock.direction===direction&&targets.some(([o],j)=>o===lock.ob&&inside[j]))return from;
+  locks.delete(port);
+  const travel=Math.max(...parts.map(({g:{track:t},bounds})=>{
+    const pivot=item.body.pointToWorldFrame(V(...t.pivot));
+    const r=bounds.getCenter(new THREE.Vector3()).distanceTo(pivot)+bounds.getSize(new THREE.Vector3()).length()/2;
+    const f=followPath(t.path,from,t.ratio),z=followPath(t.path,to,t.ratio);
+    return r*Math.abs(z[0]-f[0])+Math.hypot(z[1]-f[1],z[2]-f[2],z[3]-f[3]);
+  }));
+  const count=Math.max(1,Math.min(96,Math.ceil(travel/.025)));
+  let ok=from;
+  for(let k=1;k<=count;k++){
+    let bad=from+(to-from)*k/count;
+    const current=partMatrices(item,port,bad);
+    let blocked=false;
+    targets.forEach(([o,g],j)=>{
+      const touching=hits(current,o,g);
+      if(!inside[j]&&touching){blocked=true;locks.set(port,{direction,ob:o})}
+      if(!touching)inside[j]=false;
+    });
+    if(blocked){
+      for(let n=0;n<9;n++){
+        const mid=(ok+bad)/2,trial=partMatrices(item,port,mid);
+        if(targets.some(([o,g],j)=>!inside[j]&&hits(trial,o,g)))bad=mid;else ok=mid;
+      }
+      return ok;
+    }
+    ok=bad;
+  }
+  return to;
+}
+return { U, scene, physics, limitArm, chassisInertia, roadProfile, buildField, buildItems, step, setFloorTexture,
   get surfaces(){return statics.map(x=>x.mesh).filter(m=>m?.isMesh)}, get items() { return items; }, get floorTexture() { return floorTexture; } };
 })();
 
@@ -9801,7 +9869,7 @@ function init() {
   rebuild(); select(list[0]);
 }
 $('new').onclick = () => { init(); showToast('新規作成しました'); };
-$('play').onclick = () => { playing = true; W.items.forEach(i => i.body?.wakeUp()); };
+$('play').onclick = () => { beginPlayback(); W.items.forEach(i => i.body?.wakeUp()); };
 $('stop').onclick = () => playing = false;
 $('reset').onclick = rebuild;
 function duplicateSelected() {
@@ -9918,6 +9986,10 @@ function syncMeshes(){
     rt.meshTick=rt.tick;
   }
 }
+function beginPlayback(){
+  if(!playing){physicsClock=performance.now();acc=0;cameraSteps=0}
+  playing=true;schedulePhysics();
+}
 function schedulePhysics(fromWorker=false){
   if(!playing||physicsTimer!==null||document.hidden||runs.some(r=>r.waiting!=null))return;
   const speed=expState.running?expState.speed:1;
@@ -9939,10 +10011,12 @@ function advanceSimulation(now){
   const elapsed=Math.max(0,now-physicsClock)/1000;
   physicsClock=now;
   const speed=expState.running?expState.speed:1;
-  acc=Math.min(acc+elapsed*speed,DT*16*speed);
+  // Keep all elapsed foreground time. The work budget below only
+  // defers ticks to the next task, never changes their duration.
+  acc+=elapsed*speed;
   if(runs.some(r=>r.waiting!=null))return;
   const start=performance.now();
-  while(playing&&acc>=DT){
+  while(playing&&acc+1e-10>=DT){
     acc-=DT;steps++;dirty=true;
     W.step(DT,drive);judge(DT);
     if(expState.running)expTick(DT);
@@ -9993,11 +10067,11 @@ function loop(now) {
   if(draw){renderer.render(W.scene,camera);lastPaint=now;}
   viewChanged = false;
   }
-  frames++;
+  if(visible3D&&lastPaint===now)frames++;
   if (now - mark >= 1000) {
     const fps = frames * 1000 / (now - mark);
-    $('status').textContent = `${playing ? '物理再生中' : '停止中'}　描画 ${fps.toFixed(0)} FPS　物理 ${(steps * 1000 / (now - mark)).toFixed(0)} Hz　解像度倍率 ${ratio.toFixed(2)}`;
-    if(!isHandheld()&&drawQuality.value==='standard'){
+    $('status').textContent = `${playing ? '物理再生中' : '停止中'}　描画 ${fps.toFixed(0)} FPS　物理 ${(steps * 1000 / (now - mark)).toFixed(0)} Hz${playing&&acc>.05?'　計算待ち '+acc.toFixed(2)+'秒':''}　解像度倍率 ${ratio.toFixed(2)}`;
+    if(frames&&playing&&!isHandheld()&&drawQuality.value==='standard'){
       const next=fps<limit*.8?Math.max(1,desktopScale-.25):fps>limit*.95?Math.min(1.5,desktopScale+.25):desktopScale;
       if(next!==desktopScale){desktopScale=next;if(renderScale(vw,vh)!==ratio)resize()}
     }
@@ -10198,7 +10272,7 @@ function hingeRig(spec,unit){
     }
     world.gravity.copy(up.scale(-981));
     const h=1/480;
-    clock+=Math.min(dt,.08);
+    clock+=dt;
     const count=Math.floor(clock/h+1e-7);clock-=count*h;
     for(let k=0;k<count;k++){
       for(const {row,b,home} of bars.values()){
@@ -10565,6 +10639,8 @@ function drive(h){
           }
         }
       }
+      const safe=W.limitArm(item,p,angle,next);
+      if(safe!==next){next=safe;state.speed=0;if(rt.slew)rt.slew[p]=0;rt.armStop[p]='障害物に接触・逆転で戻す'}
       for(const l of links)poseLink(item,l,next,state.speed*extra);
       speeds[p]=state.speed;(rt.outputSpeed??={})[p]=state.speed*extra;(rt.gearPos??={})[p]=next*180/Math.PI;rt.pos[p]=rt.gearPos[p]/extra;
     }
@@ -10764,7 +10840,7 @@ function press(k){
   if(rt?.py&&rt.run?.ended&&(k==='q'||k==='e')){
     rt.py=false;rt.cmd={};rt.slew={};rt.hold={};
   }
-  keys.add(k);playing=true;
+  keys.add(k);beginPlayback();
 }
 addEventListener('keydown',e=>{ const k=e.key.toLowerCase(); if('wasdqe'.includes(k)&&k.length===1&&!e.ctrlKey&&!e.metaKey&&$('blocks').hidden&&!e.target.matches('input,select,textarea')) press(k); });
 addEventListener('keyup',e=>keys.delete(e.key.toLowerCase()));
@@ -12658,7 +12734,7 @@ function expBeginTrial(idx){
   if (expState.runPython) {
     runPy({ silent: true });
   } else {
-    playing = true;
+    beginPlayback();
     W.items.forEach(i => i.body?.wakeUp());
   }
   expUpdateStatus();
@@ -17374,7 +17450,9 @@ requestAnimationFrame(loop);
   }
 
   const drivePick=$('msMotor'),runBtn=$('msRun'),rpm=$('msRPM'),info=$('msDriveInfo');
-  let running=false,angle=0,lastTick=0,plan=[],omega=0;
+  let running=false,angle=0,lastTick=0,plan=[],omega=0,previewDebt=0;
+  function resetPreviewClock(){lastTick=performance.now();previewDebt=0}
+  document.addEventListener('visibilitychange',resetPreviewClock);
   const brake=$('msLoad'),friction=$('msFric');
   function resistance(train){
     const output=train.reduce((a,b)=>!a||b.stages>=a.stages?b:a,null);
@@ -17394,7 +17472,7 @@ requestAnimationFrame(loop);
       friction:+friction.value*(.0015+.001*shafts+.002*bearings+.003*stages),
       time:Math.min(.06,.045+.012*train.length+.025*k*k)};
   }
-  function motorStep(dt){
+  function motorStep(dt,display=true){
     const root=plan[0]?.it;
     if(!root)return;
     const [stall,free]=MOTORS[root.id==='54696'?'M':'L'];
@@ -17413,6 +17491,7 @@ requestAnimationFrame(loop);
     const drag=load.external+load.friction*(Math.abs(omega)<.005?1.25:1)+Math.max(0,-Math.sign(+rpm.value)*gravity)/load.armEff;
     const state=armDrive(stall,free*Math.PI/30,rpm.value*Math.PI/30,omega,drag,rotorJ+load.armJ,dt);
     if(running)omega=state.speed;
+    if(!display)return;
     const out=Math.round(omega*30/Math.PI*(plan.jointCount?1:load.outputRatio)*10)/10;
     $('msTorque').textContent=(running&&state.stuck?'過負荷で停止':running?(plan.jointCount?'入力 ':'入力 '+(omega*30/Math.PI).toFixed(1)+' rpm　出力 ')+out+' rpm':'試運転待機')+'　抵抗 '+(state.drag*100).toFixed(1)+' / '+(stall*100).toFixed(1)+' N·cm';
     $('msTorque').style.color=state.drag>=stall?'#fda4af':'#6ee7b7';
@@ -17454,9 +17533,9 @@ requestAnimationFrame(loop);
     return spec;
   }
   let swinging=null;
-  function swingPreview(dt,restore){
+  function swingPreview(restore){
     if(!swinging)return;
-    const poses=swinging.step(dt,{preview:angle});
+    const poses=swinging.poses;
     for(const [i,{q,shift}] of poses){
       const m=msItems[i].mesh,p=m.position.clone(),r=m.quaternion.clone();
       restore.push(()=>{m.position.copy(p);m.quaternion.copy(r);m.updateMatrixWorld(true)});
@@ -17857,17 +17936,24 @@ requestAnimationFrame(loop);
     if(running){
       swinging=hingeRig(freeSpec([plan]),.1);
       if(swinging&&plan.limits===undefined)plan.limits=travel(plan);
-    }else swinging=null;lastTick=performance.now();runBtn.textContent=running?'■ 停止':'▶ 回す';if(!running){angle=0;omega=0}speedInfo()};
+    }else swinging=null;resetPreviewClock();runBtn.textContent=running?'■ 停止':'▶ 回す';if(!running){angle=0;omega=0}speedInfo()};
   $('msReverse').onclick=()=>{rpm.value=-rpm.value;speedInfo()};
   function drivePreview(){
-    const now=performance.now();const dt=Math.min(.1,(now-lastTick)/1000);const steps=Math.max(1,Math.round(dt*240)),h=dt/steps;
-    for(let tick=0;tick<steps;tick++){motorStep(h);angle+=omega*h}
+    const now=performance.now(),h=1/240;
+    previewDebt+=Math.max(0,now-lastTick)/1000;
     lastTick=now;
     if(plan.limits===undefined)plan.limits=travel(plan);
-    if(plan.limits&&(angle<plan.limits[0]||angle>plan.limits[1])){
-      angle=Math.max(plan.limits[0],Math.min(plan.limits[1],angle));omega=0;
-      $('msTorque').textContent='接触で停止　逆転で戻す';
+    const steps=Math.min(120,Math.floor(previewDebt/h+1e-8));
+    let stopped=false;
+    for(let tick=0;tick<steps;tick++){
+      motorStep(h,tick===steps-1);angle+=omega*h;
+      if(plan.limits&&(angle<plan.limits[0]||angle>plan.limits[1])){
+        angle=Math.max(plan.limits[0],Math.min(plan.limits[1],angle));omega=0;stopped=true;
+      }
+      if(swinging)swinging.step(h,{preview:angle});
+      previewDebt-=h;
     }
+    if(stopped)$('msTorque').textContent='接触で停止　逆転で戻す';
     if(plan.limits&&!plan.jointCount){
       const degrees=a=>Math.abs(a)>1e6?'制限なし':Math.round(a*180/Math.PI)+'°';
       info.textContent='入力 '+degrees(angle)+'　可動域 '+plan.limits.map(degrees).join(' ～ ');
@@ -17893,7 +17979,7 @@ requestAnimationFrame(loop);
         check.push(it);
       }
     }
-    swingPreview(dt,restore);
+    swingPreview(restore);
     const reset=()=>restore.forEach(f=>f());
     if(!swinging&&!plan.limits&&check.some(a=>fixed.some(b=>clash(a,b)))){
       reset();running=false;angle=0;runBtn.textContent='▶ 回す';
@@ -18433,7 +18519,7 @@ requestAnimationFrame(loop);
     $('msRecall').title=buildOwner?'機体 #'+buildOwner.id+' の反映済み構成を復元':'先に機体を追加してください';
     $('msApply').textContent=buildOwner?'機体 #'+buildOwner.id+' に反映':'機体に反映';
     overlay.hidden=false;
-    msOpen=true;
+    msOpen=true;resetPreviewClock();
     resizeMs();
     updateUI();
     if(!msRaf) msRaf=requestAnimationFrame(msLoop);
