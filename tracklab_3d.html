@@ -7007,7 +7007,7 @@ return Blockly.Msg;
     <button id="msKeys" class="ms-btn">操作一覧 ?</button><button id="msRedo" class="ms-btn">↷ やり直す</button><button id="msUndo" class="ms-btn" title="元に戻す">↶ 戻す</button>
     <button id="msRealBtn" class="ms-btn primary" title="セット別の収録数を確認">収録情報</button>
     <button id="msThemeBtn" class="ms-btn" title="Studio背景の明暗を切替">暗背景</button>
-    <button type="button" id="msRecall" class="ms-btn primary" title="走行画面に反映した組み立てを読み込む">現在の機体を読み込む</button>
+    <button type="button" id="msRecover" class="ms-btn" title="旧ファイルの3D形状を内蔵部品と照合">3Dから推定</button><button type="button" id="msRecall" class="ms-btn primary" title="走行画面に反映した組み立てを読み込む">現在の機体を読み込む</button>
     <button id="msStarter" class="ms-btn" title="基本シャーシを読み込む">基本形</button>
     <button id="msClear" class="ms-btn" title="すべてのパーツを消去">全消去</button>
     <div class="ms-spacer"></div>
@@ -7019,7 +7019,7 @@ return Blockly.Msg;
     <select id="msMotor" aria-label="試運転するモーター" style="width:auto;flex:none"></select>
     <button id="msRun" class="ms-btn primary">▶ 回す</button>
     <button id="msReverse" class="ms-btn">逆転</button><span id="msCW"></span>
-    <input id="msRPM" title="大きい出力軸を正面から見て、＋は時計回り、−は反時計回り" type="range" min="-185" max="185" step="5" value="30" aria-label="回転速度 rpm" style="width:108px;flex:none">
+    <input id="msRPM" title="大きい出力軸を正面から見て、＋は時計回り、−は反時計回り" type="number" step="any" value="30" aria-label="回転速度 rpm" style="width:108px;flex:none">
     <button class="ms-btn" id="msSpatial" title="直交する2本のピンを使った自由振動の作例">立体リンク</button><button class="ms-btn" id="msChain" title="二組のリンクを連動させる作例。戻すで復元">六節リンク</button>
     <button class="ms-btn" id="msArm" title="走行用モーター2個とアーム用モーター1個。戻すで復元">アーム作例</button>
     <button class="ms-btn" id="msBevel" title="直角伝達の作例に切替。戻すで復元できます">直角ギア作例</button>
@@ -7191,10 +7191,9 @@ def _max_dps(p):
     m=_s()['motors'].get(P[_pidx(p)],())
     return m[3] if len(m)>3 else 1050
 def _percent_dps(port,value):
-    return round(_max_dps(port)*max(-100,min(100,value))/100)
+    return round(_max_dps(port)*value/100)
 def _shaft_velocity(p,v):
-    cap=_max_dps(p)
-    v=max(-cap,min(cap,v))
+    if not (-float("inf") < v < float("inf")): raise ValueError("速度は有限値で指定してください")
     motor=_s().get('motors',{}).get(P[_pidx(p)],())
     return -v if len(motor)>2 and motor[2]==-1 else v
 def _pos(p): return _get('motors',p)[0]
@@ -8155,7 +8154,7 @@ class MotorPair:
     def set_stop_action(s, action='brake'): s._stop = action
     def set_motor_rotation(s, amount, unit='cm'):
         s.cm = amount * (2.54 if unit == 'in' else 1)
-    def _v(s, v): return round(min(map(_max_dps,s.p))*max(-100,min(100,s.speed if v is None else v))/100)
+    def _v(s, v): return round(min(map(_max_dps,s.p))*(s.speed if v is None else v)/100)
     def _go(s, amount, unit, l, r):
         if unit == 'seconds':
             return _pair_drive(s.p,l,r,duration=amount*1000)
@@ -10258,7 +10257,7 @@ function linkTorque(item,links,angle){
 // referred to that shaft through the square of their angular speed ratio.
 const rotorJ=1.8e-5;
 function armDrive(stall,free,command,omega,drag,J,h){
-  const limit=Math.max(0,free*(1-drag/Math.max(stall,1e-9)));
+  const limit=Math.max(0,Math.max(free,Math.abs(command))*(1-drag/Math.max(stall,1e-9)));
   const target=Math.sign(command)*Math.min(Math.abs(command),limit);
   const time=Math.max(.001,J*free/Math.max(stall,1e-9));
   let speed=target+(omega-target)*Math.exp(-h/time);
@@ -10294,7 +10293,7 @@ function moveArm(item,p,h){
   // Closed-loop velocity demand is independent of load until the
   // requested torque exceeds the motor's torque-speed envelope.
   const cap=opp?Math.max(0,1-Math.abs(tau)/Math.max(spec.stall,1e-9)):1;
-  let target=Math.sign(cmd)*Math.min(Math.abs(cmd),cap)*spec.free;
+  let target=Math.sign(cmd)*Math.min(Math.abs(cmd),cap*Math.max(1,Math.abs(cmd)))*spec.free;
   if(!cmd&&Math.abs(tau)>spec.stall) target=Math.sign(tau);
   const I=Math.max(1e-6,(m*len*len/3+ml*len*len)/100);
   const acc=Math.max(0,spec.stall+(opp?-1:1)*Math.abs(tau))/(I+rotorJ/spec.ratio**2);
@@ -10380,9 +10379,9 @@ function tread(item,role,i,h,shape,o,n){
   let driveForce=0; a.pct=0;a.blocked=false;
   for(const {p,m} of motors){
     const load=d.model?.loads?.[p],cmd=(rt.cmd[p]||0)*Math.sign(m.ratio);
-    const target=cmd*m.free;
+    const target=cmd*m.free,available=Math.max(m.free,Math.abs(target));
     const drag=load?(load.external+load.friction*(Math.abs(a.speed)<.05?1.25:1))/Math.max(.0001,(MOTORS[d.ports[p].motor]?.[0]||.12)*d.volt/7.3):0;
-    const capacity=Math.max(0,1-Math.max(0,Math.sign(target-a.speed)*a.speed/Math.max(.001,m.free)));
+    const capacity=Math.max(0,1-Math.max(0,Math.sign(target-a.speed)*a.speed/Math.max(.001,available)));
     const gain=m.stall/r/Math.max(.001,m.free*r);
     const idle=rt.py&&!cmd&&[0,4].includes(rt.settings?.[p]?.stop);
     // Encoder feedback compensates rolling resistance, within the motor torque envelope.
@@ -10489,11 +10488,11 @@ function drive(h){
     const manual=d===selected&&!rt.py;
     const armKey=manual?(Number(keys.has('q'))-Number(keys.has('e'))):0;
     const commandFor=p=>!d.manualArm||d.manualArm===p?armKey:0;
-    if(!rt.py)for(const p in rt.arms)rt.cmd[p]=commandFor(p)*.6;
+    if(!rt.py)for(const p in rt.arms)rt.cmd[p]=commandFor(p)*(d.ports[p].keyPercent??60)/100;
     if(rt.py) control(item,h);
     else if(d===selected){
       const k=c=>keys.has(c)?1:0, f=k('w')-k('s'), t=k('d')-k('a');
-      for(const [role,v] of [['left',f+t],['right',f-t]])for(const p of allByRole(d,role)) rt.cmd[p]=Math.max(-1,Math.min(1,v))*.6;
+      for(const [role,v] of [['left',f+t],['right',f-t]])for(const p of allByRole(d,role)) rt.cmd[p]=Math.sign(v)*(d.ports[p].keyPercent??60)/100;
 
     }
     for(const [p,load] of Object.entries(d.model?.loads||{})){
@@ -10503,7 +10502,7 @@ function drive(h){
         const manualRPM=Math.abs(d.model.manualRPM??30);
         const motor=motorSpec(d,c);
         const fraction=rt.links.some(l=>l.port===p)||d.model.motion?.some(t=>t.port===p&&!t.rotor)?
-          Math.min(1,manualRPM*Math.PI/30*Math.abs(motor.ratio)/Math.max(1e-8,motor.free)):.6;
+          manualRPM*Math.PI/30*Math.abs(motor.ratio)/Math.max(1e-8,motor.free):.6;
         rt.cmd[p]=commandFor(p)*fraction;
       }
       const spec=motorSpec(d,c),free=spec.free/Math.abs(spec.ratio);
@@ -10707,7 +10706,10 @@ function wire(){
   if(['left','right','aux'].includes(c.role)){
     sel('モーター',['L','M','S','カスタム'],c.motor,v=>c.motor=v);
     if(c.motor==='カスタム'){ field('停止トルク Nm',c,'stall'); field('無負荷 rpm',c,'rpm'); }
-    box.append('速度指令 ±'+maxDps(c)+'°/秒（'+maxDps(c)/6+' rpm）');
+    box.append('100% 基準 '+maxDps(c)+'°/秒（'+maxDps(c)/6+' rpm）。100%超はシミュレーター専用');
+    if(c.role!=='aux'||!d.model?.loads?.[port]){
+      c.keyPercent??=60;field('手動速度 %',c,'keyPercent');
+    }
     box.append('大きい出力軸を正面から見て、正回転は時計回り');
     field('逆回転',c,'rev','checkbox');
     field('ギア段',c,'gears','text');
@@ -11087,7 +11089,7 @@ function control(item,h){
     if(!reached&&!correcting)v=prev+Math.max(-ramp,Math.min(ramp,v-prev));
     rt.slew[p]=v;
     if(rt.hold[p]!=null)v=Math.max(-180,Math.min(180,(rt.hold[p]-rt.pos[p])*10));
-    rt.cmd[p]=Math.max(-1,Math.min(1,v*Math.PI/180/(spec.free/Math.abs(spec.ratio))));
+    rt.cmd[p]=Number.isFinite(v)&&spec.free>0?v*Math.PI/180/(spec.free/Math.abs(spec.ratio)):0;
     if(rt.arms[p]) rt.pos[p]=rt.arms[p].angle/spec.ratio*180/Math.PI;
     else if(c.role==='aux'&&!d.model?.loads?.[p]) rt.pos[p]+=v*h;
   }
@@ -14935,7 +14937,7 @@ function blocksToPython(){
     const ports=robot()?.ports;
     header.push('_tl_caps = {'+PORTS.map(p=>'port.'+p+': '+maxDps(ports?.[p]||{})).join(', ')+'}');
     header.push('_tl_pair = [port.A, port.B]');
-    header.push('def _tl_speed(percent, p=None):\n  try:\n    percent = float(percent or 0)\n  except (TypeError, ValueError, OverflowError):\n    return 0\n  if percent != percent:\n    return 0\n  limit = min(_tl_caps[x] for x in _tl_pair) if p is None else _tl_caps[p]\n  return round(limit * max(-100, min(100, percent)) / 100)');
+    header.push('def _tl_speed(percent, p=None):\n  try:\n    percent = float(percent or 0)\n  except (TypeError, ValueError, OverflowError):\n    return 0\n  if percent != percent:\n    return 0\n  limit = min(_tl_caps[x] for x in _tl_pair) if p is None else _tl_caps[p]\n  return round(limit * percent / 100)');
     if(body.includes('_tl_setpair('))header.push('def _tl_setpair(left, right):\n  motor_pair.pair('+PAIR+', left, right)\n  _tl_pair[:] = [left, right]');
   }
   if(modules.includes('motor_pair'))header.push('motor_pair.pair('+PAIR+', port.A, port.B)');
@@ -17821,8 +17823,7 @@ requestAnimationFrame(loop);
     if(!motors.length)drivePick.add(new Option('モーターなし',''));
     drivePick.value=String((motor(picked||{})?picked:source||byUID(+prev))?.uid||motors[0]?.uid||'');
     plan=chosen||transmission(byUID(+drivePick.value));
-    const maxRPM=MOTORS[plan[0]?.it.id==='54675'?'L':'M'][1];
-    rpm.max=maxRPM;rpm.min=-maxRPM;
+    rpm.title='入力 rpm（上限なし・負の値で逆転）';
     swinging=null;
     runBtn.disabled=(!plan.length&&!freeSpec([]).bars.length)||!!plan.locked;
     speedInfo();
@@ -18251,10 +18252,159 @@ requestAnimationFrame(loop);
     builderDraft.resume();
     fitMachine();builderDraft.commit();
   }
+  // Older TrackLab models concatenate triangle streams in part order.
+  // Match distance invariants first, then verify a rigid transform in mm.
+  let partIndexCache;
+  async function recoveryIndex(){
+    if(partIndexCache)return partIndexCache;
+    const rows=[],defs=Object.values(MS_MAP),v=vec();
+    for(const [i,def] of defs.entries()){
+      if(i%24===0){$('msRecover').textContent='形状照合 '+i+'/'+defs.length;await new Promise(r=>setTimeout(r,0))}
+      const root=makePartMesh(def,def.col),xyz=[];
+      let tint=-1;
+      root.updateMatrixWorld(true);
+      root.traverse(m=>{
+        if(!m.isMesh)return;
+        const a=m.geometry.attributes.position,idx=m.geometry.index;
+        if(tint<0&&m.material.color.getHex()===colHex(def.col))tint=xyz.length/9;
+        for(let j=0;j<(idx?idx.count:a.count);j++){
+          v.fromBufferAttribute(a,idx?idx.getX(j):j).applyMatrix4(m.matrixWorld);
+          xyz.push(v.x,v.y,v.z)
+        }
+      });
+      const p=new Float32Array(xyz),n=p.length;
+      if(n<27)continue;
+      const ref=vec().fromArray(p),dx=[],samples=[];
+      for(let t=0;t<96;t++)samples.push(3*Math.floor((n/3-1)*t/95));
+      let far=0,width=0,u=0,w=0;
+      for(const j of samples){const d=v.fromArray(p,j).distanceToSquared(ref);if(d>far){far=d;u=j}}
+      const axis=vec().fromArray(p,u).sub(ref).normalize();
+      for(const j of samples){const d=v.fromArray(p,j).sub(ref).cross(axis).lengthSq();if(d>width){width=d;w=j}}
+      if(width<.01)continue;
+      for(const j of [u,w,...samples.slice(1,9)])dx.push([j,v.fromArray(p,j).distanceTo(ref)]);
+      rows.push({p,n,def,tint,u,w,dx,samples});
+    }
+    return partIndexCache=rows.sort((a,b)=>b.n-a.n)
+  }
+  function recoverTransform(row,src,k){
+    const {p,u,w,samples}=row;
+    const a=src[k],b=src[k+1],c=src[k+2];
+    for(const [j,r] of row.dx){
+      let i=k+j,x=src[i]-a,y=src[i+1]-b,z=src[i+2]-c;
+      if(Math.abs(Math.sqrt(x*x+y*y+z*z)-r*10)>1.86)return;
+    }
+    function frame(arr,start){
+      const base=vec().fromArray(arr,start),x=vec().fromArray(arr,start+u).sub(base).normalize();
+      const z=x.clone().cross(vec().fromArray(arr,start+w).sub(base)).normalize();
+      return new THREE.Matrix4().makeBasis(x,z.clone().cross(x),z);
+    }
+    const rotation=frame(src,k).multiply(frame(p,0).transpose());
+    const m=rotation.elements;
+    // Most assemblies use exact quarter turns. Remove quantisation noise.
+    if(m.every(v=>Math.abs(v-Math.round(v))<.032))for(let i=0;i<16;i++)m[i]=Math.round(m[i]);
+    const q=new THREE.Quaternion().setFromRotationMatrix(rotation).normalize();
+    const pos=vec(),tmp=vec(),center=vec(),dest=vec();
+    for(const j of samples){center.add(tmp.fromArray(p,j));dest.add(tmp.fromArray(src,k+j))}
+    center.multiplyScalar(1/samples.length);dest.multiplyScalar(.1/samples.length);
+    if(m.some(v=>Math.abs(v-Math.round(v))>.00001)){
+      const r=vec(),t=vec(),turn=vec(),dq=new THREE.Quaternion();
+      for(let n=0;n<14;n++){
+        turn.set(0,0,0);let inertia=0;
+        for(const j of samples){
+          r.fromArray(p,j).sub(center).applyQuaternion(q);t.fromArray(src,k+j).multiplyScalar(.1).sub(dest);
+          inertia+=r.lengthSq();turn.add(r.cross(t))
+        }
+        const angle=turn.length()/Math.max(inertia,1e-9);if(angle<1e-7)break;
+        q.premultiply(dq.setFromAxisAngle(turn.normalize(),angle)).normalize()
+      }
+    }
+    pos.copy(dest).sub(center.applyQuaternion(q));
+    let sum=0;
+    for(const j of samples){
+      const d=tmp.fromArray(p,j).applyQuaternion(q).add(pos).distanceTo(dest.fromArray(src,k+j).multiplyScalar(.1));
+      if(d>.32)return;sum+=d*d
+    }
+    if(sum/samples.length>.0144)return;
+    return {pos:pos.toArray(),rot:new THREE.Euler().setFromQuaternion(q,'XYZ').toArray().slice(0,3)}
+  }
+  function inferSockets(parts){
+    const saved=msItems,old=joints;
+    try{
+      msItems=parts.map((s,i)=>{
+        const mesh=new THREE.Object3D();mesh.position.fromArray(s.pos);mesh.rotation.set(...s.rot);
+        return {...s,mesh,uid:i+1}
+      });joints=[];
+      const all=msItems.flatMap(globalPorts),holes=all.filter(p=>!p.male),options=[];
+      for(const p of all)if(p.male)for(const h of holes){
+        if(p.it===h.it||!compatible(p,h)||p.n.dot(h.n)>-.999)continue;
+        const d=p.p.clone().sub(h.p),depth=d.dot(p.n);
+        if(d.cross(p.n).length()>(h.kind==='round'?.48:.2))continue;
+        if(p.fit){if(Math.abs(depth-4)>.25&&Math.abs(depth)>.25)continue}
+        else if(depth<2.45||depth>p.reach+.16)continue;
+        const dot=Math.abs(p.tangent.dot(h.tangent));
+        if(h.kind==='cross'&&dot>.02&&dot<.9998)continue;
+        options.push({p,h,depth:p.fit?4:Math.abs(depth-Math.round(depth))<.14?Math.round(depth):Math.round(depth*10)/10})
+      }
+      for(const {p,h,depth} of options.sort((a,b)=>b.depth-a.depth)){
+        if(!openPort(p)||!openPort(h)||depth>maxDepth(p,h)+(p.kind==='pin'&&h.kind==='round'?.45:.12))continue;
+        joints.push({rod:p.it.uid,body:h.it.uid,tip:p.index,slot:h.index,depth:Math.min(depth,maxDepth(p,h))})
+      }
+      return joints.map(j=>({...j,rod:j.rod-1,body:j.body-1}))
+    }finally{msItems=saved;joints=old}
+  }
+  async function estimateBuild(owner){
+    const model=owner.model,src=model.p,rows=await recoveryIndex(),items=[];
+    const hints=new Map((owner.chassis?.casters||[]).filter(a=>a[6]).map(a=>[a[5],a[6]]));
+    let skipped=0,last=performance.now();
+    for(let k=0;k+8<src.length;){
+      if(performance.now()-last>50){
+        $('msRecover').textContent='推定中 '+Math.floor(100*k/src.length)+'%';
+        await new Promise(r=>setTimeout(r,0));last=performance.now()
+      }
+      let hit=false;
+      const hint=skipped?null:hints.get(items.length);
+      const preferred=hint&&rows.find(r=>r.def.name===hint);
+      for(const row of preferred?[preferred,...rows]:rows){
+        if(k+row.n>src.length)continue;
+        const pose=recoverTransform(row,src,k);if(!pose)continue;
+        const col=MS_COLORS.find(c=>colHex(c)===model.c?.[k/9+row.tint])??row.def.col;
+        const same=rows.find(v=>v.n===row.n&&v.def.id!==row.def.id&&v.def.col===col&&v.def.k===row.def.k&&recoverTransform(v,src,k));
+        const id=!preferred&&col!==row.def.col&&same?same.def.id:row.def.id;
+        items.push({...pose,id,col,ground:false,support:''});
+        k+=row.n;hit=true;break
+      }
+      if(!hit){skipped+=9;k+=9}
+    }
+    if(!items.length)return null;
+    // The saved geometry is relative to the chassis centre of mass.
+    const center=model.balance?.builderCenter||[0,Math.max(20,model.box?.[1]/2||0),0];
+    for(const it of items)it.pos=it.pos.map((x,k)=>Math.round((x+center[k])*100)/100);
+    return {items,links:inferSockets(items),selected:0,controls:{msRPM:model.manualRPM??30},coverage:100*(1-skipped/src.length)}
+  }
+  async function recoverRobot(){
+    const owner=buildOwner,button=$('msRecover');
+    if(!owner?.model?.p?.length){showToast('選択した機体に推定用の3Dモデルがありません');return}
+    if(button.disabled)return;
+    button.disabled=true;
+    try{
+      const data=await estimateBuild(owner);
+      if(!msOpen||owner!==buildOwner)return;
+      if(!data){showToast('内蔵部品と一致する形状がありません。編集中の内容は保持しました。',6000);return}
+      if(!confirm('機体 #'+owner.id+' の3Dモデルから '+data.items.length+' 部品、'+data.links.length+' 接続を推定しました。三角形の照合率 '+data.coverage.toFixed(1)+'%。\n一致しない形状は除外されます。向き・接続・色を確認してから反映してください。\n下書きを置き換えますか？ 「戻す」で復元できます。'))return;
+      if(drag)abortAssemblyDrag();
+      redoStack=[];msUndoStack.push(builderDraft.read());if(msUndoStack.length>30)msUndoStack.shift();
+      loadAssembly(data);
+      showToast('推定結果を読み込みました。走行用の機体はまだ変更していません。',5000)
+    }catch(err){console.error(err);showToast('推定に失敗しました。'+err.message,6000)}
+    finally{button.disabled=false;button.textContent='3Dから推定'}
+  }
+  $('msRecover').onclick=recoverRobot;
+
   $('msRecall').onclick=()=>{
     const owner=buildOwner,data=owner?.appliedBuilder;
     if(!owner||!list.includes(owner)){showToast('走行画面で機体を選択してください');return}
     if(!data?.items?.length){
+      if(owner.model?.p?.length)return recoverRobot();
       showToast('機体 #'+owner.id+' には反映済みの部品データがありません。ビルダーで「機体に反映」すると記録されます。',5500);return
     }
     if(drag)abortAssemblyDrag();
