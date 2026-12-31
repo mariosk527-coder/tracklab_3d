@@ -8617,7 +8617,7 @@ physics.solver.solve=function(dt,world){
   }
   return rigidSolve.call(this,dt,world);
 };
-// TrackLab tires have four regular 32-sided rings. Their projection extrema
+// TrackLab tires have four regular rings of equal resolution. Their projection extrema
 // lie at the two vertices bordering the local direction and its opposite.
 const tireProjections=new WeakMap();
 const genericProjection=CANNON.ConvexPolyhedron.project;
@@ -8626,11 +8626,12 @@ CANNON.ConvexPolyhedron.project=function(shape,axis,pos,quat,out){
   const sectors=tireProjections.get(shape);
   if(!sectors)return genericProjection(shape,axis,pos,quat,out);
   CANNON.Transform.vectorToLocalFrame(pos,quat,axis,tireAxis);
-  const sector=Math.floor(Math.atan2(tireAxis.y,tireAxis.x)*(16/Math.PI))&31;
+  const sector=Math.floor(Math.atan2(tireAxis.y,tireAxis.x)*sectors.length/(2*Math.PI))&(sectors.length-1);
   return genericProjection(sectors[sector],axis,pos,quat,out);
 };
 function tire(r,width){
-  const verts=[],faces=[],n=32,edge=Math.min(width*.16,r*.09);
+  const large=Math.abs(r-.44)<.004&&Math.abs(width-.14)<.004;
+  const verts=[],faces=[],n=large?64:32,edge=large?.003:Math.min(width*.16,r*.09);
   const rings=[[-width/2,r-edge],[-width/2+edge,r],[width/2-edge,r],[width/2,r-edge]];
   for(const [z,rad] of rings)for(let j=0;j<n;j++){
     const a=j*Math.PI*2/n;verts.push(V(rad*Math.cos(a),rad*Math.sin(a),z));
@@ -8643,10 +8644,13 @@ function tire(r,width){
   tireProjections.set(shape,Array.from({length:n},(_,sector)=>{
     const vertices=[];
     for(let base=0;base<verts.length;base+=n)
-      for(const step of [0,1,16,17])vertices.push(verts[base+((sector+step)&31)]);
+      for(const step of [0,1,n/2,n/2+1])vertices.push(verts[base+((sector+step)%n)]);
     return {vertices};
   }));
-  return Object.assign(shape,{collisionFilterGroup:16,radius:r,width,spring:2300*(width/.14)*Math.sqrt(.28/r),limit:r*.13,relax:2.2});
+  // Estimate stiffness from contact length at equal indentation. For
+  // 49295, the compliant tread is ~3.8 mm thick, not the full radius.
+  const spring=2300*(width/.14)*(large?Math.sqrt(r/.28):Math.sqrt(.28/r));
+  return Object.assign(shape,{collisionFilterGroup:16,radius:r,width,spring,limit:large?.038*.30:r*.13,relax:2.2});
 }
 
 
@@ -8894,6 +8898,107 @@ function makeRobot(body, data) {
   return g;
 }
 
+function competitionShape(data,b,w,h,d){
+ const root=new THREE.Group(),f=data.fig;
+ function piece(x,y,z,a,c,e,kind='box'){
+  const r=Math.min(a*w,e*d)/2,H=c*h,P=V(x*w,y*h,z*d);
+  const m=mesh(kind==='box'?new THREE.BoxGeometry(a*w,H,e*d):new THREE.CylinderGeometry(kind==='cone'?r*.13:r,r,H,kind==='pyramid'?4:16),0xffffff);
+  m.position.copy(P);root.add(m);
+  b.addShape(kind==='box'?new CANNON.Box(V(a*w/2,H/2,e*d/2)):new CANNON.Cylinder(kind==='cone'||kind==='pyramid'?r*.13:r,r,H,kind==='pyramid'?4:12),P);
+ }
+ const mid=(y,a,c,e=a,k='box')=>piece(0,y,0,a,c,e,k);
+ switch(f){
+ case 'payload':
+  mid(-.17,1,.66);
+  for(let j=0;j<4;j++){
+   const angle=j*Math.PI/2;
+   piece(.425*Math.cos(angle),.32,.425*Math.sin(angle),j%2?.67:.15,.36,j%2?.15:.67);
+   root.children.at(-1).userData.tint=[0x189650,0xdc3434,0x2678df,0xffcf17][j]
+  }break;
+ case 'sample':
+  mid(-.35,1,.3);for(const k of [-1,1])piece(.37*k,.11,0,.16,.62,.19);
+  mid(.45,.91,.1,.2);break;
+ case 'tray':case 'bowl':
+  mid(-.45,1,.1);
+  for(const s of [-1,1]){piece(.47*s,.05,0,.06,.9,1);piece(0,.05,.465*s,.88,.9,.07)}break;
+ case 'person':mid(-.14,.73,.72,.64);mid(.36,.62,.28,.62,'round');for(const s of [-1,1])piece(s*.43,-.02,0,.14,.46,.3);break;
+ case 'sat':case 'drone':mid(0,.45,.75,.47);for(const s of [-1,1])piece(.36*s,0,0,.27,.15,.88);mid(.43,.22,.14,.22,'round');break;
+ case 'rocket':case 'nose':case 'roof':case 'cone':mid(-.44,1,.12);mid(0,.91,.76,.91,f==='rocket'?'round':'cone');mid(.44,.3,.12,.3,'cone');break;
+ case 'cable':case 'instrument':case 'tool':mid(-.32,1,.36,.7);mid(.09,.27,.5,.3);mid(.41,.54,.18,.5);break;
+ case 'note':case 'mic':mid(-.39,1,.22,1,'round');piece(.25,.02,0,.19,.63,.23);mid(.39,.76,.22,.7,'round');break;
+ case 'speaker':case 'tower':case 'sign':mid(0,.82,.82,.86);for(let y of [-.45,.45])mid(y,1,.1);break;
+ case 'bolt':case 'tank':case 'urn':mid(-.09,.86,.82,.86,'round');mid(.41,.55,.18,.55,'round');break;
+ case 'tile':mid(-.08,1,.84);for(let x of [-.25,.25])for(let z of [-.25,.25])piece(x,.42,z,.26,.16,.26,'round');break;
+ case 'rock':mid(-.17,.95,.66,.88);mid(.28,.6,.24,.65);break;
+ case 'tube':mid(0,1,1,1,'round');break;
+ case 'pyramid':
+  for(let k=0;k<6;k++)mid((k+.5)/6-.5,1-k/6,1/6,1-k/6);break;
+ default:mid(0,1,1,1);
+ }
+ return root
+}
+const eventJoints=[],guides=[],centerBalls=[];
+function checkCenter(){
+ for(const b of centerBalls){
+  if(b.released)continue;
+  if(physics.contacts.some(c=>{let t=c.bi===b?c.bj:c.bj===b?c.bi:null;return t?.mass>0})){
+   b.released=true;continue;
+  }
+  b.position.set(0,.7,0);b.velocity.setZero();b.angularVelocity.setZero();b.aabbNeedsUpdate=true;
+ }
+}
+function clearEventJoints(){
+ for(const [joint,anchor] of eventJoints){physics.removeConstraint(joint);physics.removeBody(anchor)}
+ eventJoints.length=guides.length=centerBalls.length=0;
+}
+function mountEventParts(){
+ for(const {data:t,body:b} of items){
+  if(b&&t.centerBall&&t.type==='ball')centerBalls.push(b);
+  if(!b||t.type!=='block'||b.mass===0)continue;
+  if(t.pin?.length===2&&t.pin.every(v=>Array.isArray(v)&&v.length===3&&v.every(Number.isFinite))){
+   const axis=V(...t.pin[0]),pivot=V(...t.pin[1]).scale(.01);
+   const anchor=new CANNON.Body({mass:0,position:b.pointToWorldFrame(pivot)});
+   physics.addBody(anchor);
+   const hinge=new CANNON.HingeConstraint(anchor,b,{axisA:b.vectorToWorldFrame(axis),axisB:axis,pivotB:pivot,collideConnected:false});
+   physics.addConstraint(hinge);eventJoints.push([hinge,anchor]);
+   b.angularDamping=.96;
+  }
+  if(t.rail){b.angularFactor.set(0,0,0);guides.push([b,b.position.clone(),t.rail==='gate'?V(1,0,0):t.rail==='x'?V(1,0,0):V(-.33,0,-.944)])}
+ }
+}
+function latchFlags(){
+ let left=false;
+ for(const [joint,anchor] of eventJoints){
+  const b=joint.bodyB,t=b.simItem.data;
+  if(!t.flag)continue;
+  if(!b.latched&&(t.flag===1||left)&&Math.abs(b.quaternion.z)<.135)b.latched=true;
+  if(t.flag===1)left=b.latched;
+  if(b.latched||t.flag===2&&!left){
+   const q=b.quaternion;q.setFromAxisAngle(V(0,0,1),b.latched?0:-Math.PI/2);
+   b.position.copy(anchor.position.vsub(q.vmult(V(0,-.45,0))));
+   b.angularVelocity.setZero();b.velocity.setZero();b.aabbNeedsUpdate=true
+  }
+ }
+}
+function constrainGuides(){
+ for(const [b,p,u] of guides){
+  const gate=b.simItem.data.rail==='gate';
+  const s=Math.max(0,Math.min(gate?.55:u.x===1?1:5.5,b.position.vsub(p).dot(u)));
+  if(gate){
+   for(const o of items)if(o.body?.pushTicks>0){
+    o.body.pushTicks--;
+    if(o.body.position.z< -2.98)o.body.velocity.z=6
+   }
+   if(s>.23&&!b.opened){
+    b.opened=true;
+    const tank=items.find(o=>o.data.water&&!o.body.dispensed&&o.body.position.y<.52&&o.body.position.z< -3);
+    if(tank){tank.body.dispensed=true;tank.body.wakeUp();tank.body.velocity.z=7;tank.body.pushTicks=24}
+   }else if(s<.09)b.opened=false
+  }
+  b.position.copy(p.vadd(u.scale(s)));b.velocity.copy(u.scale(b.velocity.dot(u)));b.aabbNeedsUpdate=true;
+ }
+}
+
 function makeItem(data) {
   const [w, h, d] = data.size.map(n => n / U);
   const isZone = data.type === 'zone';
@@ -8904,6 +9009,7 @@ function makeItem(data) {
   });
   let m;
   if (data.type === 'robot') m = makeRobot(body, data);
+  else if(data.type==='block'&&data.fig)m=competitionShape(data,body,w,h,d);
   else if (data.type === 'model') { m = modelMesh(data.model, data.size); body.addShape(new CANNON.Box(V(w / 2, h / 2, d / 2))); }
   else if (data.type === 'ball') { m = mesh(new THREE.SphereGeometry(w / 2, 32, 20), 0xd9363e); body.addShape(new CANNON.Sphere(w / 2)); }
   else if (data.type === 'cylinder') { m = mesh(new THREE.CylinderGeometry(w / 2, w / 2, h, 24), 0x2e9e5b); body.addShape(new CANNON.Cylinder(w / 2, w / 2, h, 16)); }
@@ -8938,7 +9044,7 @@ function makeItem(data) {
   }
   if(data.type==='ball'){body.shapes[0].fieldBall=true;body.shapes[0].collisionFilterGroup=32;}
   if(data.type==='robot'&&data.chassis?.autoFloor&&data.model?.p?.length)body.shapes[0].builderData=data;
-  decorate(m, data);
+  decorate(m, data);if(data.fig==='payload')m.traverse(o=>{if(o.userData.tint)o.material.color.set(o.userData.tint)});
   m.position.set(...data.pos.map(n => n / U));
   m.rotation.set(...data.rot.map(THREE.MathUtils.degToRad));
   if (body) { body.position.copy(m.position); body.quaternion.copy(m.quaternion); physics.addBody(body); }
@@ -8951,8 +9057,9 @@ function makeItem(data) {
 }
 
 function buildItems(list) {
+  clearEventJoints();
   for (const i of items) { dispose(i.mesh); if (i.body) physics.removeBody(i.body); }
-  items = list.map(makeItem);
+  items = list.map(makeItem);mountEventParts();
   // Prepare local geometry once, before the first contact. Reuse across resets.
   for(const item of items)if(item.body&&(item.data.model||item.data.type==='robot')){
     for(const g of wallSurface(item))surfaceTree(g);
@@ -9319,10 +9426,29 @@ function pairSurfaceContacts(a,b,ma,mb){
   return contacts;
 }
 // Relative velocity of a moving surface at the contact, in world units/s.
+// Preserve the tire's spring and rolling traction for mesh contacts on
+// the outside of the tread. Spokes and sidewalls remain rigid contacts.
+function rollingContact(item,part,p,n){
+  const d=item.data,b=item.body;
+  if(!item.rt||!d.model?.treads||!d.chassis)return null;
+  const begin=part.g.first;
+  const i=d.model.treads.findIndex(span=>span&&begin>=span[0]&&begin<span[1]);
+  if(i<0||i>1)return null;
+  const tire=b.shapes[i+1],center=b.shapeOffsets[i+1];
+  if(!tire?.spring||!center)return null;
+  const local=b.pointToLocalFrame(V(p.x,p.y,p.z)).vsub(center);
+  const r=Math.hypot(local.x,local.y);
+  if(r<tire.radius-Math.min(.038,.14*tire.radius))return null;
+  const normal=b.vectorToLocalFrame(V(n.x,n.y,n.z));
+  if(Math.abs(normal.x*local.x+normal.y*local.y)<.6*r)return null;
+  return tire
+}
 function movingSurfaceVelocity(item,part,point){
   const t=part.g.track,rt=item.rt;
   if(!rt||!t||t.flex||t.rotor||item.data.ports[t.port]?.role!=='aux')return V(0,0,0);
-  const speed=rt.speeds?.[t.port]||0;
+  // The encoder and motor are upstream of user-defined stages. The
+  // motion track contains only the stages built from actual parts.
+  const speed=rt.outputSpeed?.[t.port]??rt.speeds?.[t.port]??0;
   if(!speed)return V(0,0,0);
   const rad=armPosition(rt,t.port)*Math.PI/180;
   const f=followPath(t.path,rad,t.ratio),g=followPath(t.path,rad+speed*.001,t.ratio),b=item.body;
@@ -9382,7 +9508,8 @@ physics.narrowphase.getContacts=function(p1,p2,world,result,pool,frictions,frict
     for(const {p,n,depth,ma,mb} of contacts){
       if((ba.terrain||bb.terrain)&&Math.abs(n.y)>.65&&(a.data.chassis?.autoFloor||b.data.chassis?.autoFloor)&&
          result.some(c=>((c.bi===ba&&c.bj===bb)||(c.bi===bb&&c.bj===ba))&&Math.abs(c.ni.y)>.65))continue;
-      const eq=this.createContactEquation(ba,bb,ba.shapes[0],bb.shapes[0]);
+      const wheelA=rollingContact(a,ma,p,n),wheelB=rollingContact(b,mb,p,n);
+      const eq=this.createContactEquation(ba,bb,wheelA||ba.shapes[0],wheelB||bb.shapes[0]);
       eq.ni.copy(n);
       eq.ri.set(p.x-ba.position.x+n.x*depth/2,p.y-ba.position.y+n.y*depth/2,p.z-ba.position.z+n.z*depth/2);
       eq.rj.set(p.x-bb.position.x-n.x*depth/2,p.y-bb.position.y-n.y*depth/2,p.z-bb.position.z-n.z*depth/2);
@@ -9393,7 +9520,7 @@ physics.narrowphase.getContacts=function(p1,p2,world,result,pool,frictions,frict
         drivenContacts.push(eq);
       }
       result.push(eq);
-      this.createFrictionEquationsFromContact(eq,frictions);
+      if(!wheelA&&!wheelB)this.createFrictionEquationsFromContact(eq,frictions);
     }
   }
 };
@@ -9446,7 +9573,7 @@ function guardWalls(b){
 }
 function step(dt, pre) {
   const balls=items.filter(i=>i.data.type==='ball'&&i.body.mass>0).map(i=>i.body);
-  for (let n = 0; n < 4; n++) { pre(dt / 4); for(const i of items)if(i.rt)updateTips(i); physics.step(dt / 4);
+  for (let n = 0; n < 4; n++) { pre(dt / 4); for(const i of items)if(i.rt)updateTips(i); physics.step(dt / 4);if(guides.length)constrainGuides();if(centerBalls.length)checkCenter();if(eventJoints.length)latchFlags();
     for(const i of items)if(i.rt){
       if(balls.length)resolveBars(i,balls,dt/4);
       if(fieldStops.length)robotWallContacts(i);
@@ -10163,7 +10290,10 @@ function moveArm(item,p,h){
   const dist=mt?(m*len/2+ml*len)/mt:len/2, F=vec([0,-98.1*mt,0]);
   const tau=b.vectorToWorldFrame(dir.scale(dist)).cross(F).dot(b.vectorToWorldFrame(axis))/100;
   const cmd=(item.rt.cmd[p]??0)*Math.sign(spec.ratio), opp=cmd*tau<0;
-  let target=cmd*spec.free*(opp?Math.max(0,1-Math.abs(tau)/spec.stall):1);
+  // Closed-loop velocity demand is independent of load until the
+  // requested torque exceeds the motor's torque-speed envelope.
+  const cap=opp?Math.max(0,1-Math.abs(tau)/Math.max(spec.stall,1e-9)):1;
+  let target=Math.sign(cmd)*Math.min(Math.abs(cmd),cap)*spec.free;
   if(!cmd&&Math.abs(tau)>spec.stall) target=Math.sign(tau);
   const I=Math.max(1e-6,(m*len*len/3+ml*len*len)/100);
   const acc=Math.max(0,spec.stall+(opp?-1:1)*Math.abs(tau))/(I+rotorJ/spec.ratio**2);
@@ -10370,7 +10500,9 @@ function drive(h){
       if(c.role!=='aux'||rt.arms[p])continue;
       if(!rt.py){
         const manualRPM=Math.abs(d.model.manualRPM??30);
-        const fraction=rt.links.some(l=>l.port===p)?Math.min(1,manualRPM*6/maxDps(c)):.6;
+        const motor=motorSpec(d,c);
+        const fraction=rt.links.some(l=>l.port===p)||d.model.motion?.some(t=>t.port===p&&!t.rotor)?
+          Math.min(1,manualRPM*Math.PI/30*Math.abs(motor.ratio)/Math.max(1e-8,motor.free)):.6;
         rt.cmd[p]=commandFor(p)*fraction;
       }
       const spec=motorSpec(d,c),free=spec.free/Math.abs(spec.ratio);
@@ -10422,7 +10554,7 @@ function drive(h){
         }
       }
       for(const l of links)poseLink(item,l,next,state.speed*extra);
-      speeds[p]=state.speed;(rt.gearPos??={})[p]=next*180/Math.PI;rt.pos[p]=rt.gearPos[p]/extra;
+      speeds[p]=state.speed;(rt.outputSpeed??={})[p]=state.speed*extra;(rt.gearPos??={})[p]=next*180/Math.PI;rt.pos[p]=rt.gearPos[p]/extra;
     }
     ['left','right'].forEach((role,i)=>{
       const shape=b.shapes[i+1];
@@ -11949,11 +12081,357 @@ function calcWroRs(){
   const verdict=ownScore<oppScore?'勝':ownScore>oppScore?'負':'引分';
   return {left:side.left,right:side.right,leftScore,rightScore,own,opp,ownScore,oppScore,out,verdict,ownLabel:isLeft?'左':'右',oppLabel:isLeft?'右':'左'};
 }
+function hasEvent(){return rules.versionW===2&&Number.isInteger(rules.event)&&rules.event>=0&&rules.event<16}
+function eventMat(img){
+ if(!img||!hasEvent()||rules.event!==8||!Array.isArray(rules.pattern)||rules.pattern.length!==12)return img;
+ const c=document.createElement('canvas');c.width=img.width;c.height=img.height;
+ const g=c.getContext('2d');g.drawImage(img,0,0);
+ g.scale(c.width/2362,c.height/1143);
+ rules.pattern.forEach((color,k)=>{
+  g.fillStyle=/^#[0-9a-f]{6}$/i.test(color)?color:'#777';
+  g.fillRect(1077+k%4*52,361.5+Math.floor(k/4)*54,52,54);
+ });
+ return c
+}
+function eventDraw(){
+ if(!hasEvent())return;
+ playing=false;stopPy();
+ const e=rules.event,all=list.filter(d=>d.wid),get=n=>all.find(d=>d.wid===n);
+ const mix=a=>{for(let i=a.length-1;i;i--){let j=Math.floor(Math.random()*(i+1));[a[i],a[j]]=[a[j],a[i]]}return a};
+ function swap(ids,pos){let ds=ids.map(get).filter(Boolean),ps=mix(pos||ds.map(d=>d.pos.slice()));ds.forEach((d,k)=>d.pos=ps[k])}
+ if(e===0)swap([1,3,5,7],Array.from({length:5},(_,i)=>[-492+168*i,26,463]));
+ if(e===1)swap([3,5,7,9],Array.from({length:6},(_,i)=>[-133,34,-256+95*i]));
+ if(e===2){
+  const bolts=[5,7,9,11].map(get).filter(Boolean),targets=mix(bolts.map(o=>o.target));
+  bolts.forEach((o,k)=>{o.target=targets[k];let m=all.find(t=>t.marker&&t.marker!==13&&Math.abs(t.pos[0]-o.target[0])===55&&t.pos[2]===o.target[1]);if(m)m.color=o.color});
+  let m=all.find(t=>t.marker===13);rules.orientation=Math.floor(Math.random()*4);if(m&&bolts.length===4)m.color=bolts[rules.orientation].color
+ }
+ if(e===6)swap([1,3,5,7]);
+ if(e===7){
+  const colors=mix(['#dc3434','#189650','#282931','#2678df','#ffcf17']);
+  [9,11,13,15].forEach((id,k)=>{const d=get(id);if(!d)return;
+   d.color=colors[k];d.target=[[-172,-39,94,226,359][['#dc3434','#189650','#282931','#2678df','#ffcf17'].indexOf(d.color)],-503,60,60]
+  });let spots=[];
+  for(let z=-130;z<=130;z+=38)for(let x=770;x<=1040;x+=39)if(x<1010||Math.abs(z)>100)spots.push([x,9,z]);
+  swap(Array.from({length:10},(_,k)=>25+k),spots)
+ }
+ if(e===8){
+  for(let k=0;k<4;k++){const ps=[];for(let x=1000;x<=1120;x+=30)for(let z=-75;z<=75;z+=30)ps.push([x,10,[374,-129,118,-382][k]+z]);swap(Array.from({length:10},(_,j)=>k*20+2*j+1),ps)}
+  rules.pattern=mix(all.filter(d=>d.fig==='tile').map(d=>d.color)).slice(0,12);if(image)setImage(eventMat(image))
+ }
+ if(e===3||e===9){
+  let row=Math.floor(Math.random()*4);
+  const ps=[-354,-108,212,448].map(z=>[Math.random()<.5?513:663,z]);
+  ps.push([1176-ps[row][0],ps[row][1]]);
+  for(const side of [-1,1]){
+   all.filter(d=>d.type==='ball'&&!d.centerBall&&d.pos[0]*side>0).forEach((d,k)=>{
+    if(k<5){d.pos=[side*ps[k][0],20,side*ps[k][1]];d.color=k===4?'#a03fbc':'#ff9500'}
+   })
+  }
+ }
+ if([4,5,10,11].includes(e)){
+  rules.direction=Math.random()<.5?1:-1;
+  if(e%2===0){
+   let [l,r,t,b]=Array.from({length:4},()=>Math.random()<.5?500:900);
+   const boxes=[[(r-l)/2,50,-t,l+r,100,20],[(r-l)/2,50,b,l+r,100,20],[-l,50,(b-t)/2,20,100,t+b-20],[r,50,(b-t)/2,20,100,t+b-20]];
+   boxes.forEach((v,k)=>{const d=get(k+1);if(d){d.pos=v.slice(0,3);d.size=v.slice(3)}})
+   rules.startSide=Math.floor(Math.random()*4)
+  }else{
+   const pick=Math.floor(Math.random()*4),start=rules.startSide=Math.floor(Math.random()*4);
+   const first=Math.random()<.5?8:9,deck=mix(Array.from({length:36},(_,k)=>k).filter(v=>v!==first));
+   const proto=all.find(d=>d.fig==='sign'),car=list.find(d=>d.type==='robot');
+   let nid=Math.max(...list.map(d=>d.id))+1;
+   const length=Math.max(80,Math.min(330,car?.size[0]||210))*1.5;
+   const rot=(side,x,z)=>[[x,z],[-z,x],[-x,-z],[z,-x]][side];
+   rules.cards=[];
+   if(proto){
+    list=list.filter(d=>d.fig!=='sign');
+    for(let r=0;r<4;r++){
+     const side=(pick+r)%4,n=r===0?first:deck.pop();
+     rules.cards[side]=n+1;
+     const xs=n<12?[(n%6)>>1]:[0,2],depth=n<12?[+(n>=6)]:[[1,0],[0,1],[0,0],[1,1]][Math.floor((n-12)/6)];
+     xs.forEach((col,j)=>{
+      const green=n<12?n%2===0:(j===0?'GGRGRR':'GRGRGR')[n%6]==='G';
+      const [x,z]=rot(side,(1-col)*500,-(side===start||!depth[j]?900:1100));
+      list.push({...proto,wid:100+side*2+j,id:nid++,pos:[x,50,z],color:green?'#189650':'#dc3434'})
+     })
+    }
+   }
+   for(let k of [9,10]){let d=get(k);if(!d)continue;const [x,z]=rot(start,(k===9?-1:1)*(length/2+10),-1400);d.pos=[x,50,z];d.size=start%2?[200,100,20]:[20,100,200]}
+   const [px,pz]=rot(start,0,-1400);rules.park=[px,pz,...(start%2?[200,length]:[length,200])]
+  }
+ }
+ if(e>=12){
+  const slots=all.filter(d=>d.slot),order=mix([1,2,3,4,5,6,7,8,9]).slice(0,5);
+  rules.orders=order;rules.station=Math.random()<.5?-1:1;
+  if(e===12||e===15)slots.forEach((d,k)=>{
+   d.slot=e===12?order[k]:1+3*k+Math.floor(Math.random()*3);
+   d.pos=[-14+315*((d.slot-1)%3),250,520-520*Math.floor((d.slot-1)/3)]
+  });
+  if(e===13||e===14){
+   const proto=all.find(d=>d.dot);let id=Math.max(...list.map(d=>d.id));
+   list=list.filter(d=>!d.dot);
+   if(proto)order.forEach((v,k)=>{for(let j=0;j<v;j++)list.push({...proto,id:++id,wid:1000+10*k+j,pos:[-1045+30*(j%3-1),1.5,[934,775,616,-616,-775][k]+22*(Math.floor(j/3)-1)]})})
+  }
+  const side=Math.random()<.5?1:-1;
+  for(const d of all.filter(d=>d.fig==='cone'))d.pos[2]=side*(Math.abs(d.pos[2])>500?775:-260);
+  const cargo=mix(['tube','tube','brick','brick','pyramid','pyramid']);
+  for(const d of all.filter(d=>d.cargo!=null))d.fig=cargo.pop()
+ }
+ rules.draw=(rules.draw||0)+1;nextId=Math.max(0,...list.map(d=>d.id))+1;select(null);rebuild();refresh();rulePanel()
+}
+function eventScore(dt){
+ const e=rules.event,m=match,state=m.run??={lines:[],warnings:new Set(),count:0,held:[0,0]},s=state;
+ const robots=W.items.filter(i=>i.data.type==='robot'&&i.body),car=robots[0];
+ const items=W.items.filter(i=>i.data.wid&&i.body),map=new Map(items.map(i=>[i.data.wid,i])),get=n=>map.get(n);
+ const lines=[],add=(label,v)=>{if(v)lines.push([label,v])},warn=t=>s.warnings.add(t);
+ const pos=o=>o.body.position,xyz=o=>[pos(o).x*100,pos(o).y*100,pos(o).z*100];
+ const up=o=>o.body.quaternion,vertical=o=>1-2*(up(o).x**2+up(o).z**2)>.975;
+ const stable=o=>o.body.velocity.lengthSquared()<.01&&o.body.angularVelocity.lengthSquared()<.12;
+ function box(o){
+  const [x,y,z]=xyz(o),[w,h,d]=o.data.size,q=new THREE.Matrix4().makeRotationFromQuaternion(new THREE.Quaternion().copy(up(o))).elements;
+  let a=k=>(Math.abs(q[k])*w+Math.abs(q[k+4])*h+Math.abs(q[k+8])*d)/2;
+  return [x,z,a(0),a(2),y-a(1)]
+ }
+ function inside(o,t){
+  if(!o||!Array.isArray(t))return 0;
+  const [x,z,w,d]=box(o),a=Math.abs(x-t[0])-t[2]/2,b=Math.abs(z-t[1])-t[3]/2;
+  return a+w<=.45&&b+d<=.45?2:a<w&&b<d?1:0
+ }
+ function unmoved(o){
+  if(!o)return false;
+  let q=new THREE.Quaternion().setFromEuler(new THREE.Euler(...o.data.rot.map(x=>x*Math.PI/180)));
+  return xyz(o).every((v,k)=>Math.abs(v-o.data.pos[k])<3)&&Math.abs(q.dot(new THREE.Quaternion().copy(up(o))))>.998
+ }
+ const ids=(a,b,step=1)=>Array.from({length:Math.floor((b-a)/step)+1},(_,k)=>a+k*step);
+ const bonus=(ns,p)=>add('保護',ns.filter(n=>unmoved(get(n))).length*p);
+ const carry=(ns,label,full,partial=0,u=false,any=false)=>{
+  let total=0;
+  const assigned=new Map();
+  for(const n of ns){
+   const o=get(n);if(!o||box(o)[4]>4||!stable(o))continue;
+   let k=inside(o,o.data.target);
+   if(any){
+    const region=ns.find(v=>inside(o,get(v)?.data.target));
+    if(region!=null)assigned.set(region,Math.max(assigned.get(region)||0,k===2?full:partial));
+   }else if(k===2&&(!u||vertical(o)))total+=full;
+   else if(k||any&&ns.some(v=>inside(o,get(v)?.data.target)))total+=partial
+  }
+  add(label,total+[...assigned.values()].reduce((a,b)=>a+b,0))
+ };
+ const stop=t=>{warn(t);m.over=true};
+ if(e===0){
+  carry([18],'燃料',10,5);carry([9,11,13],'デブリ',10,10);
+  const satellites=[1,3,5,7].map(get).filter(Boolean);
+  let total=0;const used=new Set();
+  for(const o of satellites)if(inside(o,o.data.target)===2&&stable(o)&&box(o)[4]<4){used.add(o);total+=20}
+  const remaining=satellites.filter(o=>!used.has(o)&&stable(o)&&box(o)[4]<4);
+  for(const t of [...satellites.filter(o=>!used.has(o)).map(o=>o.data.target),[128,-448,80,80]]){
+   let k=remaining.findIndex(o=>inside(o,t));if(k>=0){remaining.splice(k,1);total+=5}
+  }
+  add('衛星',total);let r=get(20);if(r){let dz=r.data.pos[2]-xyz(r)[2];add('発射',dz>460?15:dz>185?5:0)}
+  bonus([15,16],5);bonus([17],10)
+ }
+ if(e===1){
+  carry([1],'ドローン',10,5);carry([3,5,7,9],'試料',15,10,false,true);const receiver=items.find(o=>o.data.receiver);
+  if(receiver){
+   const tanks=[get(11),get(13)].filter(Boolean),touch=(a,b)=>W.physics.contacts.some(c=>c.bi===a.body&&c.bj===b.body||c.bi===b.body&&c.bj===a.body);
+   add('給水',tanks.filter(o=>inside(o,[-1019,69,145,112])&&stable(o)&&(touch(o,receiver)||tanks.some(t=>t!==o&&touch(o,t)&&touch(t,receiver)))).length*20)
+  }
+  if(get(15)&&vertical(get(15))&&stable(get(15)))add('展開',10);
+  if(inside(car,[975,0,360,320])===2)add('到着',12);bonus([17,18],8);bonus(ids(19,24),3)
+ }
+ if(e===2){
+  carry([1,3],'先端',10,5,false,true);carry([5,7,9,11],'ボルト',12,5,false,true);
+  let p=get(13),k=inside(p,p?.data.target);if(k&&stable(p))add('積荷',k===2&&vertical(p)&&Math.abs(up(p).w*Math.cos(rules.orientation*Math.PI/4)+up(p).y*Math.sin(rules.orientation*Math.PI/4))>.99?28:14);
+  if(get(17)&&vertical(get(17)))s.unlocked=true;
+  if(get(17)&&vertical(get(17)))add('左旗',15);
+  if(s.unlocked&&get(18)&&vertical(get(18)))add('右旗',15);
+  if(get(19)&&xyz(get(19))[0]>-15)add('赤ハッチ',9);
+  if(get(20)&&Math.abs(up(get(20)).y)>.64)add('黄ハッチ',9);bonus([15,16],7)
+ }
+ if(e===6){
+  carry([13,15],'ケーブル',15,5,true);carry([17],'マイク',20,10,true);carry([19,21,23],'楽器',15);carry(ids(1,11,2),'音符',20,10,true);bonus(ids(25,28),10)
+ }
+ if(e===7){
+  carry([1,3,5,7],'来場者',10,5,true);carry([9,11,13,15],'展示品',15,5,true);
+  for(let n of [17,21]){
+   let r=get(n),b=get(n+2),k=inside(r,r?.data.target);
+   if(k&&vertical(r))add('赤塔',k===2?15:10);
+   if(!b)continue;
+   let [x,y,z]=xyz(b),q=inside(b,[620,n===17?-345:340,83,83]);
+   if(q&&[20,24].some(a=>{let o=get(a);return o&&stable(o)&&vertical(o)&&Math.abs(box(o)[4]-y-22.5)<3&&inside(o,[x,z,60,60])===2}))add('黄塔',q===2?25:15)
+  }
+  add('清掃',ids(25,34).filter(n=>get(n)&&!inside(get(n),[908,0,360,325])).length*2);
+  bonus([35,36,37],10)
+ }
+ if(e===8){
+  carry([109,111,113],'道具',15,5);carry(ids(1,79,2),'セメント',1);
+  const cells=new Map();
+  for(const o of items.filter(o=>o.data.fig==='tile')){
+   const [x,y,z]=xyz(o),col=Math.floor((x+104)/52),row=Math.floor((z+210)/54),k=row*4+col;
+   if(col<0||col>3||row<0||row>2||y>18||!stable(o)||box(o)[4]>2)continue;
+   cells.set(k,Math.max(cells.get(k)||0,vertical(o)&&inside(o,[-78+52*col,-183+54*row,52,54])===2&&o.data.color===rules.pattern?.[k]?10:5))
+  }
+  add('モザイク',[...cells.values()].reduce((a,b)=>a+b,0));bonus(ids(115,118),7)
+ }
+ if(e===3||e===9){
+  const orange=e===3?8:9,teams=[0,0],oranges=[0,0],held=[new Set(),new Set()],ownership=new Map();
+  const side=o=>+(o.data.pos[0]>0);
+  for(const c of W.physics.contacts){
+   for(const [b,v,r] of [[c.bi,c.bj,c.ri],[c.bj,c.bi,c.rj]]){
+    let o=b.simItem,p=v.simItem;
+    if(o?.data.type!=='robot')continue;
+    let k=side(o),x=b.position.x+r.x;
+    if(p?.data.type==='ball'){
+     ownership.set(p,k);if(e===9||classifyWroBall(p.data.color)==='orange')held[k].add(p)
+    }
+    if(p?.data.type==='robot'&&side(p)!==k)stop('相手機接触・要審判');
+    if((!p||p.data.type==='slope')&&(k?-x:x)>.005&&Math.abs(c.ni.y)>.8&&b.position.y+r.y<.65)s.loss=k
+   }
+  }
+  for(const o of items.filter(o=>o.data.type==='ball')){
+   if(o.data.centerBall&&!ownership.has(o)&&Math.abs(pos(o).x)<.02&&Math.abs(pos(o).z)<.02)continue;
+   const k=ownership.get(o)??+(pos(o).x>0),purple=classifyWroBall(o.data.color)==='purple';
+   teams[k]+=purple?-2:1;if(!purple)oranges[k]++
+  }
+  for(let k of [0,1]){
+   s.held[k]=held[k].size>4?s.held[k]+dt:0;
+   if(s.held[k]>=(e===3?10:5))warn((k?'右':'左')+' 5球以上・操作確認')
+  }
+  if(m.time>=30){
+   let k=e===3?(teams[0]===0&&oranges[0]===0?1:teams[1]===0&&oranges[1]===0?0:-1):oranges.indexOf(orange);
+   s.same=k>=0?(k===s.half?(s.same||0)+dt:0):0;s.half=k;
+   if(k>=0&&(e===3||s.same>=10))stop('片側に集中')
+  }
+  if(s.loss!=null){teams[s.loss]=orange;teams[1-s.loss]=-4;stop('反則負け')}
+  s.special='左 '+teams[0]+' ／ 右 '+teams[1]+'　'+(teams[0]===teams[1]?'引分':teams[0]<teams[1]?'左優勢':'右優勢');
+  add('左',teams[0])
+ }
+ if([4,5,10,11].includes(e)&&car){
+  let [x,z,w,d]=box(car),dir=rules.direction||1;
+  const ix=x+w< -500?-1:x-w>500?1:Math.abs(x)+w<=500?0:null;
+  const iz=z+d< -500?-1:z-d>500?1:Math.abs(z)+d<=500?0:null;
+  const section=ix==null||iz==null?-1:[-3,-2,1,4,3,2,-1,-4].indexOf(iz*3+ix);
+  const park=rules.park||[-1400,0,200,320];
+  if(s.start==null&&section>=0){if(section!==[1,3,5,7][rules.startSide??3])warn("開始区間を確認");s.start=s.prev=section;s.inPark=inside(car,park)===2;s.progress=0}
+  if(section>=0&&s.prev!==section){
+   let delta=((section-s.prev)*dir+8)%8;
+   if(delta===1||delta===7){
+    s.progress+=delta===1?1:-1;s.count=Math.max(s.count,Math.min(24,s.progress));
+    if(s.count-s.progress>=2)stop('逆走範囲超過')
+   }else warn('区間を飛び越えました');
+   s.prev=section
+  }
+  const laps=Math.floor(s.count/8),done=laps===3&&stable(car)&&section===s.start;
+  add('区間',s.count);add('周回',laps);if(done)add('停止',3);
+  if(e%2===0){s.still=done?(s.still||0)+dt:0;if(s.still>=15)m.over=true;if(s.progress>24)stop('終了区間を超過')}
+  if(e%2===0&&(Math.abs(x)+w>=1499.8||Math.abs(z)+d>=1499.8))stop('外壁接触・要確認');
+  if(e%2===1){
+   if(s.pending){
+    const p=s.pending,dist=p.sign*(p.side?z-p.b:x-p.a);
+    if(dist>(p.side?d:w))stop('標識の逆側を通過');
+    else if(dist<0)s.pending=null
+   }
+   if(W.physics.contacts.some(c=>[c.bi,c.bj].includes(car.body)&&[c.bi,c.bj].some(b=>[9,10].includes(b.simItem?.data.wid))))stop('駐車枠に接触');
+   const signs=items.filter(o=>o.data.fig==='sign');
+   if(signs.some(o=>{
+    const [x,,z]=xyz(o),[a,,b]=o.data.pos;
+    return Math.hypot(Math.abs(x-a)+25,Math.abs(z-b)+25)>42.5||!vertical(o)
+   }))s.moved=true;
+   if(signs.some(o=>Math.hypot(Math.max(0,Math.abs(xyz(o)[0]-o.data.pos[0])-25),Math.max(0,Math.abs(xyz(o)[2]-o.data.pos[2])-25))>42.5))stop('標識が枠外');
+   if(done)s.still=(s.still||0)+dt;else s.still=0;
+   if(s.still>.6)m.over=true;
+   if(laps){
+    add('標識',laps===3?s.moved?8:10:s.moved?2:4);
+    if(s.inPark)add('駐車出発',7);
+    const k=inside(car,park);
+    if(done&&k)add('駐車',k===2&&Math.abs(2*(up(car).w*up(car).y+up(car).x*up(car).z))*(park[2]>park[3]?-1:1)>(park[2]>park[3]?-.17:.985)?15:7)
+   }
+   for(const o of signs){
+    const [a,,b]=o.data.pos,side=Math.abs(a)>Math.abs(b),v=side?z-b:x-a;
+    const prev=s['v'+o.data.id];s['v'+o.data.id]=v;
+    if(prev==null||prev*v>0||Math.hypot(x-a,z-b)>800)continue;
+    const right=side?(x-a)*(v-prev)<0:(z-b)*(v-prev)>0;
+    if(prev!==v&&right!==(o.data.color==='#dc3434'))s.pending={side,a,b,sign:Math.sign(v-prev)}
+   }
+  }
+ }
+ if(e>=12){
+  const slots=items.filter(o=>o.data.slot),order=rules.orders||[],classify=e===15;
+  const work=[-1015,0,335,840],store=[440,0,1482,2286],table=[-1121,0,120,720];
+  const station=k=>[-730,1023*k,310,240];
+  if(car&&inside(car,station(rules.station||-1)))s.started=true;
+  if(car&&s.started&&!inside(car,station(rules.station||-1)))s.departed=true;
+  if(s.departed)add('出発',e===12?5:1);
+  let removed=0,kept=0,delivery=0,zone1=false,zone2=false,placed=0;
+  for(const o of slots){
+   if(classify||!order.includes(o.data.slot)){if(unmoved(o))kept++;continue}
+   const [x,y,z]=xyz(o),t=o.data.pos;
+   if(!inside(o,[t[0],t[2],300,120])||Math.abs(y-250)>55)removed++;
+   if(!stable(o))continue;
+   zone1||=inside(o,work)===2;zone2||=!inside(o,store);
+   const k=inside(o,table);
+   delivery+=k&&Math.abs(box(o)[4]-45)<4?k===2?10:5:vertical(o)&&Math.abs(box(o)[4])<4?2:0
+  }
+  if(classify){
+   for(const o of items.filter(o=>o.data.product!=null)){
+    let [x,y,z]=xyz(o);
+    const cargo=items.find(p=>{
+     if(p.data.cargo==null||!vertical(o))return false;
+     const local=o.body.pointToLocalFrame(pos(p));
+     return Math.abs(local.x)<.29&&Math.abs(local.z)<.21&&local.y>-.08&&local.y<.19
+    });
+    if(!cargo||!stable(o))continue;
+    zone1||=!inside(o,work);zone2||=inside(o,store)===2;
+    const row=['brick','tube','pyramid'].indexOf(cargo.data.fig);
+    let k=Math.max(...[0,1,2].map(j=>inside(o,[-14+j*315,520-row*520,300,120])));
+    if(k&&Math.abs(box(o)[4]-225)<4){delivery+=k===2?15:10;placed++}
+    else if(vertical(o)&&Math.abs(box(o)[4])<4)delivery+=5
+   }
+  }
+  add('取り出し',removed*3);if(classify?placed:removed)add('保持',kept*(classify?3:1));
+  add('区域',10*(+zone1+ +zone2));add('納品',delivery);
+  if(car&&s.departed&&stable(car)&&[-1,1].some(k=>inside(car,station(k))===2))add('帰還',10);
+  add('追加課題',s.extra||0)
+ }
+ s.lines=lines;m.score=lines.reduce((a,b)=>a+b[1],0)/(s.repair?2:1);
+ if(m.over&&playing){playing=false;stopPy()}
+}
+function eventPanel(box){
+ const e=rules.event;
+ const div=document.createElement('div');box.append(div);
+ div.style.cssText='padding:10px;background:#eef6fa;color:#183247;border-radius:8px;font-size:12px;line-height:1.6';
+ const label=document.createElement('b');label.textContent='国際競技練習　配置 '+rules.draw;div.append(label);
+ const note=document.createElement('div');note.textContent='近似採点・審判確認あり。再抽選すると走行をリセットします。';div.append(note);
+ function btn(t,fn){let b=document.createElement('button');b.textContent=t;b.onclick=fn;div.append(b)}
+ btn('再抽選',eventDraw);
+ function manual(fn){if(!match.run)eventScore(0);fn(match.run);eventScore(0);showScore()}
+ btn('採点して終了',()=>manual(s=>{match.over=true;playing=false;stopPy()}));
+ if([3,9].includes(e))for(const k of [0,1])btn((k?'右':'左')+'反則負け',()=>manual(s=>s.loss=k));
+ if([4,5,10,11].includes(e)||e>=12)btn('修理半減 切替',()=>manual(s=>s.repair=!s.repair));
+ if(e>=12)btn('追加課題入力',()=>{let v=prompt('追加課題 0〜50点');if(v!==null&&Number.isInteger(+v)&&+v>=0&&+v<=50)manual(s=>s.extra=+v)});
+ const details=document.createElement('div');details.id='eventDetails';div.append(details);
+ if(e===1)note.textContent+=' 給水は青いレバーを右に引き、戻すごとに次の球を放出。';
+ if(e===2)note.textContent+=' 左旗を上げて右旗を解除。マーカーと同じ色を右に向けます。';
+ if(e===8&&Array.isArray(rules.pattern)){let grid=document.createElement('div');grid.style.cssText='display:grid;grid-template-columns:repeat(4,21px);gap:2px';for(let c of rules.pattern||[]){let tile=document.createElement('div');tile.style.height='20px';tile.style.backgroundColor=c;grid.append(tile)}div.append(grid)}
+ if(e>=12){note.textContent+=' 開始 '+(rules.station===1?'下':'上')+(e===15?'　上から角錐・円柱・直方体':'　対象 '+rules.orders.join('・'))}
+ if([4,5,10,11].includes(e))note.textContent+=(rules.direction===-1?' 反時計回り':' 時計回り')+'　開始 '+['上','右','下','左'][rules.startSide??3]+(rules.cards?'　カード '+rules.cards.join(' / '):'');
+ showScore()
+}
+
+
 function resetMatch(){ match={time:0,score:0,done:new Set(),inside:new Set(),over:false}; showScore(); }
 function showScore(){
   const e=$('score'); e.hidden=!rules.enabled;
   if(!rules.enabled) return;
   const t=rules.limit?`残り ${Math.max(0,rules.limit-match.time).toFixed(1)} 秒`:`経過 ${match.time.toFixed(1)} 秒`;
+  if(hasEvent()){
+    const s=match.run,notice=s?[...s.warnings].join(' ／ '):'';
+    e.textContent='練習 '+(s?.special||match.score+'点')+' '+t+(match.over?' 終了':'')+(notice?' ⚠ '+notice:'');
+    const pane=$('eventDetails');if(pane)pane.textContent=s?s.lines.map(([k,v])=>k+' '+v).join(' ・ ')+(s.repair?' 修理 ½':''):'走行後に内訳を表示';
+    return;
+  }
   if(rules.mode==='wro_rs'){
     const w=calcWroRs();
     match.score=w.ownScore;
@@ -11965,7 +12443,8 @@ function showScore(){
 function judge(dt){
   if(!rules.enabled||match.over) return;
   match.time+=dt;
-  if(rules.mode==='wro_rs'){
+  if(hasEvent())eventScore(dt);
+  else if(rules.mode==='wro_rs'){
     match.score=calcWroRs().ownScore;
   } else {
     rules.list.forEach((r,i)=>{
@@ -11991,6 +12470,7 @@ function rulePanel(){
     i.onchange=()=>{ set(type==='checkbox'?i.checked:+i.value||0); resetMatch(); }; row(label,i); };
   const select=(label,opts,val,set,re=false)=>{ const s=document.createElement('select'); opts.forEach(([v,n])=>s.append(new Option(n,v))); s.value=val; s.onchange=()=>{ set(s.value); resetMatch(); if(re) rulePanel(); }; row(label,s); };
   input('競技を有効にする','checkbox',rules.enabled,v=>rules.enabled=v);
+  if(hasEvent()){eventPanel(box);return}
   input('制限時間 秒（0は無制限）','number',rules.limit,v=>rules.limit=Math.max(0,v));
   if(rules.mode==='wro_rs'){
     select('自陣コート',[['left','左コート (x < 0)'],['right','右コート (x ≥ 0)']],rules.wroOwnSide||'left',v=>rules.wroOwnSide=v);
@@ -12631,7 +13111,7 @@ async function restoreProject(j){
       if(Array.isArray(j.extensions)){activeExts.clear();for(const id of j.extensions)if(Object.hasOwn(EXTENSIONS,id))activeExts.add(id)}
       if(['30','45','60'].includes(j.fps))$('fps').value=j.fps;
     }
-    setImage(img); rebuild(); select(list.find(d=>d.id===j.selected)??list[0]??null); if(j.pyId!=null)pyId=j.pyId;pyPanel(); rulePanel();
+    setImage(eventMat(img)); rebuild(); select(list.find(d=>d.id===j.selected)??list[0]??null); if(j.pyId!=null)pyId=j.pyId;pyPanel(); rulePanel();
 }
 function initFiles(){
   $('open').onclick=()=>$('file').click();
@@ -12801,7 +13281,9 @@ function pushCylTris(out,mat,col,r,len,axis='x',seg=10){
 }
 function addFallbackGeom(out,mat,col,fname,kind,teeth){
   const b=fname.match(/^(\d+)/)?.[1]||'';
-  if(kind==='tyre'||b==='39367'){ pushCylTris(out,mat,col,70,35,'x',14); return; }
+  if(kind==='tyre'||b==='39367'||b==='49295'){
+    pushCylTris(out,mat,col,b==='49295'?110:70,35,'z',64);return;
+  }
   if(kind==='caster'||b==='99948'){ pushCylTris(out,mat,col,22,22,'y',10); return; }
   if(kind==='gear'||teeth){ pushCylTris(out,mat,col,Math.max(10,(teeth||12)*1.25),16,'y',14); return; }
   if(b==='54675'){ pushBoxTris(out,mat,col,80,80,180); return; }
@@ -12884,7 +13366,14 @@ async function readLDraw(text,localParts){
               if(j%3===2)out.c.push(color);
             }
           });
-        }else await walk(ref,child,col,depth+1,marked||!!kind);
+        }else{
+          await walk(ref,child,col,depth+1,marked||!!kind);
+          // A marked top-level wheel with no part library used to emit no
+          // vertices at all. Never substitute a partially loaded model.
+          if(kind==='tyre'&&out.p.length===start&&$('libAutoGen')?.checked!==false&&['39367','49295'].includes(base)){
+            addFallbackGeom(out,child,col,fname,kind);out.fallbackCount++;
+          }
+        }
         const mode=localParts&&depth===0?localParts[partIndex-1].userData.support:'';
         if(localParts&&depth===0&&out.p.length>start&&mode!=='off'){
           const {partID:id,partName:name}=localParts[partIndex-1].userData;
@@ -12897,7 +13386,7 @@ async function readLDraw(text,localParts){
           const box=new THREE.Box3();
           for(let i=start;i<out.p.length;i+=3) box.expandByPoint(new THREE.Vector3(...out.p.slice(i,i+3)));
           if(box.isEmpty()) box.expandByPoint(new THREE.Vector3().applyMatrix4(child));
-          out.marks.push({index:partIndex-1,kind,center:box.getCenter(new THREE.Vector3()),size:box.getSize(new THREE.Vector3()),mat:child.clone(),ref,shaft:kind.startsWith('motor')?findShaft(out.circ.slice(cs),box.getCenter(new THREE.Vector3())):null});
+          out.marks.push({index:partIndex-1,kind,start,end:out.p.length,center:box.getCenter(new THREE.Vector3()),size:box.getSize(new THREE.Vector3()),mat:child.clone(),ref,shaft:kind.startsWith('motor')?findShaft(out.circ.slice(cs),box.getCenter(new THREE.Vector3())):null});
           if(kind==='gear'&&!box.isEmpty()){
             const inv=child.clone().invert(), local=new THREE.Box3();
             for(let i=start;i<out.p.length;i+=3) local.expandByPoint(new THREE.Vector3(...out.p.slice(i,i+3)).applyMatrix4(inv));
@@ -13042,6 +13531,19 @@ async function importModel(file){
         }
         pt.min.copy(b.min); pt.max.copy(b.max); b.getCenter(pt.center); b.getSize(pt.size); pt.axleHoles?.forEach(h=>{ h.c.applyAxisAngle(Y,yaw); h.a.applyAxisAngle(Y,yaw); }); pt.roundHoles?.forEach(h=>{ h.c.applyAxisAngle(Y,yaw); h.a.applyAxisAngle(Y,yaw); });
       });
+      // Evaluate the axial span after aligning the axle. A world-space
+      // box measured before yaw can be as wide as the wheel diameter.
+      for(const tyre of tyres){
+        const aligned=new THREE.Box3();
+        for(let j=tyre.start;j<tyre.end;j+=3)aligned.expandByPoint(q.fromArray(m.p,j));
+        if(!aligned.isEmpty()){aligned.getSize(tyre.size);aligned.getCenter(tyre.center)}
+        const id=m.pads?.find(t=>t.index===tyre.index)?.id;
+        if(id==='49295'||id==='39367'){
+          const diameter=(id==='49295'?88:56)*scale;
+          if(Math.abs(tyre.size.y-diameter)<.4*scale&&Math.abs(tyre.size.z-14*scale)<.4*scale)
+            tyre.size.set(diameter,diameter,14*scale);
+        }
+      }
       tyres.sort((a,b)=>a.center.z-b.center.z);
     }
     const box=new THREE.Box3();
@@ -15866,8 +16368,8 @@ requestAnimationFrame(loop);
       const tireGeo=msCachedGeo(`wtire_${r}_${len}`, ()=>{
         const s=new THREE.Shape(); s.absarc(0,0,r,0,Math.PI*2,false);
         const h=new THREE.Path(); h.absarc(0,0,innerRimR+2.2,0,Math.PI*2,true); s.holes.push(h);
-        const eg=new THREE.ExtrudeGeometry(s,{depth:len-.6,bevelEnabled:true,bevelThickness:0.3,bevelSize:0.05,bevelSegments:1,curveSegments:32});
-        eg.translate(0,0,-len/2+.1); return eg;
+        const eg=new THREE.ExtrudeGeometry(s,{depth:len-.6,bevelEnabled:true,bevelThickness:0.3,bevelSize:0,bevelSegments:1,curveSegments:32});
+        eg.translate(0,0,-len/2+.3); return eg;
       });
       // 内側黒リムリング (中空!)
       const rimGeo=msCachedGeo(`wrim_${innerRimR}_${len}`, ()=>{
